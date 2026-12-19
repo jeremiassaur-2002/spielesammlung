@@ -1,9 +1,9 @@
 // Transport: mehrere öffentliche MQTT-Broker gleichzeitig (wss), Nachrichten AES-GCM-verschlüsselt.
+// Live geprüft am 2026-12-19: diese drei verbinden; shiftr.io läuft über Port 443 (kommt auch durch strenge WLANs).
 export const DEFAULT_BROKERS = [
-  'wss://broker.hivemq.com:8884/mqtt',
   'wss://broker.emqx.io:8084/mqtt',
-  'wss://mqtt.eclipseprojects.io/mqtt',
-  'wss://test.mosquitto.org:8081/mqtt',
+  'wss://broker.hivemq.com:8884/mqtt',
+  { url: 'wss://public.cloud.shiftr.io', username: 'public', password: 'public' },
 ];
 
 const enc = new TextEncoder();
@@ -86,8 +86,10 @@ export class BrokerPool {
   }
 
   connect() {
-    this.clients = this.urls.map((url, i) => {
-      const c = this.lib.connect(url, {
+    this.clients = this.urls.map((entry, i) => {
+      const b = typeof entry === 'string' ? { url: entry } : entry;
+      const c = this.lib.connect(b.url, {
+        ...(b.username ? { username: b.username, password: b.password } : {}),
         clientId: this.clientId + '-' + i,
         keepalive: 20,
         reconnectPeriod: 2500,

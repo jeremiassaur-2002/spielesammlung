@@ -10,11 +10,13 @@ import { Table, SEAT_COLORS, esc, initials, cardEl } from './table.js';
 const $ = (s) => document.querySelector(s);
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_RE = /^[A-HJ-NP-Z2-9]{5}$/;
-const store = {
-  get(k, d) { try { const v = localStorage.getItem('zst.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { if (v === null) localStorage.removeItem('zst.' + k); else localStorage.setItem('zst.' + k, JSON.stringify(v)); } catch { /* egal */ } },
-};
 const params = new URLSearchParams(location.search);
+// ?p=2 usw.: getrenntes Profil auf demselben Gerät (zum Testen mit zwei Tabs)
+const NS = 'zst' + (/^\w{1,8}$/.test(params.get('p') || '') ? '-' + params.get('p') : '') + '.';
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(NS + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { if (v === null) localStorage.removeItem(NS + k); else localStorage.setItem(NS + k, JSON.stringify(v)); } catch { /* egal */ } },
+};
 const testBroker = params.get('broker');
 
 let deviceId = store.get('device');
