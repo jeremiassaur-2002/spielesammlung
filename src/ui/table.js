@@ -1,0 +1,548 @@
+// Spieltisch: Darstellung, Animationen, Eingaben.
+import { legal, slotFor, applyAction } from '../engine.js';
+import { cardInfo, cardName, SUIT_NAMES, SUITS } from '../cards.js';
+import { cardSVG, backSVG, SUIT_COLOR, suitGlyph } from './cardart.js';
+import { sfx } from './sound.js';
+
+export const SEAT_COLORS = ['#b8322a', '#2b5da8', '#2e7d4f', '#9a6a12', '#6b3fa0', '#1f7a7a'];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const initials = (name) => (String(name || '?').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2) || '?').toUpperCase();
+export const cardEl = (id, cls = '') => `<div class="card ${cls}" data-card="${id}">${cardSVG(id)}</div>`;
+export const glyphSVG = (suit, size = 22) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${suitGlyph(suit, 12, 12, 10, SUIT_COLOR[suit])}</svg>`;
+
+const HIGH = ['DRA', 'Z1', 'Z2', 'Z3', 'Z4', 'GES', 'VAM', 'WOL', 'JON'];
+const LOW = ['N1', 'N2', 'N3', 'N4', 'FEE', 'HEX', 'BOM'];
+
+function sortHand(hand, trump) {
+  const rank = (c) => {
+    const h = HIGH.indexOf(c);
+    if (h >= 0) return h;
+    const l = LOW.indexOf(c);
+    if (l >= 0) return 900 + l;
+    const i = cardInfo(c);
+    const si = i.suit === trump ? -1 : SUITS.indexOf(i.suit);
+    return 100 + (si + 1) * 20 + i.value;
+  };
+  return hand.slice().sort((a, b) => rank(a) - rank(b));
+}
+
+function effLabel(p) {
+  const t = cardInfo(p.card).type;
+  if (!p.eff) return '';
+  if (t === 'jon' || t === 'wol') return 'als ' + SUIT_NAMES[p.eff.suit];
+  if (t === 'ges') return p.eff.k === 'wiz' ? 'als Zauberer' : 'als Narr';
+  if (t === 'vam') return p.copy ? '= ' + cardName(p.copy) + (p.eff.k === 'num' && ['jon', 'wol'].includes(cardInfo(p.copy).type) ? ' (' + SUIT_NAMES[p.eff.suit] + ')' : p.eff.k === 'wiz' && cardInfo(p.copy).type === 'ges' ? ' (Zauberer)' : p.eff.k === 'narr' && cardInfo(p.copy).type === 'ges' ? ' (Narr)' : '') : '';
+  return '';
+}
+
+export class Table {
+  constructor(ui) {
+    this.ui = ui;
+    const $ = (id) => document.getElementById(id);
+    this.el = { felt: $('felt'), seats: $('seats'), center: $('center'), deck: $('deck'), hand: $('hand'), mybar: $('mybar'), status: $('status'), panel: $('panel'), fly: $('fly'), round: $('roundInfo'), trump: $('trumpChip') };
+    this.room = null;
+    this.reset();
+    window.addEventListener('resize', () => { if (this.shown) this.render(this.shown, { quiet: true }); });
+    this.el.hand.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  reset() {
+    this.shown = null; this.queue = []; this.running = false; this.gameId = null;
+    this.sel = null; this.submitted = new Set(); this.hexeGive = null; this.passSel = null; this.ask = null; this.fromRect = null;
+    this.notified = null; this.tapHintShown = false;
+  }
+
+  attach(room) { this.room = room; this.reset(); }
+
+  get me() { const g = this.room && this.room.game; return g ? g.mySeat : null; }
+  name(seat) { return seat === this.me ? 'Du' : (this.shown ? this.shown.players[seat].name : '?'); }
+
+  update() {
+    const g = this.room && this.room.game;
+    if (!g) return;
+    if (g.gameId !== this.gameId || !this.shown) {
+      this.reset();
+      this.gameId = g.gameId;
+      this.shown = g.state;
+      this.render(this.shown, {});
+      return;
+    }
+    const target = g.state;
+    const tail = this.queue.length ? this.queue[this.queue.length - 1] : this.shown;
+    if (target.actionCount < tail.actionCount || (target.actionCount === tail.actionCount && target !== tail && JSON.stringify(target.history) !== JSON.stringify(tail.history))) {
+      this.queue = []; this.shown = target; this.render(target, {}); return;
+    }
+    if (target.actionCount > tail.actionCount) {
+      let st = tail;
+      try {
+        for (let i = st.actionCount; i < target.actionCount; i++) { st = applyAction(st, g.log[i]); this.queue.push(st); }
+      } catch { this.queue = [target]; }
+      this.pump();
+    } else if (!this.running) {
+      this.render(this.shown, { quiet: true });
+    }
+  }
+
+  async pump() {
+    if (this.running) return;
+    this.running = true;
+    try {
+      while (this.queue.length) {
+        const fast = this.queue.length > 5;
+        const st = this.queue.shift();
+        this.shown = st;
+        try { await this.showFrame(st, !fast && !document.hidden); } catch (e) { console.error(e); }
+      }
+    } finally { this.running = false; }
+    this.render(this.shown, {});
+  }
+
+  async showFrame(st, animate) {
+    const types = new Set(st.events.map((e) => e.e));
+    const playEv = st.events.find((e) => e.e === 'play');
+    if (types.has('trick') && animate) {
+      const lt = st.events.find((e) => e.e === 'trick');
+      this.render(st, { noControls: true, centerPlays: lt.plays, winner: lt.bomb ? null : lt.winner, bomb: lt.bomb });
+      if (playEv) await this.animatePlayIn(playEv.seat);
+      await sleep(lt.bomb ? 1300 : 1050);
+      await this.animateCollect(lt);
+      if (lt.bomb) { sfx.bomb(); this.ui.toast('Bombe! Den Stich bekommt niemand. ' + this.name(lt.next) + ' spielt aus.'); } else sfx.win();
+    } else if (playEv && animate) {
+      this.render(st, { noControls: true });
+      await this.animatePlayIn(playEv.seat);
+    }
+    for (const e of st.events) this.eventToast(e, st);
+    if (types.has('roundEnd')) this.ui.roundSummary(st);
+    if (types.has('deal') && animate) {
+      this.render(st, { noControls: true, hideHand: true });
+      await this.animateDeal(st);
+      this.el.hand.classList.add('deal-in');
+      setTimeout(() => this.el.hand.classList.remove('deal-in'), 600);
+    }
+    this.render(st, { noControls: this.queue.length > 0 });
+    if (types.has('gameOver')) this.ui.gameOver(st);
+    if (animate) {
+      const ms = types.has('trump') || types.has('werwolf') || types.has('vreveal') || types.has('hexe') || types.has('pass') ? 650 : types.has('bid') ? 220 : 120;
+      await sleep(ms);
+    }
+  }
+
+  eventToast(e, st) {
+    const nm = (s) => this.name(s);
+    switch (e.e) {
+      case 'werwolf': sfx.magic(); this.ui.toast(e.seat === this.me ? 'Du hast den Werwolf: Er tauscht mit der Trumpfkarte. Bestimme Trumpf.' : nm(e.seat) + ' hat den Werwolf und tauscht ihn gegen die Trumpfkarte.'); break;
+      case 'trump': this.ui.toast((e.seat === this.me ? 'Du wählst' : nm(e.seat) + ' wählt') + (e.suit ? ' Trumpf: ' + SUIT_NAMES[e.suit] : ' kein Trumpf')); break;
+      case 'vreveal': sfx.magic(); this.ui.toast('Vampir auf Werwolf: neue Trumpfkarte ' + (e.card ? cardName(e.card) : '–')); break;
+      case 'vcopy': this.ui.toast('Der Vampir wird zu ' + cardName(e.card)); break;
+      case 'play':
+        if (e.copy) this.ui.toast(nm(e.seat) + (e.seat === this.me ? ' spielst' : ' spielt') + ' den Vampir: Er kopiert ' + cardName(e.copy));
+        else sfx.card();
+        break;
+      case 'hexe': sfx.magic(); this.ui.toast(e.give === e.take ? nm(e.seat) + ' tauscht mit der Hexe nichts.' : nm(e.seat) + ' legt ' + cardName(e.give) + ' in den Stich und nimmt ' + cardName(e.take) + '.'); break;
+      case 'pass': sfx.deal(st.players.length); this.ui.toast('Jongleur: Jeder hat eine Karte nach links gegeben.'); break;
+      case 'wolke': this.ui.toast('Wolke: ' + nm(e.seat) + ' ändert die Ansage auf ' + e.bid + '.'); break;
+      case 'bid': sfx.chip(); break;
+      case 'trick':
+        if (e.wolke) this.ui.toast('Wolke im Stich: ' + nm(e.winner) + ' ändert am Rundenende die Ansage um 1.');
+        if (e.jongleur) this.ui.toast('Jongleur: Jeder gibt gleich eine Karte nach links.');
+        break;
+      default: break;
+    }
+  }
+
+  // ---------- Geometrie ----------
+  geom() {
+    const r = this.el.felt.getBoundingClientRect();
+    const portrait = r.height >= r.width * 0.9;
+    return { w: r.width, h: r.height, portrait };
+  }
+
+  angle(seat, st) {
+    const n = st.players.length;
+    const me = this.me === null ? 0 : this.me;
+    const rel = (seat - me + n) % n;
+    if (rel === 0) return 270;
+    return 160 - (rel - 1) * (140 / Math.max(1, n - 2));
+  }
+
+  seatPos(seat, st) {
+    const { portrait } = this.geom();
+    const a = (this.angle(seat, st) * Math.PI) / 180;
+    return portrait ? { x: 50 + 39 * Math.cos(a), y: 42 - 27 * Math.sin(a) } : { x: 50 + 40 * Math.cos(a), y: 46 - 32 * Math.sin(a) };
+  }
+
+  slotPos(seat, st) {
+    const { portrait } = this.geom();
+    const deg = this.angle(seat, st);
+    const a = (deg * Math.PI) / 180;
+    if (deg === 270) return portrait ? { x: 50, y: 56 } : { x: 50, y: 54 };
+    return portrait ? { x: 50 + 17 * Math.cos(a), y: 44 - 11 * Math.sin(a) } : { x: 50 + 14 * Math.cos(a), y: 44 - 13 * Math.sin(a) };
+  }
+
+  // ---------- Zeichnen ----------
+  render(st, o = {}) {
+    if (!st || !this.room || !this.room.game) return;
+    const interactive = !o.noControls && !this.running && this.queue.length === 0;
+    this.renderTop(st);
+    this.renderDeck(st);
+    this.renderSeats(st);
+    this.renderCenter(o.centerPlays || st.trick.plays, st, o);
+    this.renderMyBar(st);
+    if (!o.quiet || !this.ask) this.renderHand(st, interactive, o.hideHand);
+    this.renderPanel(st, interactive);
+    this.renderStatus(st, interactive);
+    if (interactive) this.notifyTurn(st);
+  }
+
+  renderTop(st) {
+    const conn = this.room.pool ? this.room.pool.connectedCount() : 0;
+    this.el.round.innerHTML = `<span class="conn-dot ${conn ? '' : 'bad'}" title="${conn ? 'verbunden' : 'keine Verbindung'}"></span> Runde <b>${st.round}</b>/${st.numRounds}`;
+    let t;
+    if (st.phase === 'trump' || st.phase === 'vtrump') t = '<span>Trumpf wird gewählt …</span>';
+    else if (st.trumpSuit) t = glyphSVG(st.trumpSuit) + '<span>Trumpf: <b>' + SUIT_NAMES[st.trumpSuit] + '</b></span>';
+    else t = '<span>Kein Trumpf</span>';
+    this.el.trump.innerHTML = t;
+  }
+
+  renderDeck(st) {
+    const tc = st.trumpCard;
+    let farb = '';
+    if (tc && st.trumpSuit && !(cardInfo(tc).type === 'num' && cardInfo(tc).suit === st.trumpSuit)) farb = `<div class="farb" style="background:${SUIT_COLOR[st.trumpSuit]}" title="Trumpffarbe">${glyphSVG(st.trumpSuit, 18).replace(SUIT_COLOR[st.trumpSuit], '#fff')}</div>`;
+    this.el.deck.innerHTML = `<div class="stack">${[0, 1, 2].map((i) => `<div class="card" style="top:${-i * 2}px;left:${-i * 1.5}px">${backSVG()}</div>`).join('')}</div>`
+      + (tc ? `<div class="tcard">${cardEl(tc)}</div>` : '') + farb;
+  }
+
+  renderSeats(st) {
+    const L = legal(st);
+    const turnSeats = new Set(st.phase === 'pass' ? L.passSeats : L.seat === null ? [] : [L.seat]);
+    const tk = this.room.takeover;
+    let html = '';
+    st.players.forEach((p, seat) => {
+      if (seat === this.me) return;
+      const pos = this.seatPos(seat, st);
+      const online = p.bot || this.room.isOnline(p.id);
+      const b = st.bids[seat];
+      const tr = st.tricks[seat];
+      const cls = b === null ? '' : tr === b ? 'hit' : tr > b ? 'over' : '';
+      const bt = b === null ? (st.phase === 'bid' ? '…' : '–') : `${tr}/${b}`;
+      const tag = p.bot ? 'Computer' : tk[seat] ? 'Computer vertritt' : online ? '' : 'offline';
+      const cards = st.hands[seat].length;
+      html += `<div class="seat ${turnSeats.has(seat) ? 'turn' : ''}" data-seat="${seat}" style="left:${pos.x}%;top:${pos.y}%">
+        <div class="avatar ${online || tk[seat] ? '' : 'off'}" style="background:${SEAT_COLORS[seat % 6]}">${esc(initials(p.name))}</div>
+        ${seat === st.dealer ? '<div class="dealer" title="Geber">G</div>' : ''}
+        ${cards ? `<div class="cnt" title="${cards} Karten"><i></i>${cards}</div>` : ''}
+        <div class="nm">${esc(p.name)}</div><div class="bt ${cls}" title="Stiche/Ansage">${bt}</div>${tag ? `<div class="tag">${tag}</div>` : ''}</div>`;
+    });
+    this.el.seats.innerHTML = html;
+  }
+
+  renderCenter(plays, st, o) {
+    let html = '';
+    for (const p of plays) {
+      const pos = this.slotPos(p.seat, st);
+      const lbl = effLabel(p);
+      html += `<div class="slot ${o.winner === p.seat ? 'win' : ''} ${o.bomb ? 'bombed' : ''}" data-seat="${p.seat}" style="left:${pos.x}%;top:${pos.y}%">${cardEl(p.card)}${lbl ? `<span class="lbl">${esc(lbl)}</span>` : ''}</div>`;
+    }
+    this.el.center.innerHTML = html;
+  }
+
+  renderMyBar(st) {
+    const me = this.me;
+    if (me === null) { this.el.mybar.innerHTML = ''; return; }
+    const b = st.bids[me];
+    const L = legal(st);
+    const myTurn = st.phase === 'pass' ? L.passSeats.includes(me) : L.seat === me;
+    this.el.mybar.innerHTML = `<div class="pill ${myTurn ? 'turn' : ''}"><div class="avatar" style="background:${SEAT_COLORS[me % 6]}">${esc(initials(st.players[me].name))}</div>
+      <span>Ansage <b>${b === null ? '–' : b}</b> · Stiche <b>${st.tricks[me]}</b> · Punkte <b>${st.scores[me]}</b></span>${me === st.dealer ? '<span class="dealer" title="Du gibst">G</span>' : ''}</div>`;
+  }
+
+  myDecision(st) {
+    const me = this.me;
+    if (me === null || !st || st.phase === 'over') return null;
+    const L = legal(st);
+    const slot = slotFor(st, me);
+    if (slot === null || this.submitted.has(this.gameId + ':' + slot)) return null;
+    if (st.phase !== 'pass' && L.seat !== me) return null;
+    return { L, slot, kind: L.phase };
+  }
+
+  send(a) {
+    const d = this.myDecision(this.shown);
+    if (!d) return;
+    if (this.room.act(a)) {
+      this.submitted.add(this.gameId + ':' + d.slot);
+      this.sel = null; this.ask = null; this.passSel = null; this.hexeGive = null;
+      this.render(this.shown, { quiet: true });
+    }
+  }
+
+  renderHand(st, interactive, hide) {
+    const me = this.me;
+    const hand = me === null || hide ? [] : sortHand(st.hands[me], st.trumpSuit);
+    const dec = interactive ? this.myDecision(st) : null;
+    const legalSet = dec && dec.kind === 'play' ? new Set(dec.L.plays) : null;
+    if (this.sel && !hand.includes(this.sel)) this.sel = null;
+    const mark = (c) => (dec && dec.kind === 'pass' && this.passSel === c) || (dec && dec.kind === 'hexe' && this.hexeGive === c) || this.sel === c;
+    this.el.hand.innerHTML = hand.map((c) => `<button type="button" class="card ${legalSet && !legalSet.has(c) ? 'dim' : ''} ${mark(c) ? 'sel' : ''}" data-card="${c}" aria-label="${esc(cardName(c))}">${cardSVG(c)}</button>`).join('');
+    this.layoutHand();
+    for (const b of this.el.hand.querySelectorAll('button.card')) this.bindCard(b);
+  }
+
+  layoutHand() {
+    const cards = [...this.el.hand.children];
+    const k = cards.length;
+    const W = this.el.hand.clientWidth;
+    const cw = cards[0] ? cards[0].offsetWidth : parseFloat(getComputedStyle(this.el.felt).getPropertyValue('--cw')) || 60;
+    const ch = cw * 1.4;
+    const rows = k > 11 && this.geom().portrait ? 2 : 1;
+    const per = Math.ceil(k / rows);
+    const handH = rows === 2 ? ch * 1.48 + 12 : ch + 12;
+    this.el.felt.style.setProperty('--handH', handH + 'px');
+    this.el.hand.style.height = handH + 'px';
+    const off = handH + 6;
+    this.el.mybar.style.bottom = off + 'px';
+    this.el.status.style.bottom = (off + 38) + 'px';
+    this.el.panel.style.bottom = (off + 40) + 'px';
+    cards.forEach((el, idx) => {
+      const row = rows === 2 ? (idx < per ? 0 : 1) : 0;
+      const i = rows === 2 ? (row === 0 ? idx : idx - per) : idx;
+      const cnt = rows === 2 ? (row === 0 ? per : k - per) : k;
+      const step = cnt > 1 ? Math.min(cw * 0.68, (W - 16 - cw) / (cnt - 1)) : 0;
+      const total = cw + step * (cnt - 1);
+      const x0 = (W - total) / 2;
+      const mid = (cnt - 1) / 2;
+      const rot = (i - mid) * Math.min(3, 34 / Math.max(cnt, 1));
+      const arc = rows === 2 && row === 0 ? 0 : Math.min(6, (i - mid) * (i - mid) * (cnt > 9 ? 0.2 : 0.8));
+      const lift = el.classList.contains('sel') ? -22 : 0;
+      const baseY = rows === 2 && row === 0 ? -(ch * 0.48) : 0;
+      el.style.left = x0 + i * step + 'px';
+      el.style.transform = `translateY(${baseY + arc + lift}px) rotate(${rot}deg)`;
+      el.style.zIndex = String(row * 100 + i + (el.classList.contains('sel') ? 60 : 0));
+    });
+  }
+
+  bindCard(b) {
+    let timer = null; let long = false;
+    const card = b.dataset.card;
+    b.addEventListener('pointerdown', () => { long = false; timer = setTimeout(() => { long = true; this.ui.cardInfo(card); }, 480); });
+    const cancel = () => clearTimeout(timer);
+    b.addEventListener('pointerleave', cancel);
+    b.addEventListener('pointercancel', cancel);
+    b.addEventListener('pointerup', cancel);
+    b.addEventListener('click', (e) => { e.preventDefault(); if (long) return; this.tap(card, b); });
+  }
+
+  tap(card, el) {
+    const st = this.shown;
+    const dec = this.myDecision(st);
+    if (!dec || this.running || this.queue.length) return;
+    if (dec.kind === 'play') {
+      if (!dec.L.plays.includes(card)) {
+        const lead = dec.L.plays.find((c) => cardInfo(c).type === 'num');
+        this.ui.toast(lead ? 'Du musst ' + SUIT_NAMES[cardInfo(lead).suit] + ' bedienen oder eine Sonderkarte spielen.' : 'Diese Karte geht gerade nicht.');
+        return;
+      }
+      if (this.sel !== card) { this.sel = card; this.renderHand(st, true); this.renderStatus(st, true); return; }
+      this.fromRect = el.getBoundingClientRect();
+      const need = dec.L.needs[card];
+      if (need) { this.ask = { card, need }; this.renderPanel(st, true); return; }
+      this.send({ t: 'play', seat: this.me, card });
+    } else if (dec.kind === 'pass') {
+      this.passSel = card; this.renderHand(st, true); this.renderPanel(st, true);
+    } else if (dec.kind === 'hexe') {
+      this.hexeGive = card; this.renderHand(st, true); this.renderPanel(st, true);
+    }
+  }
+
+  suitButtons(attr) {
+    return `<div class="suits">${SUITS.map((s) => `<button type="button" ${attr}="${s}" style="background:${SUIT_COLOR[s]}">${glyphSVG(s, 26).replace(SUIT_COLOR[s], '#fff')}<span>${SUIT_NAMES[s]}</span></button>`).join('')}</div>`;
+  }
+
+  renderPanel(st, interactive) {
+    const P = this.el.panel;
+    const dec = interactive ? this.myDecision(st) : null;
+    if (!dec) { P.hidden = true; P.innerHTML = ''; this.ask = null; return; }
+    const me = this.me;
+    let html = '';
+    const tcName = st.trumpCard ? cardName(st.trumpCard) : '';
+    switch (dec.kind) {
+      case 'bid': {
+        const { max, forbidden } = dec.L.bid;
+        const sum = st.bids.reduce((a, b) => a + (b ?? 0), 0);
+        html = `<h3>Deine Ansage</h3><p>Wie viele Stiche machst du? Runde ${st.round}: ${st.round} Karte${st.round > 1 ? 'n' : ''}. Bisher angesagt: ${sum}.</p>
+          <div class="nums">${Array.from({ length: max + 1 }, (_, n) => `<button type="button" data-bid="${n}" ${n === forbidden ? 'disabled' : ''}>${n}</button>`).join('')}</div>
+          ${forbidden !== null ? `<p class="hint">±1-Regel: ${forbidden} geht nicht, sonst ginge die Summe genau auf.</p>` : ''}`;
+        break;
+      }
+      case 'trump': {
+        const wer = st.trumpCard === 'WER';
+        html = `<h3>Du bestimmst Trumpf</h3><p>${wer ? 'Du hattest den Werwolf und hast ihn gegen die Trumpfkarte getauscht.' : 'Die Trumpfkarte ist ' + (tcName === 'Zauberer' ? 'ein Zauberer' : 'der ' + tcName) + '.'}</p>
+          ${this.suitButtons('data-trump')}${dec.L.allowNone ? '<div class="choice"><button type="button" class="wide" data-trump="none">Kein Trumpf</button></div>' : ''}`;
+        break;
+      }
+      case 'vtrump':
+        html = `<h3>Vampir: neuer Trumpf</h3><p>Aufgedeckt wurde ${tcName}. Du bestimmst die Trumpffarbe.</p>${this.suitButtons('data-vtrump')}`;
+        break;
+      case 'vcopy': {
+        const entry = st.trick.plays[st.trick.plays.length - 1];
+        html = `<h3>Vampir wird ${cardName(entry.copy)}</h3>` + (dec.L.need === 'suit' ? `<p>In welcher Farbe zählt er?</p>${this.suitButtons('data-vcopy')}` : `<p>Zauberer oder Narr?</p><div class="choice"><button type="button" data-vmode="wiz">Zauberer</button><button type="button" data-vmode="narr">Narr</button></div>`);
+        break;
+      }
+      case 'pass': {
+        const left = st.players[(me + 1) % st.players.length].name;
+        html = `<h3>Jongleur</h3><p>Tippe die Karte an, die du an ${esc(left)} weitergibst.</p><div class="choice"><button type="button" class="wide" data-pass ${this.passSel ? '' : 'disabled'}>${this.passSel ? esc(cardName(this.passSel)) + ' weitergeben' : 'Karte wählen'}</button></div>`;
+        break;
+      }
+      case 'hexe': {
+        if (!this.hexeGive) { html = `<h3>Hexe</h3><p>Tippe die Handkarte an, die du in den Stich legst.</p><div class="choice"><button type="button" class="wide" data-hexskip>Nichts tauschen</button></div>`; break; }
+        html = `<h3>Hexe</h3><p>Du legst ${esc(cardName(this.hexeGive))} hinein. Welche Karte nimmst du dir aus dem Stich?</p>
+          <div class="pick">${dec.L.take.map((c) => `<button type="button" data-take="${c}" aria-label="${esc(cardName(c))}">${cardEl(c)}</button>`).join('')}</div>
+          <div class="choice"><button type="button" data-hexback>Andere Karte</button><button type="button" data-hexskip>Nichts tauschen</button></div>`;
+        break;
+      }
+      case 'wolke': {
+        const b = st.bids[me];
+        html = `<h3>Wolke</h3><p>Du musst deine Ansage um 1 ändern. Du hast ${st.tricks[me]} Stich${st.tricks[me] === 1 ? '' : 'e'} gemacht.</p><div class="choice">${dec.L.wolke.map((d) => `<button type="button" data-wolke="${d}">Ansage auf ${b + d}${b + d === st.tricks[me] ? ' ✓' : ''}</button>`).join('')}</div>`;
+        break;
+      }
+      case 'play':
+        if (!this.ask) { P.hidden = true; P.innerHTML = ''; return; }
+        if (this.ask.need === 'suit') {
+          const nm = cardInfo(this.ask.card).type === 'vam' ? 'Vampir (' + cardName(st.trumpCard) + ')' : cardName(this.ask.card) + (this.ask.card === 'JON' ? ' (7½)' : ' (9¾)');
+          html = `<h3>${esc(nm)}</h3><p>In welcher Farbe zählt die Karte?</p>${this.suitButtons('data-psuit')}`;
+        } else {
+          html = `<h3>${cardInfo(this.ask.card).type === 'vam' ? 'Vampir (Gestaltenwandler)' : 'Gestaltenwandler'}</h3><p>Soll er als Zauberer oder als Narr zählen?</p><div class="choice"><button type="button" data-pmode="wiz">Zauberer</button><button type="button" data-pmode="narr">Narr</button></div>`;
+        }
+        html += '<div class="choice"><button type="button" class="wide" data-cancel>Abbrechen</button></div>';
+        break;
+      default: break;
+    }
+    P.innerHTML = html;
+    P.hidden = !html;
+    const on = (sel, fn) => P.querySelectorAll(sel).forEach((b) => b.addEventListener('click', () => fn(b)));
+    on('[data-bid]', (b) => this.send({ t: 'bid', seat: me, n: Number(b.dataset.bid) }));
+    on('[data-trump]', (b) => this.send({ t: 'trump', seat: me, suit: b.dataset.trump === 'none' ? null : b.dataset.trump }));
+    on('[data-vtrump]', (b) => this.send({ t: 'vtrump', seat: me, suit: b.dataset.vtrump }));
+    on('[data-vcopy]', (b) => this.send({ t: 'vcopy', seat: me, suit: b.dataset.vcopy }));
+    on('[data-vmode]', (b) => this.send({ t: 'vcopy', seat: me, mode: b.dataset.vmode }));
+    on('[data-pass]', () => this.passSel && this.send({ t: 'pass', seat: me, card: this.passSel }));
+    on('[data-take]', (b) => this.send({ t: 'hexe', seat: me, give: this.hexeGive, take: b.dataset.take }));
+    on('[data-hexback]', () => { this.hexeGive = null; this.renderHand(st, true); this.renderPanel(st, true); });
+    on('[data-hexskip]', () => { const give = this.hexeGive || st.hands[me][0]; this.send({ t: 'hexe', seat: me, give, take: give }); });
+    on('[data-wolke]', (b) => this.send({ t: 'wolke', seat: me, d: Number(b.dataset.wolke) }));
+    on('[data-psuit]', (b) => this.send({ t: 'play', seat: me, card: this.ask.card, suit: b.dataset.psuit }));
+    on('[data-pmode]', (b) => this.send({ t: 'play', seat: me, card: this.ask.card, mode: b.dataset.pmode }));
+    on('[data-cancel]', () => { this.ask = null; this.sel = null; this.renderHand(st, true); this.renderPanel(st, true); });
+  }
+
+  renderStatus(st, interactive) {
+    const L = legal(st);
+    const me = this.me;
+    const dec = interactive ? this.myDecision(st) : null;
+    let txt = '';
+    let tkBtn = '';
+    if (st.phase === 'over') txt = 'Spiel vorbei';
+    else if (dec) {
+      if (dec.kind === 'play') txt = this.sel ? 'Nochmal tippen zum Ausspielen' : (st.trick.plays.length ? 'Du bist dran' : 'Du spielst aus');
+    } else {
+      const waiting = st.phase === 'pass' ? L.passSeats.filter((s) => s !== me) : L.seat === null ? [] : [L.seat];
+      const names = waiting.map((s) => st.players[s].name);
+      const one = names[0] ? esc(names[0]) : '';
+      switch (st.phase) {
+        case 'bid': txt = one + ' sagt an …'; break;
+        case 'trump': txt = one + ' bestimmt Trumpf …'; break;
+        case 'vtrump': case 'vcopy': txt = one + ' entscheidet über den Vampir …'; break;
+        case 'pass': txt = names.length ? 'Warte auf ' + names.map(esc).join(', ') + ' …' : ''; break;
+        case 'hexe': txt = one + ' tauscht mit der Hexe …'; break;
+        case 'wolke': txt = one + ' ändert die Ansage …'; break;
+        default: txt = one ? one + ' ist dran' : ''; break;
+      }
+      const tk = this.room.takeover;
+      const off = waiting.filter((s) => !st.players[s].bot && !tk[s] && !this.room.isOnline(st.players[s].id));
+      if (off.length && interactive) {
+        const s = off[0];
+        tkBtn = `<div class="tk"><button type="button" class="btn small" data-tk="${s}">Computer spielt für ${esc(st.players[s].name)}</button></div>`;
+        txt = esc(st.players[s].name) + ' ist offline.';
+      }
+    }
+    this.el.status.innerHTML = `<div>${txt}</div>${tkBtn}`;
+    const b = this.el.status.querySelector('[data-tk]');
+    if (b) b.addEventListener('click', () => this.room.setTakeover(Number(b.dataset.tk), true));
+  }
+
+  notifyTurn(st) {
+    const dec = this.myDecision(st);
+    if (!dec) return;
+    const key = this.gameId + ':' + dec.slot;
+    if (this.notified === key) return;
+    this.notified = key;
+    sfx.turn();
+    if (navigator.vibrate) { try { navigator.vibrate(25); } catch { /* egal */ } }
+  }
+
+  // ---------- Animationen ----------
+  rectOfSeat(seat) {
+    if (seat === this.me) {
+      const r = this.el.mybar.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }
+    const el = this.el.seats.querySelector(`[data-seat="${seat}"] .avatar`);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+
+  async animatePlayIn(seat) {
+    const slot = this.el.center.querySelector(`.slot[data-seat="${seat}"] .card`);
+    if (!slot || !slot.animate) return;
+    const to = slot.getBoundingClientRect();
+    let from = seat === this.me && this.fromRect ? { x: this.fromRect.left + this.fromRect.width / 2, y: this.fromRect.top + this.fromRect.height / 2 } : this.rectOfSeat(seat);
+    this.fromRect = null;
+    if (!from) return;
+    const dx = from.x - (to.left + to.width / 2);
+    const dy = from.y - (to.top + to.height / 2);
+    await slot.animate([{ transform: `translate(${dx}px, ${dy}px) scale(.55) rotate(-12deg)`, opacity: 0.5 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.2,.8,.3,1)' }).finished.catch(() => {});
+  }
+
+  async animateCollect(lt) {
+    const cards = [...this.el.center.querySelectorAll('.slot')];
+    if (!cards.length || !cards[0].animate) return;
+    const target = lt.bomb ? null : this.rectOfSeat(lt.winner);
+    await Promise.all(cards.map((el) => {
+      const r = el.getBoundingClientRect();
+      if (!target) return el.animate([{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(.2) rotate(40deg)', opacity: 0 }], { duration: 420, fill: 'forwards' }).finished.catch(() => {});
+      const dx = target.x - (r.left + r.width / 2);
+      const dy = target.y - (r.top + r.height / 2);
+      return el.animate([{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.3)`, opacity: 0.1 }], { duration: 420, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {});
+    }));
+    this.el.center.innerHTML = '';
+  }
+
+  async animateDeal(st) {
+    const deck = this.el.deck.querySelector('.stack');
+    if (!deck || !deck.animate) return;
+    const d = deck.getBoundingClientRect();
+    const fr = this.el.fly.getBoundingClientRect();
+    const n = st.players.length;
+    const total = Math.min(st.round * n, 18);
+    sfx.deal(total);
+    const w = d.width;
+    const jobs = [];
+    for (let i = 0; i < total; i++) {
+      const seat = (st.dealer + 1 + i) % n;
+      const t = this.rectOfSeat(seat) || { x: fr.left + fr.width / 2, y: fr.bottom - 60 };
+      const el = document.createElement('div');
+      el.className = 'card';
+      el.style.width = w + 'px';
+      el.innerHTML = backSVG();
+      el.style.transform = `translate(${d.left - fr.left}px, ${d.top - fr.top}px)`;
+      this.el.fly.appendChild(el);
+      jobs.push(el.animate([
+        { transform: `translate(${d.left - fr.left}px, ${d.top - fr.top}px) rotate(0deg)`, opacity: 1 },
+        { transform: `translate(${t.x - fr.left - w / 2}px, ${t.y - fr.top - w * 0.7}px) rotate(${(i % 2 ? 1 : -1) * 20}deg)`, opacity: 0.2 },
+      ], { duration: 320, delay: i * 45, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {}).then(() => el.remove()));
+    }
+    await Promise.all(jobs);
+  }
+}

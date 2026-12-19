@@ -2,11 +2,82 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Zauberstich</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#1f5a3a;color:#f3ead2;font:18px/1.5 system-ui,sans-serif;text-align:center}</style>
+<meta name="description" content="Online-Stichspiel nach den Regeln von Wizard (30-Jahre-Edition) mit allen 9 Sonderkarten – für Freunde, jeder am eigenen Handy.">
+<meta name="theme-color" content="#2e1c10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Zauberstich">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Caveat:wght@600&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=1">
 </head>
 <body>
-<main><h1>Zauberstich</h1><p>Wird gerade gebaut – gleich geht's los.</p></main>
+
+<section id="start" class="screen active" aria-label="Start">
+  <div class="start-wrap">
+    <div class="hero-fan" id="heroFan" aria-hidden="true"></div>
+    <h1 class="title">Zauberstich</h1>
+    <p class="tagline">Sag voraus, wie viele Stiche du machst. Online mit Freunden, jeder am eigenen Handy.</p>
+    <form id="startForm" class="start-form" autocomplete="off">
+      <label for="nameInput">Dein Name</label>
+      <input id="nameInput" maxlength="16" placeholder="z. B. Jeremias" enterkeyhint="done">
+      <button type="button" class="btn" id="createBtn">Raum erstellen</button>
+      <div class="join-row">
+        <input id="codeInput" maxlength="5" placeholder="Code" aria-label="Raum-Code" autocapitalize="characters" spellcheck="false">
+        <button type="button" class="btn ghost" id="joinBtn">Beitreten</button>
+      </div>
+      <p class="form-msg" id="startMsg" role="alert"></p>
+    </form>
+    <button type="button" class="linkbtn" id="rulesBtn">Regeln ansehen</button>
+  </div>
+</section>
+
+<section id="lobby" class="screen" aria-label="Warteraum">
+  <div class="lobby-wrap">
+    <p class="lobby-label">Raum-Code</p>
+    <div class="room-code" id="roomCode">-----</div>
+    <button type="button" class="btn ghost small" id="inviteBtn">Einladen</button>
+    <p class="conn" id="lobbyConn"></p>
+    <ul class="players" id="lobbyPlayers"></ul>
+    <p class="lobby-note" id="lobbyNote"></p>
+    <div class="lobby-actions">
+      <button type="button" class="btn ghost" id="addBotBtn">+ Computer</button>
+      <button type="button" class="btn" id="startBtn">Spiel starten</button>
+    </div>
+    <p class="rules-chips"><span>±1-Regel ab Runde 1</span><span>Alle 9 Sonderkarten</span><span>3–6 Spieler</span></p>
+    <button type="button" class="linkbtn" id="leaveLobbyBtn">Raum verlassen</button>
+  </div>
+</section>
+
+<section id="table" class="screen" aria-label="Spieltisch">
+  <div class="felt" id="felt">
+    <header class="topbar">
+      <div class="round" id="roundInfo"></div>
+      <div class="trump-chip" id="trumpChip"></div>
+      <button type="button" class="iconbtn" id="menuBtn" aria-label="Menü"><span></span><span></span><span></span></button>
+    </header>
+    <div class="deck" id="deck"></div>
+    <div class="seats" id="seats"></div>
+    <div class="center" id="center"></div>
+    <div class="status" id="status" aria-live="polite"></div>
+    <div class="mybar" id="mybar"></div>
+    <div class="hand" id="hand"></div>
+    <div class="panel" id="panel" hidden></div>
+    <div class="fly" id="fly" aria-hidden="true"></div>
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+  </div>
+</section>
+
+<div class="overlay" id="overlay" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+
+<script src="vendor/mqtt.min.js"></script>
+<script type="module" src="src/ui/app.js?v=1"></script>
 </body>
 </html>

@@ -329,6 +329,17 @@ test('Gestaltenwandler counts as Zauberer or Narr as announced', () => {
   assert.equal(t.history[0].tricks[1], 1);
 });
 
+test('the trick event carries the played cards, also for the last trick of a round', () => {
+  let s = fixed(3, [['Z1'], ['b2'], ['b3']], ['y4', ...rest('Z1', 'b2', 'b3', 'y4')], { dealer: 2 });
+  s = bidAll(s, [1, 1, 0]);
+  s = playRound(s, [[0, 'Z1'], [1, 'b2'], [2, 'b3']]);
+  const ev = s.events.find((e) => e.e === 'trick');
+  assert.ok(ev, 'trick event present');
+  assert.deepEqual(ev.plays.map((p) => p.card), ['Z1', 'b2', 'b3']);
+  assert.equal(ev.winner, 0);
+  assert.ok(s.events.some((e) => e.e === 'roundEnd'));
+});
+
 test('scoring: correct bid 20 + 10 per trick, wrong bid -10 per trick off', () => {
   let s = fixed(3, [['Z1'], ['b2'], ['b3']], ['y4', ...rest('Z1', 'b2', 'b3', 'y4')], { dealer: 2 });
   s = bidAll(s, [1, 1, 0]);

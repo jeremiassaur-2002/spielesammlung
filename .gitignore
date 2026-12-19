@@ -3,3 +3,4 @@ node_modules/
 android/build/
 *.keystore
 *.jks
+tools-*.html

@@ -1,0 +1,17 @@
+{
+  "name": "Zauberstich",
+  "short_name": "Zauberstich",
+  "description": "Online-Stichspiel mit Zauberern und Sonderkarten",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1a5238",
+  "theme_color": "#2e1c10",
+  "lang": "de",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

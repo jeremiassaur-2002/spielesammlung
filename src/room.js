@@ -277,7 +277,7 @@ export class RoomClient {
     if (!this.sync) return null;
     const roster = this.startMsg.roster;
     const i = roster.findIndex((p) => p.id === this.deviceId);
-    return { state: this.sync.state, roster, mySeat: i < 0 ? null : i, gameId: this.startMsg.gameId };
+    return { state: this.sync.state, roster, mySeat: i < 0 ? null : i, gameId: this.startMsg.gameId, log: this.sync.log };
   }
 
   get takeover() {

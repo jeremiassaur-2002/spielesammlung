@@ -360,7 +360,7 @@ function resolveTrick(s) {
   if (!bomb) { s.tricks[w]++; if (wolke) s.wolkeCount[w] += wolke; }
   s.done = { cards: plays.map((p) => p.card), winner: bomb ? null : w, next: w, bomb };
   s.lastTrick = { plays: clone(plays), winner: bomb ? null : w, next: w, bomb };
-  s.events.push({ e: 'trick', winner: bomb ? null : w, next: w, bomb, wolke: !bomb && wolke > 0, jongleur: jon > 0 && !last });
+  s.events.push({ e: 'trick', plays: clone(plays), winner: bomb ? null : w, next: w, bomb, wolke: !bomb && wolke > 0, jongleur: jon > 0 && !last });
   s.trick = { leader: w, plays: [] };
   s.pending = { jonLeft: last ? 0 : jon, hexQueue };
   continueAfterTrick(s);
