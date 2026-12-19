@@ -132,7 +132,7 @@ function playNeed(s, card) {
   return copyNeed(card);
 }
 
-function effOf(card, p) {
+export function effOf(card, p) {
   if (!card) return { k: 'narr' };
   const i = cardInfo(card);
   switch (i.type) {
@@ -148,6 +148,12 @@ function effOf(card, p) {
     case 'ges': return { k: p.mode };
     default: throw new RuleError('Diese Karte kann man nicht ausspielen');
   }
+}
+
+// Vorschau, wie eine Karte mit diesen Angaben zählen würde (Vampir auf Werwolf: unbekannt = null).
+export function previewEff(s, card, p = {}) {
+  if (cardInfo(card).type === 'vam') return s.trumpCard === 'WER' ? null : effOf(s.trumpCard, p);
+  return effOf(card, p);
 }
 
 // Sitzplatz des Stichgewinners (Bomben zählen nicht mit; bei Bombe = wer sonst gewonnen hätte).
@@ -309,9 +315,12 @@ export function applyAction(s0, a) {
     case 'hexe': {
       if (L.phase !== 'hexe' || !L.give.includes(a.give)) throw new RuleError('Diese Karte kannst du nicht hineinlegen');
       if (a.take !== a.give && !L.take.includes(a.take)) throw new RuleError('Diese Karte kannst du nicht nehmen');
-      remove(s.hands[a.seat], a.give);
-      s.done.cards.push(a.give);
-      if (a.take !== a.give) { remove(s.done.cards, a.take); s.hands[a.seat].push(a.take); }
+      if (a.take !== a.give) {
+        remove(s.hands[a.seat], a.give);
+        s.done.cards.push(a.give);
+        remove(s.done.cards, a.take);
+        s.hands[a.seat].push(a.take);
+      }
       s.events.push({ e: 'hexe', seat: a.seat, give: a.give, take: a.take });
       s.pending.hexQueue.shift();
       continueAfterTrick(s);

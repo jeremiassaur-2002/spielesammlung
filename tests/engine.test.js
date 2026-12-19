@@ -271,6 +271,16 @@ test('Hexe: after the trick the Hexe player puts a hand card in and takes any tr
   assert.equal(legal(s).seat, 1, 'trick winner leads next');
 });
 
+test('Hexe may skip the swap by taking back the card she put in: hand sizes stay equal', () => {
+  let s = fixed(3, [['HEX', 'b1', 'b4'], ['Z1', 'b2', 'b5'], ['g3', 'b3', 'b6']], ['y5', ...rest('HEX', 'b1', 'b4', 'Z1', 'b2', 'b5', 'g3', 'b3', 'b6', 'y5')], { dealer: 2 });
+  s = bidAll(s, [1, 1, 0]);
+  s = playRound(s, [[0, 'HEX'], [1, 'Z1'], [2, 'g3']]);
+  s = act(s, { t: 'hexe', seat: 0, give: 'b1', take: 'b1' });
+  assert.deepEqual(s.hands.map((h) => h.length), [2, 2, 2]);
+  assert.ok(s.hands[0].includes('b1'));
+  assert.equal(countCards(s), 69);
+});
+
 test('Vampir copies the number trump card', () => {
   let s = fixed(3, [['VAM'], ['r12'], ['r13']], ['r11', ...rest('VAM', 'r12', 'r13', 'r11')], { dealer: 2 });
   s = bidAll(s, [0, 0, 0]);
