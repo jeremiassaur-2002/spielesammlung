@@ -27,7 +27,7 @@ body {
     repeating-linear-gradient(87deg, rgba(0,0,0,.09) 0 1px, transparent 1px 17px),
     linear-gradient(160deg, #6b4428, #44291a 55%, #2a190d);
   -webkit-tap-highlight-color: transparent;
-  user-select: none; -webkit-user-select: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   overscroll-behavior: none;
   touch-action: manipulation;
 }
