@@ -1,0 +1,400 @@
+// Raum: Warteraum, Spielstart, Aktionsprotokoll, Anwesenheit, Computer-Vertretung, Nachladen.
+import { createGame, applyAction, legal, slotFor, ENGINE_VERSION } from './engine.js';
+import { botAction } from './bot.js';
+import { BrokerPool, DEFAULT_BROKERS, roomKeys, seal, unseal, payloadText, randomId, randomUint32 } from './net.js';
+
+const BOT_NAMES = ['Rosalind', 'Kasimir', 'Ottilie', 'Balduin', 'Frieda'];
+
+// Zustand = Funktion aller empfangenen Aktionen. Pro Slot gewinnt die gültige Aktion mit der höchsten Priorität:
+// erst die des eigenen Geräts des Platzes, dann die mit dem kleineren Schlüssel. So landen alle Geräte beim selben Ergebnis.
+export class GameSync {
+  constructor(start) {
+    this.start = start;
+    this.owners = start.roster.map((p) => (p.bot ? null : p.id));
+    this.received = new Map();
+    this.reset();
+  }
+
+  reset() {
+    this.state = createGame({ seed: this.start.seed, players: this.start.roster });
+    this.log = [];
+    this.by = [];
+  }
+
+  ingest(slot, a, by) {
+    if (!Number.isInteger(slot) || slot < 0 || !a || typeof a !== 'object') return false;
+    const key = JSON.stringify(a) + '|' + by;
+    let m = this.received.get(slot);
+    if (!m) { m = new Map(); this.received.set(slot, m); }
+    if (m.has(key)) return false;
+    m.set(key, { a, by, key });
+    if (slot < this.log.length) {
+      const before = JSON.stringify(this.log);
+      this.reset();
+      this.drain();
+      return JSON.stringify(this.log) !== before;
+    }
+    return slot === this.log.length ? this.drain() : false;
+  }
+
+  drain() {
+    let changed = false;
+    for (;;) {
+      const m = this.received.get(this.log.length);
+      if (!m) break;
+      const r = this.choose(m);
+      if (!r) break;
+      this.state = r.state;
+      this.log.push(r.a);
+      this.by.push(r.by);
+      changed = true;
+    }
+    return changed;
+  }
+
+  choose(m) {
+    const prio = (x) => (this.owners[x.a.seat] && x.by === this.owners[x.a.seat] ? 0 : 1);
+    const cands = [...m.values()].sort((x, y) => prio(x) - prio(y) || (x.key < y.key ? -1 : x.key > y.key ? 1 : 0));
+    for (const c of cands) {
+      try { return { a: c.a, by: c.by, state: applyAction(this.state, c.a) }; } catch { /* ungültig, nächste */ }
+    }
+    return null;
+  }
+
+  hasGap() {
+    for (const k of this.received.keys()) if (k > this.log.length) return true;
+    return false;
+  }
+}
+
+export class RoomClient {
+  constructor(o) {
+    this.code = o.code.trim().toUpperCase();
+    this.deviceId = o.deviceId;
+    this.name = o.name;
+    this.urls = o.brokers || DEFAULT_BROKERS;
+    this.lib = o.mqttLib;
+    this.botDelay = o.botDelay || [700, 1400];
+    this.hbMs = o.hbMs || 4000;
+    this.offlineMs = o.offlineMs || 12000;
+    this.syncDelayMs = o.syncDelayMs ?? 1500;
+    this.joinTs = o.joinTs || Date.now();
+    this.lobbyMap = new Map();
+    this.presence = new Map();
+    this.tkMsgs = new Map();
+    this.startMsg = null;
+    this.sync = null;
+    this.pendingActs = new Map();
+    this.seen = new Set();
+    this.answered = new Set();
+    this.listeners = {};
+    this.timers = new Set();
+    this.botTimers = new Map();
+    this.wasOnline = new Map();
+    this.lastSyncReq = 0;
+    this.error = null;
+    this.closed = false;
+  }
+
+  on(ev, fn) { (this.listeners[ev] ||= []).push(fn); }
+  emit(ev, x) { for (const f of this.listeners[ev] || []) { try { f(x); } catch (e) { console.error(e); } } }
+
+  later(fn, ms) {
+    const t = setTimeout(() => { this.timers.delete(t); if (!this.closed) fn(); }, ms);
+    this.timers.add(t);
+    return t;
+  }
+
+  async pack(obj) {
+    obj.mid = randomId(8);
+    return seal(this.key, obj);
+  }
+
+  async send(topic, obj, retain = false) {
+    const text = await this.pack(obj);
+    this.seen.add(obj.mid);
+    if (!this.closed) this.pool.publish(this.T + '/' + topic, text, retain);
+  }
+
+  async connect() {
+    const { topic, key } = await roomKeys(this.code);
+    this.T = topic;
+    this.key = key;
+    const will = { topic: topic + '/p', payload: await this.pack({ k: 'hb', id: this.deviceId, off: true }) };
+    this.pool = new BrokerPool({
+      urls: this.urls, mqttLib: this.lib, clientId: 'zst-' + randomId(5), will,
+      onMessage: (t, p) => this.onRaw(t, p),
+      onStatus: () => this.emit('update'),
+    });
+    this.pool.subscribe(topic + '/#');
+    this.pool.connect();
+    this.connectedAt = Date.now();
+    this.presence.set(this.deviceId, Date.now());
+    this.publishLobby();
+    this.heartbeat();
+    this.hbTimer = setInterval(() => this.heartbeat(), this.hbMs);
+    this.watchTimer = setInterval(() => this.watch(), Math.max(100, Math.floor(this.hbMs / 2)));
+    this.later(() => this.requestSync(), this.syncDelayMs);
+  }
+
+  close() {
+    this.closed = true;
+    clearInterval(this.hbTimer);
+    clearInterval(this.watchTimer);
+    for (const t of this.timers) clearTimeout(t);
+    for (const t of this.botTimers.values()) clearTimeout(t);
+    this.timers.clear();
+    this.botTimers.clear();
+    if (this.pool) this.pool.close();
+  }
+
+  // Warteraum verlassen: eigener Eintrag wird entfernt, solange kein Spiel mit mir läuft.
+  leave() {
+    if (this.pool && (!this.game || this.game.mySeat === null)) this.pool.publish(this.T + '/lobby/' + this.deviceId, '', true);
+    setTimeout(() => this.close(), 300);
+  }
+
+  async onRaw(topic, payload) {
+    if (this.closed || !topic.startsWith(this.T + '/')) return;
+    const sub = topic.slice(this.T.length + 1);
+    const text = payloadText(payload);
+    if (!text) {
+      if (sub.startsWith('lobby/') && this.lobbyMap.delete(sub.slice(6))) this.emit('update');
+      return;
+    }
+    const msg = await unseal(this.key, text);
+    if (!msg || this.closed) return;
+    if (msg.mid) {
+      if (this.seen.has(msg.mid)) return;
+      this.seen.add(msg.mid);
+      if (this.seen.size > 30000) this.seen = new Set([...this.seen].slice(-15000));
+    }
+    this.handle(msg);
+  }
+
+  handle(msg) {
+    switch (msg.k) {
+      case 'lobby': {
+        const cur = this.lobbyMap.get(msg.id);
+        if (!cur || msg.ts >= cur.ts) this.lobbyMap.set(msg.id, msg);
+        this.emit('update');
+        break;
+      }
+      case 'start': this.onStart(msg); break;
+      case 'act': this.onAct(msg.g, msg.slot, msg.a, msg.by); break;
+      case 'hb':
+        if (msg.id !== this.deviceId) { this.presence.set(msg.id, msg.off ? 0 : Date.now()); this.watch(); }
+        break;
+      case 'tk': {
+        const k = msg.g + ':' + msg.seat;
+        const cur = this.tkMsgs.get(k);
+        if (!cur || msg.ts >= cur.ts) { this.tkMsgs.set(k, msg); this.afterChange(); }
+        break;
+      }
+      case 'syncreq': this.onSyncReq(msg); break;
+      case 'syncres':
+        this.answered.add(msg.rid);
+        for (const [slot, a, by] of msg.acts || []) this.onAct(msg.g, slot, a, by);
+        break;
+      default: break;
+    }
+  }
+
+  // ---------- Warteraum ----------
+  get lobby() {
+    return [...this.lobbyMap.values()]
+      .sort((a, b) => a.joinTs - b.joinTs || (a.id < b.id ? -1 : 1))
+      .map((e) => ({ id: e.id, name: e.name, bot: !!e.bot, joinTs: e.joinTs, v: e.v, online: e.bot || this.isOnline(e.id) }));
+  }
+
+  get isAdmin() {
+    const humans = this.lobby.filter((e) => !e.bot && e.online);
+    return humans.length > 0 && humans[0].id === this.deviceId;
+  }
+
+  publishLobby() {
+    const msg = { k: 'lobby', id: this.deviceId, name: this.name, joinTs: this.joinTs, v: ENGINE_VERSION, bot: false, ts: Date.now() };
+    this.lobbyMap.set(msg.id, msg);
+    this.send('lobby/' + msg.id, msg, true);
+    this.emit('update');
+  }
+
+  rename(name) {
+    this.name = name;
+    this.publishLobby();
+  }
+
+  addBot() {
+    const lobby = this.lobby;
+    if (!this.isAdmin || lobby.length >= 6) return false;
+    const used = new Set(lobby.map((e) => e.name));
+    const name = BOT_NAMES.find((x) => !used.has(x)) || 'Computer';
+    const msg = { k: 'lobby', id: 'bot-' + randomId(3), name, joinTs: Date.now(), bot: true, ts: Date.now() };
+    this.lobbyMap.set(msg.id, msg);
+    this.send('lobby/' + msg.id, msg, true);
+    this.emit('update');
+    return true;
+  }
+
+  removeBot(id) {
+    if (!this.isAdmin || !this.lobbyMap.get(id)?.bot) return;
+    this.lobbyMap.delete(id);
+    this.pool.publish(this.T + '/lobby/' + id, '', true);
+    this.emit('update');
+  }
+
+  startGame() {
+    if (!this.isAdmin) return false;
+    const roster = this.lobby.filter((e) => e.online).slice(0, 6).map((e) => ({ id: e.id, name: e.name, bot: e.bot }));
+    if (roster.length < 3) return false;
+    const msg = { k: 'start', gameId: randomId(4), seed: randomUint32(), roster, v: ENGINE_VERSION, ts: Date.now() };
+    this.send('start', msg, true);
+    this.onStart(msg);
+    return true;
+  }
+
+  // ---------- Spiel ----------
+  onStart(msg) {
+    const cur = this.startMsg;
+    if (cur && (msg.ts < cur.ts || (msg.ts === cur.ts && msg.gameId <= cur.gameId))) return;
+    this.startMsg = msg;
+    for (const t of this.botTimers.values()) clearTimeout(t);
+    this.botTimers.clear();
+    if (msg.v !== ENGINE_VERSION) {
+      this.sync = null;
+      this.error = 'version';
+      this.emit('update');
+      return;
+    }
+    this.error = null;
+    this.sync = new GameSync(msg);
+    for (const [slot, a, by] of this.pendingActs.get(msg.gameId) || []) this.sync.ingest(slot, a, by);
+    this.pendingActs.delete(msg.gameId);
+    this.afterChange();
+  }
+
+  get game() {
+    if (!this.sync) return null;
+    const roster = this.startMsg.roster;
+    const i = roster.findIndex((p) => p.id === this.deviceId);
+    return { state: this.sync.state, roster, mySeat: i < 0 ? null : i, gameId: this.startMsg.gameId };
+  }
+
+  get takeover() {
+    const out = {};
+    if (!this.startMsg) return out;
+    for (const m of this.tkMsgs.values()) if (m.g === this.startMsg.gameId) out[m.seat] = !!m.on;
+    return out;
+  }
+
+  onAct(g, slot, a, by) {
+    if (!this.sync || this.startMsg.gameId !== g) {
+      if (!this.pendingActs.has(g)) this.pendingActs.set(g, []);
+      this.pendingActs.get(g).push([slot, a, by]);
+      return;
+    }
+    if (this.sync.ingest(slot, a, by)) this.afterChange();
+  }
+
+  act(action) {
+    const g = this.game;
+    if (!g || g.mySeat === null || action.seat !== g.mySeat) return false;
+    const slot = slotFor(g.state, g.mySeat);
+    if (slot === null) return false;
+    this.publishAct(slot, action);
+    return true;
+  }
+
+  publishAct(slot, a) {
+    const g = this.startMsg.gameId;
+    this.send('g/' + g + '/a/' + slot + '/' + this.deviceId, { k: 'act', g, slot, a, by: this.deviceId }, true);
+    this.onAct(g, slot, a, this.deviceId);
+  }
+
+  setTakeover(seat, on) {
+    if (!this.startMsg) return;
+    const msg = { k: 'tk', g: this.startMsg.gameId, seat, on: !!on, by: this.deviceId, ts: Date.now() };
+    this.send('g/' + msg.g + '/tk/' + seat, msg, true);
+    this.handle(msg);
+  }
+
+  afterChange() {
+    this.emit('update');
+    const g = this.game;
+    if (g && g.mySeat !== null && this.takeover[g.mySeat]) this.setTakeover(g.mySeat, false);
+    this.driveBots();
+  }
+
+  isOnline(id) {
+    if (id === this.deviceId) return !this.closed;
+    // Noch nichts gehört (gerade erst verbunden): als anwesend annehmen, bis die Wartezeit um ist.
+    if (!this.presence.has(id)) return Date.now() - (this.connectedAt || 0) < this.offlineMs;
+    return Date.now() - this.presence.get(id) < this.offlineMs;
+  }
+
+  controlledByBot(seat) {
+    return !!(this.startMsg.roster[seat].bot || this.takeover[seat]);
+  }
+
+  amDriver() {
+    const humans = this.startMsg.roster.filter((p) => !p.bot && this.isOnline(p.id));
+    return humans.length > 0 && humans[0].id === this.deviceId;
+  }
+
+  driveBots() {
+    if (!this.sync || this.closed) return;
+    const st = this.sync.state;
+    if (st.phase === 'over' || !this.amDriver()) return;
+    const L = legal(st);
+    const seats = st.phase === 'pass' ? L.passSeats : [L.seat];
+    for (const seat of seats) {
+      if (seat === null || !this.controlledByBot(seat)) continue;
+      const slot = slotFor(st, seat);
+      const key = this.startMsg.gameId + ':' + slot + ':' + seat;
+      if (this.botTimers.has(key)) continue;
+      const [lo, hi] = this.botDelay;
+      const t = setTimeout(() => {
+        this.botTimers.delete(key);
+        if (this.closed || !this.sync) return;
+        const cur = this.sync.state;
+        if (slotFor(cur, seat) !== slot || !this.controlledByBot(seat) || !this.amDriver()) return;
+        let a;
+        try { a = botAction(cur, seat); } catch { return; }
+        this.publishAct(slot, a);
+      }, lo + Math.floor(Math.random() * (hi - lo + 1)));
+      this.botTimers.set(key, t);
+    }
+  }
+
+  heartbeat() {
+    if (!this.closed) this.send('p', { k: 'hb', id: this.deviceId, ts: Date.now() });
+  }
+
+  watch() {
+    let changed = false;
+    for (const id of new Set([...this.presence.keys(), ...this.lobbyMap.keys()])) {
+      const on = this.isOnline(id);
+      if (this.wasOnline.get(id) !== on) { this.wasOnline.set(id, on); changed = true; }
+    }
+    if (this.sync && this.sync.hasGap() && Date.now() - this.lastSyncReq > 3000) this.requestSync();
+    if (changed) { this.emit('update'); this.driveBots(); }
+  }
+
+  requestSync() {
+    if (!this.sync) return;
+    this.lastSyncReq = Date.now();
+    this.send('sync', { k: 'syncreq', g: this.startMsg.gameId, have: this.sync.log.length, from: this.deviceId, rid: randomId(4) });
+  }
+
+  onSyncReq(msg) {
+    if (msg.from === this.deviceId || !this.sync || msg.g !== this.startMsg.gameId) return;
+    if (this.sync.log.length <= msg.have) return;
+    const reply = () => {
+      if (this.answered.has(msg.rid) || this.sync.log.length <= msg.have) return;
+      this.answered.add(msg.rid);
+      const acts = this.sync.log.slice(msg.have).map((a, i) => [msg.have + i, a, this.sync.by[msg.have + i]]);
+      this.send('sync', { k: 'syncres', g: msg.g, rid: msg.rid, acts });
+    };
+    if (this.amDriver()) reply(); else this.later(reply, 300 + Math.floor(Math.random() * 700));
+  }
+}

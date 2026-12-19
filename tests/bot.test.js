@@ -57,3 +57,23 @@ test('bot as dealer respects the plus/minus-one rule', () => {
     }
   }
 });
+
+test('in the Jongleur pass phase a bot can choose for any seat that still has to pass', async () => {
+  const { setupRound } = await import('../src/engine.js');
+  const { DECK } = await import('../src/cards.js');
+  const used = ['JON', 'b1', 'g2', 'b2', 'g3', 'b3', 'y5'];
+  let s = createGame({ seed: 1, players: P(3) });
+  s.dealer = 2; s.round = 2;
+  s = setupRound(s, [['JON', 'b1'], ['g2', 'b2'], ['g3', 'b3']], ['y5', ...DECK.filter((c) => !used.includes(c))]);
+  s = applyAction(s, { t: 'bid', seat: 0, n: 1 });
+  s = applyAction(s, { t: 'bid', seat: 1, n: 0 });
+  s = applyAction(s, { t: 'bid', seat: 2, n: 0 });
+  s = applyAction(s, { t: 'play', seat: 0, card: 'JON', suit: 'g' });
+  s = applyAction(s, { t: 'play', seat: 1, card: 'g2' });
+  s = applyAction(s, { t: 'play', seat: 2, card: 'g3' });
+  assert.equal(legal(s).phase, 'pass');
+  const a = botAction(s, 2);
+  assert.equal(a.t, 'pass');
+  assert.equal(a.seat, 2);
+  assert.ok(s.hands[2].includes(a.card));
+});

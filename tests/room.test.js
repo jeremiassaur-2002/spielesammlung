@@ -1,0 +1,141 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import aedesFactory from 'aedes';
+import { WebSocketServer, createWebSocketStream } from 'ws';
+import mqtt from 'mqtt';
+import { createGame, applyAction, legal, slotFor } from '../src/engine.js';
+import { botAction } from '../src/bot.js';
+import { GameSync, RoomClient } from '../src/room.js';
+
+const START = (n, bots = []) => ({
+  gameId: 'g1', seed: 4242, v: 'zst-1.0.0', ts: 1,
+  roster: Array.from({ length: n }, (_, i) => ({ id: 'dev' + i, name: 'P' + i, bot: bots.includes(i) })),
+});
+
+test('GameSync applies actions in slot order and buffers future slots', () => {
+  const st = START(3);
+  const ref = createGame({ seed: st.seed, players: st.roster });
+  const a0 = botAction(ref, legal(ref).seat);
+  const s1 = applyAction(ref, a0);
+  const a1 = botAction(s1, legal(s1).seat);
+  const g = new GameSync(st);
+  assert.equal(g.ingest(1, a1, 'devX'), false, 'future slot only buffered');
+  assert.equal(g.log.length, 0);
+  assert.equal(g.ingest(0, a0, 'devY'), true);
+  assert.equal(g.log.length, 2);
+  assert.equal(g.ingest(0, a0, 'devY'), false, 'duplicate ignored');
+});
+
+test('GameSync: an action by the seat owner beats a takeover action for the same slot, in any arrival order', () => {
+  const st = START(3);
+  const ref = createGame({ seed: st.seed, players: st.roster });
+  const L = legal(ref);
+  const owner = st.roster[L.seat].id;
+  // two different legal actions for the same slot
+  let alt;
+  if (L.phase === 'bid') alt = [{ t: 'bid', seat: L.seat, n: 0 }, { t: 'bid', seat: L.seat, n: 1 }].filter((a) => a.n !== L.bid.forbidden);
+  else alt = [{ t: 'trump', seat: L.seat, suit: 'b' }, { t: 'trump', seat: L.seat, suit: 'r' }];
+  const [mine, other] = [alt[0], alt[alt.length - 1]];
+  assert.notDeepEqual(mine, other);
+  const g1 = new GameSync(st); g1.ingest(0, other, 'devHelper'); g1.ingest(0, mine, owner);
+  const g2 = new GameSync(st); g2.ingest(0, mine, owner); g2.ingest(0, other, 'devHelper');
+  assert.deepEqual(g1.log[0], mine);
+  assert.deepEqual(g2.log[0], mine);
+  assert.deepEqual(g1.state, g2.state);
+});
+
+async function startBroker() {
+  const broker = aedesFactory();
+  const server = http.createServer();
+  const wss = new WebSocketServer({ server, handleProtocols: (p) => p.values().next().value });
+  wss.on('connection', (ws) => broker.handle(createWebSocketStream(ws)));
+  await new Promise((r) => server.listen(0, r));
+  const url = 'ws://127.0.0.1:' + server.address().port;
+  return {
+    url,
+    async close() { for (const c of wss.clients) c.terminate(); await new Promise((r) => broker.close(r)); await new Promise((r) => server.close(r)); },
+  };
+}
+
+const opts = (url, id, name) => ({
+  code: 'TEST7', deviceId: id, name, brokers: [url], mqttLib: mqtt,
+  botDelay: [2, 6], hbMs: 100, offlineMs: 500, syncDelayMs: 150,
+});
+
+const waitFor = async (fn, ms = 30000, what = 'condition') => {
+  const t0 = Date.now();
+  while (!fn()) {
+    if (Date.now() - t0 > ms) throw new Error('timeout waiting for ' + what);
+    await new Promise((r) => setTimeout(r, 10));
+  }
+};
+
+// Human player that always plays the bot's choice for its own seat.
+function autoplay(rc) {
+  const done = new Set();
+  const tick = () => {
+    const g = rc.game;
+    if (!g || g.mySeat === null || g.state.phase === 'over') return;
+    const slot = slotFor(g.state, g.mySeat);
+    if (slot === null || done.has(slot)) return;
+    done.add(slot);
+    rc.act(botAction(g.state, g.mySeat));
+  };
+  rc.on('update', tick);
+  tick();
+}
+
+test('online: 2 humans + 2 bots play a complete game over a local broker and end in the same state', async () => {
+  const b = await startBroker();
+  const A = new RoomClient(opts(b.url, 'devA', 'Anna'));
+  const B = new RoomClient(opts(b.url, 'devB', 'Ben'));
+  try {
+    await A.connect();
+    await B.connect();
+    await waitFor(() => A.lobby.length === 2 && B.lobby.length === 2, 5000, 'lobby');
+    assert.equal(A.isAdmin, true);
+    assert.equal(B.isAdmin, false);
+    A.addBot(); A.addBot();
+    await waitFor(() => B.lobby.length === 4, 5000, 'bots in lobby');
+    autoplay(A); autoplay(B);
+    A.startGame();
+    await waitFor(() => A.game && B.game, 5000, 'start');
+    await waitFor(() => A.game.state.phase === 'over' && B.game.state.phase === 'over', 60000, 'game over');
+    assert.deepEqual(A.game.state, B.game.state);
+    assert.equal(A.game.state.history.length, 15);
+  } finally {
+    A.close(); B.close(); await b.close();
+  }
+});
+
+test('online: a player who drops out is covered by the computer and catches up after rejoining', async () => {
+  const b = await startBroker();
+  const A = new RoomClient(opts(b.url, 'devA', 'Anna'));
+  const B = new RoomClient(opts(b.url, 'devB', 'Ben'));
+  let B2 = null;
+  try {
+    await A.connect(); await B.connect();
+    await waitFor(() => A.lobby.length === 2, 5000, 'lobby');
+    A.addBot(); A.addBot();
+    await waitFor(() => B.lobby.length === 4, 5000, 'bots');
+    autoplay(A); autoplay(B);
+    A.startGame();
+    await waitFor(() => A.game && A.game.state.actionCount > 40, 20000, 'some progress');
+    const bSeat = B.game.mySeat;
+    B.close();
+    await waitFor(() => !A.isOnline('devB'), 5000, 'B offline');
+    A.setTakeover(bSeat, true);
+    const mark = A.game.state.actionCount;
+    await waitFor(() => A.game.state.actionCount > mark + 60, 20000, 'game continues without B');
+    B2 = new RoomClient(opts(b.url, 'devB', 'Ben'));
+    await B2.connect();
+    await waitFor(() => B2.game && B2.game.state.actionCount >= A.game.state.actionCount - 1, 10000, 'B2 caught up');
+    await waitFor(() => !A.takeover[bSeat], 5000, 'takeover cleared after return');
+    autoplay(B2);
+    await waitFor(() => A.game.state.phase === 'over' && B2.game.state.phase === 'over', 60000, 'game over');
+    assert.deepEqual(A.game.state, B2.game.state);
+  } finally {
+    A.close(); B.close(); if (B2) B2.close(); await b.close();
+  }
+});
