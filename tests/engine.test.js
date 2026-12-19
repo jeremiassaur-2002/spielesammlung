@@ -1,0 +1,355 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DECK, cardInfo, SUITS } from '../src/cards.js';
+import {
+  createGame, applyAction, legal, roundsFor, setupRound, countCards, slotFor, ENGINE_VERSION,
+} from '../src/engine.js';
+
+const P = (n) => Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'Spieler ' + i, bot: false }));
+
+// Build a round with fixed hands; deck[0] becomes the trump card.
+function fixed(n, hands, deck, { dealer = 0, round } = {}) {
+  const s = createGame({ seed: 1, players: P(n) });
+  s.dealer = dealer;
+  s.round = round ?? hands[0].length;
+  return setupRound(s, hands, deck);
+}
+
+// Fill the rest of the deck so 69 cards stay accounted for.
+function rest(...used) {
+  const u = new Set(used.flat());
+  return DECK.filter((c) => !u.has(c));
+}
+
+function act(s, a) { return applyAction(s, a); }
+
+// Generic legal move picker for random play-throughs.
+function anyAction(s, pick = 0) {
+  const L = legal(s);
+  const seat = L.seat;
+  switch (L.phase) {
+    case 'trump': return { t: 'trump', seat, suit: 'b' };
+    case 'bid': { let n = pick % (L.bid.max + 1); if (n === L.bid.forbidden) n = n === 0 ? 1 : n - 1; return { t: 'bid', seat, n }; }
+    case 'play': {
+      const c = L.plays[pick % L.plays.length];
+      const need = L.needs[c];
+      return { t: 'play', seat, card: c, ...(need === 'suit' ? { suit: SUITS[pick % 4] } : {}), ...(need === 'mode' ? { mode: pick % 2 ? 'wiz' : 'narr' } : {}) };
+    }
+    case 'vtrump': return { t: 'vtrump', seat, suit: SUITS[pick % 4] };
+    case 'vcopy': return { t: 'vcopy', seat, ...(L.need === 'suit' ? { suit: 'g' } : { mode: 'wiz' }) };
+    case 'pass': return { t: 'pass', seat, card: s.hands[seat][pick % s.hands[seat].length] };
+    case 'hexe': return { t: 'hexe', seat, give: L.give[pick % L.give.length], take: L.take[pick % L.take.length] };
+    case 'wolke': return { t: 'wolke', seat, d: L.wolke[pick % L.wolke.length] };
+    default: throw new Error('no action in phase ' + L.phase);
+  }
+}
+
+test('deck has 69 unique cards including 9 specials', () => {
+  assert.equal(DECK.length, 69);
+  assert.equal(new Set(DECK).size, 69);
+  for (const sp of ['DRA', 'FEE', 'WER', 'JON', 'BOM', 'WOL', 'GES', 'VAM', 'HEX']) assert.ok(DECK.includes(sp), sp);
+  assert.deepEqual(cardInfo('r13'), { id: 'r13', type: 'num', suit: 'r', value: 13 });
+  assert.equal(cardInfo('Z3').type, 'wiz');
+  assert.equal(cardInfo('N1').type, 'narr');
+});
+
+test('rounds per player count follow the rulebook', () => {
+  assert.deepEqual([3, 4, 5, 6].map(roundsFor), [20, 15, 12, 10]);
+});
+
+test('new game deals one card each and keeps all 69 cards accounted for', () => {
+  const s = createGame({ seed: 42, players: P(4) });
+  assert.equal(s.v, ENGINE_VERSION);
+  assert.equal(s.round, 1);
+  assert.ok(s.hands.every((h) => h.length === 1));
+  assert.ok(s.trumpCard);
+  assert.equal(countCards(s), 69);
+});
+
+test('same seed gives the same deal', () => {
+  const a = createGame({ seed: 7, players: P(3) });
+  const b = createGame({ seed: 7, players: P(3) });
+  assert.deepEqual(a.hands, b.hands);
+  assert.equal(a.trumpCard, b.trumpCard);
+});
+
+test('number card as trump card sets the trump suit and bidding starts left of dealer', () => {
+  const s = fixed(3, [['b1'], ['b2'], ['b3']], ['g7', ...rest('b1', 'b2', 'b3', 'g7')], { dealer: 0 });
+  assert.equal(s.trumpSuit, 'g');
+  assert.equal(s.phase, 'bid');
+  assert.equal(legal(s).seat, 1);
+});
+
+test('Zauberer as trump card: dealer must choose a colour, "no trump" not allowed', () => {
+  const s = fixed(3, [['b1'], ['b2'], ['b3']], ['Z1', ...rest('b1', 'b2', 'b3', 'Z1')], { dealer: 2 });
+  const L = legal(s);
+  assert.equal(L.phase, 'trump');
+  assert.equal(L.seat, 2);
+  assert.equal(L.allowNone, false);
+  assert.throws(() => act(s, { t: 'trump', seat: 2, suit: null }));
+  const s2 = act(s, { t: 'trump', seat: 2, suit: 'y' });
+  assert.equal(s2.trumpSuit, 'y');
+  assert.equal(s2.phase, 'bid');
+});
+
+test('Narr, Fee, Bombe and Hexe as trump card mean no trump', () => {
+  for (const c of ['N1', 'FEE', 'BOM', 'HEX']) {
+    const s = fixed(3, [['b1'], ['b2'], ['b3']], [c, ...rest('b1', 'b2', 'b3', c)]);
+    assert.equal(s.trumpSuit, null, c);
+    assert.equal(s.phase, 'bid', c);
+  }
+});
+
+test('Werwolf in hand is swapped with the trump card; holder may choose no trump', () => {
+  const s = fixed(3, [['b1'], ['WER'], ['b3']], ['Z2', ...rest('b1', 'WER', 'b3', 'Z2')], { dealer: 0 });
+  const L = legal(s);
+  assert.equal(L.phase, 'trump');
+  assert.equal(L.seat, 1);
+  assert.equal(L.allowNone, true);
+  assert.deepEqual(s.hands[1], ['Z2']);
+  assert.equal(s.trumpCard, 'WER');
+  const s2 = act(s, { t: 'trump', seat: 1, suit: null });
+  assert.equal(s2.trumpSuit, null);
+  assert.equal(s2.phase, 'bid');
+  assert.equal(countCards(s2), 69);
+});
+
+test('plus/minus one: dealer may not make the bids add up, already in round 1', () => {
+  let s = fixed(3, [['b1'], ['b2'], ['b3']], ['g7', ...rest('b1', 'b2', 'b3', 'g7')], { dealer: 0 });
+  s = act(s, { t: 'bid', seat: 1, n: 1 });
+  s = act(s, { t: 'bid', seat: 2, n: 0 });
+  const L = legal(s);
+  assert.equal(L.seat, 0);
+  assert.equal(L.bid.forbidden, 0);
+  assert.throws(() => act(s, { t: 'bid', seat: 0, n: 0 }));
+  s = act(s, { t: 'bid', seat: 0, n: 1 });
+  assert.equal(s.phase, 'play');
+  assert.equal(legal(s).seat, 1);
+});
+
+function playRound(s, plays) {
+  for (const [seat, card, extra] of plays) s = act(s, { t: 'play', seat, card, ...(extra || {}) });
+  return s;
+}
+function bidAll(s, bids) {
+  const n = s.players.length;
+  for (let k = 1; k <= n; k++) {
+    const seat = (s.dealer + k) % n;
+    s = act(s, { t: 'bid', seat, n: bids[seat] });
+  }
+  return s;
+}
+
+test('must follow suit with number cards, but special cards are always allowed', () => {
+  let s = fixed(3, [['r5', 'b9'], ['r2', 'Z1'], ['g4', 'JON']], ['y1', ...rest('r5', 'b9', 'r2', 'Z1', 'g4', 'JON', 'y1')], { dealer: 2 });
+  s = bidAll(s, [1, 1, 1]);
+  // seat 0 leads
+  s = act(s, { t: 'play', seat: 0, card: 'r5' });
+  assert.deepEqual(legal(s).plays.sort(), ['Z1', 'r2']);
+  assert.throws(() => act(s, { t: 'play', seat: 1, card: 'b9' }));
+  s = act(s, { t: 'play', seat: 1, card: 'Z1' });
+  assert.deepEqual(legal(s).plays.sort(), ['JON', 'g4']);
+  assert.equal(legal(s).needs.JON, 'suit');
+});
+
+test('Narr led: the next number card sets the suit to follow', () => {
+  let s = fixed(3, [['N1', 'r1'], ['g5', 'r9'], ['g2', 'b3']], ['y1', ...rest('N1', 'r1', 'g5', 'r9', 'g2', 'b3', 'y1')], { dealer: 2 });
+  s = bidAll(s, [0, 1, 0]);
+  s = act(s, { t: 'play', seat: 0, card: 'N1' });
+  assert.deepEqual(legal(s).plays.sort(), ['g5', 'r9']);
+  s = act(s, { t: 'play', seat: 1, card: 'g5' });
+  assert.deepEqual(legal(s).plays, ['g2']);
+});
+
+test('Zauberer led: anything may follow and the first Zauberer wins', () => {
+  let s = fixed(3, [['Z1', 'r1'], ['Z2', 'r9'], ['y13', 'b3']], ['y2', ...rest('Z1', 'r1', 'Z2', 'r9', 'y13', 'b3', 'y2')], { dealer: 2 });
+  s = bidAll(s, [1, 0, 0]);
+  s = act(s, { t: 'play', seat: 0, card: 'Z1' });
+  assert.equal(legal(s).plays.length, 2);
+  s = playRound(s, [[1, 'Z2'], [2, 'y13']]);
+  assert.equal(s.tricks[0], 1);
+  assert.equal(legal(s).seat, 0);
+});
+
+test('Drache beats Zauberer, but Fee beats Drache', () => {
+  let s = fixed(3, [['Z1', 'r1'], ['DRA', 'r2'], ['b4', 'FEE']], ['y2', ...rest('Z1', 'r1', 'DRA', 'r2', 'b4', 'FEE', 'y2')], { dealer: 2 });
+  s = bidAll(s, [0, 1, 0]);
+  s = playRound(s, [[0, 'Z1'], [1, 'DRA'], [2, 'b4']]);
+  assert.equal(s.tricks[1], 1, 'Drache wins');
+  s = playRound(s, [[1, 'r2'], [2, 'FEE'], [0, 'r1']]);
+  assert.deepEqual(s.history[0].tricks, [0, 2, 0], 'no Drache: Fee loses');
+
+  let t = fixed(3, [['DRA'], ['FEE'], ['Z3']], ['y2', ...rest('DRA', 'FEE', 'Z3', 'y2')], { dealer: 2 });
+  t = bidAll(t, [1, 1, 0]);
+  t = playRound(t, [[0, 'DRA'], [1, 'FEE'], [2, 'Z3']]);
+  assert.equal(t.history[0].tricks[1], 1, 'Fee beats Drache');
+});
+
+test('trump beats lead suit; Jongleur counts 7½ and Wolke 9¾ in the announced colour', () => {
+  let s = fixed(4, [['b13'], ['r2'], ['JON'], ['r7']], ['r1', ...rest('b13', 'r2', 'JON', 'r7', 'r1')], { dealer: 3 });
+  s = bidAll(s, [0, 1, 0, 1]);
+  s = playRound(s, [[0, 'b13'], [1, 'r2'], [2, 'JON', { suit: 'r' }], [3, 'r7']]);
+  assert.equal(s.history[0].tricks[2], 1, 'Jongleur 7½ trump beats trump 7');
+
+  let w = fixed(3, [['g9'], ['WOL'], ['g10']], ['y5', ...rest('g9', 'WOL', 'g10', 'y5')], { dealer: 2 });
+  w = bidAll(w, [0, 0, 0]);
+  w = playRound(w, [[0, 'g9'], [1, 'WOL', { suit: 'g' }], [2, 'g10']]);
+  assert.equal(legal(w).phase, 'wolke');
+  assert.equal(legal(w).seat, 2);
+  w = act(w, { t: 'wolke', seat: 2, d: 1 });
+  assert.equal(w.history[0].tricks[2], 1, 'Wolke 9¾ loses to 10');
+});
+
+test('a trick of only Narr, Fee and Hexe goes to the Narr; without a Narr to the Fee', () => {
+  let s = fixed(3, [['HEX'], ['FEE'], ['N2']], ['y5', ...rest('HEX', 'FEE', 'N2', 'y5')], { dealer: 2 });
+  s = bidAll(s, [0, 0, 0]);
+  s = playRound(s, [[0, 'HEX'], [1, 'FEE'], [2, 'N2']]);
+  // Hexe has no hand card left (last trick) -> no exchange
+  assert.equal(s.history[0].tricks[2], 1);
+});
+
+test('Bombe: nobody wins the trick, the would-be winner leads next, cards leave play', () => {
+  let s = fixed(3, [['r13', 'b1'], ['BOM', 'b2'], ['r3', 'b3']], ['y5', ...rest('r13', 'b1', 'BOM', 'b2', 'r3', 'b3', 'y5')], { dealer: 2 });
+  s = bidAll(s, [1, 0, 0]);
+  s = playRound(s, [[0, 'r13'], [1, 'BOM'], [2, 'r3']]);
+  assert.deepEqual(s.tricks, [0, 0, 0]);
+  assert.equal(legal(s).seat, 0, 'r13 would have won and leads next');
+  assert.equal(countCards(s), 69);
+});
+
+test('Wolke: trick winner adjusts the bid by ±1 at round end; with a Bombe nothing changes', () => {
+  let s = fixed(3, [['WOL', 'b5'], ['g2', 'b6'], ['g3', 'b7']], ['y5', ...rest('WOL', 'b5', 'g2', 'b6', 'g3', 'b7', 'y5')], { dealer: 2 });
+  s = bidAll(s, [2, 0, 1]);
+  s = playRound(s, [[0, 'WOL', { suit: 'g' }], [1, 'g2'], [2, 'g3']]);
+  s = playRound(s, [[0, 'b5'], [1, 'b6'], [2, 'b7']]);
+  const L = legal(s);
+  assert.equal(L.phase, 'wolke');
+  assert.equal(L.seat, 0);
+  assert.deepEqual(L.wolke.sort(), [-1, 1]);
+  s = act(s, { t: 'wolke', seat: 0, d: -1 });
+  assert.equal(s.history[0].bids[0], 1);
+  assert.equal(s.history[0].delta[0], 30);
+
+  let b = fixed(3, [['WOL'], ['BOM'], ['g3']], ['y5', ...rest('WOL', 'BOM', 'g3', 'y5')], { dealer: 2 });
+  b = bidAll(b, [1, 0, 1]);
+  b = playRound(b, [[0, 'WOL', { suit: 'g' }], [1, 'BOM'], [2, 'g3']]);
+  assert.notEqual(legal(b).phase, 'wolke');
+});
+
+test('Jongleur: after the trick everyone passes one card to the left; not after the last trick', () => {
+  let s = fixed(3, [['JON', 'b1'], ['g2', 'b2'], ['g3', 'b3']], ['y5', ...rest('JON', 'b1', 'g2', 'b2', 'g3', 'b3', 'y5')], { dealer: 2 });
+  s = bidAll(s, [1, 0, 0]);
+  s = playRound(s, [[0, 'JON', { suit: 'g' }], [1, 'g2'], [2, 'g3']]);
+  let L = legal(s);
+  assert.equal(L.phase, 'pass');
+  assert.deepEqual(L.passSeats, [0, 1, 2]);
+  s = act(s, { t: 'pass', seat: 0, card: 'b1' });
+  s = act(s, { t: 'pass', seat: 1, card: 'b2' });
+  s = act(s, { t: 'pass', seat: 2, card: 'b3' });
+  assert.deepEqual(s.hands, [['b3'], ['b1'], ['b2']]);
+  assert.equal(legal(s).phase, 'play');
+
+  let t = fixed(3, [['JON'], ['g2'], ['g3']], ['y5', ...rest('JON', 'g2', 'g3', 'y5')], { dealer: 2 });
+  t = bidAll(t, [1, 0, 1]);
+  t = playRound(t, [[0, 'JON', { suit: 'g' }], [1, 'g2'], [2, 'g3']]);
+  assert.notEqual(legal(t).phase, 'pass');
+});
+
+test('Hexe: after the trick the Hexe player puts a hand card in and takes any trick card', () => {
+  let s = fixed(3, [['HEX', 'b1'], ['Z1', 'b2'], ['g3', 'b3']], ['y5', ...rest('HEX', 'b1', 'Z1', 'b2', 'g3', 'b3', 'y5')], { dealer: 2 });
+  s = bidAll(s, [1, 1, 1]);
+  s = playRound(s, [[0, 'HEX'], [1, 'Z1'], [2, 'g3']]);
+  assert.equal(s.tricks[1], 1, 'winner decided before the exchange');
+  const L = legal(s);
+  assert.equal(L.phase, 'hexe');
+  assert.equal(L.seat, 0);
+  assert.ok(L.take.includes('Z1'));
+  assert.ok(!L.take.includes('HEX'));
+  s = act(s, { t: 'hexe', seat: 0, give: 'b1', take: 'Z1' });
+  assert.deepEqual(s.hands[0], ['Z1']);
+  assert.equal(countCards(s), 69);
+  assert.equal(legal(s).seat, 1, 'trick winner leads next');
+});
+
+test('Vampir copies the number trump card', () => {
+  let s = fixed(3, [['VAM'], ['r12'], ['r13']], ['r11', ...rest('VAM', 'r12', 'r13', 'r11')], { dealer: 2 });
+  s = bidAll(s, [0, 0, 0]);
+  s = playRound(s, [[0, 'VAM'], [1, 'r12'], [2, 'r13']]);
+  assert.equal(s.history[0].tricks[2], 1);
+  let t = fixed(3, [['b13'], ['VAM'], ['b12']], ['r11', ...rest('VAM', 'b13', 'b12', 'r11')], { dealer: 2 });
+  t = bidAll(t, [0, 1, 1]);
+  t = playRound(t, [[0, 'b13'], [1, 'VAM'], [2, 'b12']]);
+  assert.equal(t.history[0].tricks[1], 1, 'Vampir = red 11 = trump');
+});
+
+test('Vampir copying a Jongleur trump card needs a colour', () => {
+  let s = fixed(3, [['VAM'], ['g7'], ['g8']], ['JON', ...rest('VAM', 'g7', 'g8', 'JON')], { dealer: 2 });
+  s = act(s, { t: 'trump', seat: 2, suit: 'b' });
+  s = bidAll(s, [0, 0, 0]);
+  assert.equal(legal(s).needs.VAM, 'suit');
+  s = playRound(s, [[0, 'VAM', { suit: 'g' }], [1, 'g7'], [2, 'g8']]);
+  assert.equal(s.history[0].tricks[2], 1, 'Vampir as green 7½ loses to green 8');
+});
+
+test('Vampir on a Werwolf reveals a new trump card and copies it', () => {
+  // seat 1 holds Werwolf, swaps with y4; deck continues with Z4 for the Vampir reveal
+  let s = fixed(3, [['VAM', 'b1'], ['WER', 'b2'], ['g3', 'b3']], ['y4', 'Z4', ...rest('VAM', 'b1', 'WER', 'b2', 'g3', 'b3', 'y4', 'Z4')], { dealer: 2 });
+  s = act(s, { t: 'trump', seat: 1, suit: 'g' });
+  s = bidAll(s, [1, 0, 0]);
+  s = act(s, { t: 'play', seat: 0, card: 'VAM' });
+  let L = legal(s);
+  assert.equal(L.phase, 'vtrump', 'revealed Zauberer: Vampir player picks trump');
+  assert.equal(L.seat, 0);
+  s = act(s, { t: 'vtrump', seat: 0, suit: 'r' });
+  assert.equal(s.trumpSuit, 'r');
+  assert.equal(s.trumpCard, 'Z4');
+  s = playRound(s, [[1, 'b2'], [2, 'b3']]);
+  assert.equal(s.tricks[0], 1, 'Vampir copied the Zauberer');
+  assert.equal(countCards(s), 69);
+});
+
+test('Gestaltenwandler counts as Zauberer or Narr as announced', () => {
+  let s = fixed(3, [['GES', 'r1'], ['b13', 'r2'], ['b2', 'r3']], ['y4', ...rest('GES', 'r1', 'b13', 'r2', 'b2', 'r3', 'y4')], { dealer: 2 });
+  s = bidAll(s, [1, 1, 1]);
+  s = playRound(s, [[0, 'GES', { mode: 'wiz' }], [1, 'b13'], [2, 'b2']]);
+  assert.equal(s.tricks[0], 1);
+  let t = fixed(3, [['GES'], ['b13'], ['b2']], ['y4', ...rest('GES', 'b13', 'b2', 'y4')], { dealer: 2 });
+  t = bidAll(t, [0, 1, 1]);
+  t = playRound(t, [[0, 'GES', { mode: 'narr' }], [1, 'b13'], [2, 'b2']]);
+  assert.equal(t.history[0].tricks[1], 1);
+});
+
+test('scoring: correct bid 20 + 10 per trick, wrong bid -10 per trick off', () => {
+  let s = fixed(3, [['Z1'], ['b2'], ['b3']], ['y4', ...rest('Z1', 'b2', 'b3', 'y4')], { dealer: 2 });
+  s = bidAll(s, [1, 1, 0]);
+  s = playRound(s, [[0, 'Z1'], [1, 'b2'], [2, 'b3']]);
+  assert.deepEqual(s.history[0].delta, [30, -10, 20]);
+  assert.deepEqual(s.scores, [30, -10, 20]);
+  assert.equal(s.round, 2);
+  assert.equal(s.dealer, 0, 'dealer moves on');
+});
+
+test('slotFor: actor gets the current slot, pass phase gives each seat its own slot', () => {
+  let s = fixed(3, [['JON', 'b1'], ['g2', 'b2'], ['g3', 'b3']], ['y5', ...rest('JON', 'b1', 'g2', 'b2', 'g3', 'b3', 'y5')], { dealer: 2 });
+  assert.equal(slotFor(s, 0), s.actionCount);
+  assert.equal(slotFor(s, 1), null);
+  s = bidAll(s, [1, 0, 0]);
+  s = playRound(s, [[0, 'JON', { suit: 'g' }], [1, 'g2'], [2, 'g3']]);
+  const base = s.actionCount;
+  assert.deepEqual([0, 1, 2].map((x) => slotFor(s, x)), [base, base + 1, base + 2]);
+});
+
+test('random games: legal moves always apply, 69 cards stay accounted, game ends after all rounds', () => {
+  for (let g = 0; g < 60; g++) {
+    const n = 3 + (g % 4);
+    let s = createGame({ seed: 1000 + g, players: P(n) });
+    let steps = 0;
+    while (s.phase !== 'over') {
+      s = act(s, anyAction(s, (g * 7 + steps * 13) % 97));
+      assert.equal(countCards(s), 69, 'conservation at step ' + steps);
+      if (++steps > 20000) throw new Error('game does not end');
+    }
+    assert.equal(s.history.length, roundsFor(n));
+    assert.equal(s.actionCount, steps);
+  }
+});

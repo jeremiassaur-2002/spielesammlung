@@ -1,0 +1,411 @@
+// Regel-Engine nach Wizard, 30-Jahre-Edition (Amigo 02601), Variante „Plus/minus Eins“ ab Runde 1.
+// Rein und deterministisch: Zustand = Ergebnis von createGame + applyAction(…) in Reihenfolge.
+import { DECK, SUITS, cardInfo } from './cards.js';
+import { hash32, makeRng, shuffle } from './rng.js';
+
+export const ENGINE_VERSION = 'zst-1.0.0';
+
+export class RuleError extends Error {}
+
+export function roundsFor(n) { return 60 / n; }
+
+const clone = (x) => JSON.parse(JSON.stringify(x));
+const remove = (arr, item) => { const i = arr.indexOf(item); if (i < 0) throw new RuleError('Karte fehlt: ' + item); arr.splice(i, 1); };
+
+export function createGame({ seed, players, options = {} }) {
+  const n = players.length;
+  if (n < 3 || n > 6) throw new RuleError('Es braucht 3 bis 6 Spieler');
+  const s = {
+    v: ENGINE_VERSION,
+    seed: seed >>> 0,
+    players: players.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot })),
+    opts: { pm1: options.pm1 !== false },
+    numRounds: roundsFor(n),
+    round: 1,
+    dealer: (seed >>> 0) % n,
+    phase: 'deal',
+    hands: [], deck: [], trumpCard: null, trumpSuit: null, aside: [],
+    bids: [], tricks: [], taken: [], voidPile: [], wolkeCount: [],
+    trick: null, done: null, lastTrick: null, turn: null, pending: null,
+    history: [], scores: Array(n).fill(0),
+    actionCount: 0, events: [],
+  };
+  startRound(s);
+  return s;
+}
+
+function startRound(s) {
+  const n = s.players.length;
+  const deck = shuffle(DECK, makeRng(hash32(s.seed, s.round, 0x5eed)));
+  const hands = Array.from({ length: n }, () => []);
+  let pos = 0;
+  for (let k = 0; k < s.round; k++) for (let i = 1; i <= n; i++) hands[(s.dealer + i) % n].push(deck[pos++]);
+  setup(s, hands, deck.slice(pos));
+}
+
+// Für Tests und intern: Runde mit festen Händen; deck[0] wird die Trumpfkarte.
+export function setupRound(s0, hands, deck) {
+  const s = clone(s0);
+  setup(s, hands, deck);
+  return s;
+}
+
+function trumpRule(card) {
+  const t = cardInfo(card).type;
+  if (t === 'num') return cardInfo(card).suit;
+  if (t === 'narr' || t === 'fee' || t === 'bom' || t === 'hex') return 'none';
+  return 'choose';
+}
+
+function setup(s, hands, deck) {
+  const n = s.players.length;
+  s.hands = hands.map((h) => h.slice());
+  s.deck = deck.slice();
+  s.trumpCard = s.deck.length ? s.deck.shift() : null;
+  s.trumpSuit = null;
+  s.aside = [];
+  s.bids = Array(n).fill(null);
+  s.tricks = Array(n).fill(0);
+  s.taken = Array.from({ length: n }, () => []);
+  s.voidPile = [];
+  s.wolkeCount = Array(n).fill(0);
+  s.trick = { leader: (s.dealer + 1) % n, plays: [] };
+  s.done = null; s.lastTrick = null; s.pending = null;
+  s.events.push({ e: 'deal', round: s.round, dealer: s.dealer, trumpCard: s.trumpCard });
+  const holder = s.hands.findIndex((h) => h.includes('WER'));
+  if (holder >= 0) {
+    const h = s.hands[holder];
+    remove(h, 'WER');
+    if (s.trumpCard) h.push(s.trumpCard);
+    s.events.push({ e: 'werwolf', seat: holder, card: s.trumpCard });
+    s.trumpCard = 'WER';
+    s.phase = 'trump'; s.turn = holder; s.pending = { allowNone: true };
+    return;
+  }
+  const r = s.trumpCard ? trumpRule(s.trumpCard) : 'none';
+  if (r === 'choose') { s.phase = 'trump'; s.turn = s.dealer; s.pending = { allowNone: false }; return; }
+  s.trumpSuit = r === 'none' ? null : r;
+  beginBidding(s);
+}
+
+function beginBidding(s) {
+  s.phase = 'bid'; s.turn = (s.dealer + 1) % s.players.length; s.pending = null;
+}
+
+function beginPlay(s) {
+  s.phase = 'play';
+  s.turn = (s.dealer + 1) % s.players.length;
+  s.trick = { leader: s.turn, plays: [] };
+  s.pending = null;
+}
+
+// Farbe, die bedient werden muss (null = frei).
+export function leadSuit(plays) {
+  for (const p of plays) {
+    const k = p.eff ? p.eff.k : null;
+    if (k === 'wiz' || k === 'dra') return null;
+    if (k === 'num') return p.eff.suit;
+  }
+  return null;
+}
+
+function legalPlays(s, seat) {
+  const hand = s.hands[seat];
+  const lead = leadSuit(s.trick.plays);
+  if (!lead) return hand.slice();
+  const isLead = (c) => { const i = cardInfo(c); return i.type === 'num' && i.suit === lead; };
+  if (!hand.some(isLead)) return hand.slice();
+  return hand.filter((c) => cardInfo(c).type !== 'num' || isLead(c));
+}
+
+function copyNeed(card) {
+  if (!card) return null;
+  const t = cardInfo(card).type;
+  if (t === 'jon' || t === 'wol') return 'suit';
+  if (t === 'ges') return 'mode';
+  return null;
+}
+
+function playNeed(s, card) {
+  const t = cardInfo(card).type;
+  if (t === 'vam') return s.trumpCard === 'WER' ? null : copyNeed(s.trumpCard);
+  return copyNeed(card);
+}
+
+function effOf(card, p) {
+  if (!card) return { k: 'narr' };
+  const i = cardInfo(card);
+  switch (i.type) {
+    case 'num': return { k: 'num', suit: i.suit, val: i.value * 4 };
+    case 'wiz': return { k: 'wiz' };
+    case 'narr': return { k: 'narr' };
+    case 'dra': return { k: 'dra' };
+    case 'fee': return { k: 'fee' };
+    case 'bom': return { k: 'bom' };
+    case 'hex': return { k: 'hex', fx: 'hex' };
+    case 'jon': return { k: 'num', suit: p.suit, val: 30, fx: 'jon' };
+    case 'wol': return { k: 'num', suit: p.suit, val: 39, fx: 'wol' };
+    case 'ges': return { k: p.mode };
+    default: throw new RuleError('Diese Karte kann man nicht ausspielen');
+  }
+}
+
+// Sitzplatz des Stichgewinners (Bomben zählen nicht mit; bei Bombe = wer sonst gewonnen hätte).
+export function trickWinner(plays, trumpSuit) {
+  const c = plays.filter((p) => p.eff.k !== 'bom');
+  if (!c.length) return plays[0].seat;
+  const first = (k) => c.find((p) => p.eff.k === k);
+  if (first('dra')) return (first('fee') || first('dra')).seat;
+  if (first('wiz')) return first('wiz').seat;
+  const best = (suit) => {
+    let b = null;
+    for (const p of c) if (p.eff.k === 'num' && p.eff.suit === suit && (!b || p.eff.val > b.eff.val)) b = p;
+    return b;
+  };
+  if (trumpSuit) { const t = best(trumpSuit); if (t) return t.seat; }
+  const lead = leadSuit(plays);
+  if (lead) { const l = best(lead); if (l) return l.seat; }
+  return (first('narr') || first('fee') || first('hex') || c[0]).seat;
+}
+
+export function legal(s) {
+  switch (s.phase) {
+    case 'trump': return { phase: 'trump', seat: s.turn, allowNone: s.pending.allowNone };
+    case 'bid': {
+      const max = s.round;
+      let forbidden = null;
+      if (s.opts.pm1 && s.turn === s.dealer) {
+        const f = max - s.bids.reduce((a, b) => a + (b ?? 0), 0);
+        if (f >= 0 && f <= max) forbidden = f;
+      }
+      return { phase: 'bid', seat: s.turn, bid: { max, forbidden } };
+    }
+    case 'play': {
+      const plays = legalPlays(s, s.turn);
+      const needs = {};
+      for (const c of plays) needs[c] = playNeed(s, c);
+      return { phase: 'play', seat: s.turn, plays, needs };
+    }
+    case 'vtrump': return { phase: 'vtrump', seat: s.turn };
+    case 'vcopy': return { phase: 'vcopy', seat: s.turn, need: s.pending.need };
+    case 'pass': {
+      const p = s.pending;
+      return { phase: 'pass', seat: p.order[p.idx], passSeats: p.order.slice(p.idx) };
+    }
+    case 'hexe': {
+      const h = s.pending.hexQueue[0];
+      return { phase: 'hexe', seat: h.seat, give: s.hands[h.seat].slice(), take: s.done.cards.filter((c) => c !== h.card) };
+    }
+    case 'wolke': {
+      const seat = s.pending.queue[0];
+      return { phase: 'wolke', seat, wolke: s.bids[seat] > 0 ? [1, -1] : [1] };
+    }
+    default: return { phase: s.phase, seat: null };
+  }
+}
+
+// Slot (Index im Aktionsprotokoll), an dem dieser Platz als Nächstes handelt; null = nicht dran.
+export function slotFor(s, seat) {
+  if (s.phase === 'pass') {
+    const p = s.pending;
+    const i = p.order.indexOf(seat, p.idx);
+    return i < 0 ? null : s.actionCount + (i - p.idx);
+  }
+  return legal(s).seat === seat ? s.actionCount : null;
+}
+
+export function applyAction(s0, a) {
+  const L = legal(s0);
+  if (!a || L.seat === null || a.seat !== L.seat) throw new RuleError('Nicht am Zug');
+  const s = clone(s0);
+  s.events = [];
+  const n = s.players.length;
+  switch (a.t) {
+    case 'trump': {
+      if (L.phase !== 'trump') throw new RuleError('Gerade keine Trumpfwahl');
+      if (a.suit === null ? !L.allowNone : !SUITS.includes(a.suit)) throw new RuleError('Ungültige Trumpffarbe');
+      s.trumpSuit = a.suit;
+      s.events.push({ e: 'trump', seat: a.seat, suit: a.suit });
+      beginBidding(s);
+      break;
+    }
+    case 'bid': {
+      if (L.phase !== 'bid') throw new RuleError('Gerade keine Ansage');
+      if (!Number.isInteger(a.n) || a.n < 0 || a.n > L.bid.max || a.n === L.bid.forbidden) throw new RuleError('Ansage nicht erlaubt');
+      s.bids[a.seat] = a.n;
+      s.events.push({ e: 'bid', seat: a.seat, n: a.n });
+      if (s.bids.every((b) => b !== null)) beginPlay(s); else s.turn = (a.seat + 1) % n;
+      break;
+    }
+    case 'play': {
+      if (L.phase !== 'play' || !L.plays.includes(a.card)) throw new RuleError('Diese Karte darfst du nicht spielen');
+      const need = L.needs[a.card];
+      if (need === 'suit' && !SUITS.includes(a.suit)) throw new RuleError('Farbe fehlt');
+      if (need === 'mode' && a.mode !== 'wiz' && a.mode !== 'narr') throw new RuleError('Zauberer oder Narr?');
+      remove(s.hands[a.seat], a.card);
+      const entry = { seat: a.seat, card: a.card, eff: null };
+      s.trick.plays.push(entry);
+      if (cardInfo(a.card).type === 'vam') {
+        if (s.trumpCard === 'WER') {
+          const x = s.deck.length ? s.deck.shift() : null;
+          s.aside.push('WER');
+          s.trumpCard = x;
+          entry.copy = x;
+          s.events.push({ e: 'play', seat: a.seat, card: a.card, eff: null });
+          s.events.push({ e: 'vreveal', seat: a.seat, card: x });
+          const r = x ? trumpRule(x) : 'none';
+          if (r === 'choose') { s.phase = 'vtrump'; s.turn = a.seat; s.pending = null; break; }
+          s.trumpSuit = r === 'none' ? null : r;
+          if (copyNeed(x)) { s.phase = 'vcopy'; s.turn = a.seat; s.pending = { need: copyNeed(x) }; break; }
+          entry.eff = effOf(x, {});
+          s.events.push({ e: 'vcopy', seat: a.seat, card: x, eff: entry.eff });
+          afterPlay(s);
+          break;
+        }
+        entry.copy = s.trumpCard;
+        entry.eff = effOf(s.trumpCard, a);
+      } else {
+        entry.eff = effOf(a.card, a);
+      }
+      s.events.push({ e: 'play', seat: a.seat, card: a.card, eff: entry.eff, copy: entry.copy || null });
+      afterPlay(s);
+      break;
+    }
+    case 'vtrump': {
+      if (L.phase !== 'vtrump' || !SUITS.includes(a.suit)) throw new RuleError('Ungültige Trumpffarbe');
+      s.trumpSuit = a.suit;
+      s.events.push({ e: 'trump', seat: a.seat, suit: a.suit });
+      const entry = s.trick.plays[s.trick.plays.length - 1];
+      const need = copyNeed(entry.copy);
+      if (need) { s.phase = 'vcopy'; s.pending = { need }; break; }
+      entry.eff = effOf(entry.copy, {});
+      s.events.push({ e: 'vcopy', seat: a.seat, card: entry.copy, eff: entry.eff });
+      afterPlay(s);
+      break;
+    }
+    case 'vcopy': {
+      if (L.phase !== 'vcopy') throw new RuleError('Gerade keine Vampir-Wahl');
+      if (L.need === 'suit' && !SUITS.includes(a.suit)) throw new RuleError('Farbe fehlt');
+      if (L.need === 'mode' && a.mode !== 'wiz' && a.mode !== 'narr') throw new RuleError('Zauberer oder Narr?');
+      const entry = s.trick.plays[s.trick.plays.length - 1];
+      entry.eff = effOf(entry.copy, a);
+      s.events.push({ e: 'vcopy', seat: a.seat, card: entry.copy, eff: entry.eff });
+      afterPlay(s);
+      break;
+    }
+    case 'pass': {
+      if (L.phase !== 'pass' || !s.hands[a.seat].includes(a.card)) throw new RuleError('Diese Karte kannst du nicht weitergeben');
+      const p = s.pending;
+      p.passes[a.seat] = a.card;
+      p.idx++;
+      if (p.idx < p.order.length) { s.turn = p.order[p.idx]; break; }
+      for (const x of p.order) remove(s.hands[x], p.passes[x]);
+      for (const x of p.order) s.hands[(x + 1) % n].push(p.passes[x]);
+      s.events.push({ e: 'pass' });
+      p.jonLeft--;
+      continueAfterTrick(s);
+      break;
+    }
+    case 'hexe': {
+      if (L.phase !== 'hexe' || !L.give.includes(a.give)) throw new RuleError('Diese Karte kannst du nicht hineinlegen');
+      if (a.take !== a.give && !L.take.includes(a.take)) throw new RuleError('Diese Karte kannst du nicht nehmen');
+      remove(s.hands[a.seat], a.give);
+      s.done.cards.push(a.give);
+      if (a.take !== a.give) { remove(s.done.cards, a.take); s.hands[a.seat].push(a.take); }
+      s.events.push({ e: 'hexe', seat: a.seat, give: a.give, take: a.take });
+      s.pending.hexQueue.shift();
+      continueAfterTrick(s);
+      break;
+    }
+    case 'wolke': {
+      if (L.phase !== 'wolke' || !L.wolke.includes(a.d)) throw new RuleError('Ungültige Änderung');
+      s.bids[a.seat] += a.d;
+      s.events.push({ e: 'wolke', seat: a.seat, d: a.d, bid: s.bids[a.seat] });
+      s.pending.queue.shift();
+      if (s.pending.queue.length) s.turn = s.pending.queue[0]; else scoreRound(s);
+      break;
+    }
+    default: throw new RuleError('Unbekannte Aktion');
+  }
+  s.actionCount++;
+  return s;
+}
+
+function afterPlay(s) {
+  const n = s.players.length;
+  s.phase = 'play';
+  s.pending = null;
+  const plays = s.trick.plays;
+  if (plays.length < n) { s.turn = (plays[plays.length - 1].seat + 1) % n; return; }
+  resolveTrick(s);
+}
+
+function resolveTrick(s) {
+  const plays = s.trick.plays;
+  const bomb = plays.some((p) => p.eff.k === 'bom');
+  const w = trickWinner(plays, s.trumpSuit);
+  const wolke = plays.filter((p) => p.eff.fx === 'wol').length;
+  const jon = plays.filter((p) => p.eff.fx === 'jon').length;
+  const hexQueue = plays.filter((p) => p.eff.fx === 'hex').map((p) => ({ seat: p.seat, card: p.card }));
+  const last = s.hands.every((h) => h.length === 0);
+  if (!bomb) { s.tricks[w]++; if (wolke) s.wolkeCount[w] += wolke; }
+  s.done = { cards: plays.map((p) => p.card), winner: bomb ? null : w, next: w, bomb };
+  s.lastTrick = { plays: clone(plays), winner: bomb ? null : w, next: w, bomb };
+  s.events.push({ e: 'trick', winner: bomb ? null : w, next: w, bomb, wolke: !bomb && wolke > 0, jongleur: jon > 0 && !last });
+  s.trick = { leader: w, plays: [] };
+  s.pending = { jonLeft: last ? 0 : jon, hexQueue };
+  continueAfterTrick(s);
+}
+
+function continueAfterTrick(s) {
+  const n = s.players.length;
+  const p = s.pending;
+  if (p.jonLeft > 0) {
+    p.order = Array.from({ length: n }, (_, i) => i);
+    p.idx = 0; p.passes = {};
+    s.phase = 'pass'; s.turn = 0;
+    return;
+  }
+  while (p.hexQueue.length && s.hands[p.hexQueue[0].seat].length === 0) p.hexQueue.shift();
+  if (p.hexQueue.length) { s.phase = 'hexe'; s.turn = p.hexQueue[0].seat; return; }
+  const d = s.done;
+  if (d.bomb) s.voidPile.push(...d.cards); else s.taken[d.winner].push(...d.cards);
+  s.done = null; s.pending = null;
+  if (s.hands.every((h) => h.length === 0)) { endRound(s); return; }
+  s.phase = 'play'; s.turn = d.next; s.trick = { leader: d.next, plays: [] };
+}
+
+function endRound(s) {
+  const n = s.players.length;
+  const queue = [];
+  for (let k = 1; k <= n; k++) {
+    const seat = (s.dealer + k) % n;
+    for (let j = 0; j < s.wolkeCount[seat]; j++) queue.push(seat);
+  }
+  if (queue.length) { s.phase = 'wolke'; s.turn = queue[0]; s.pending = { queue, before: s.bids.slice() }; return; }
+  scoreRound(s);
+}
+
+function scoreRound(s) {
+  const n = s.players.length;
+  const before = s.pending && s.pending.before ? s.pending.before : s.bids.slice();
+  const delta = s.bids.map((b, i) => (b === s.tricks[i] ? 20 + 10 * b : -10 * Math.abs(b - s.tricks[i])));
+  s.scores = s.scores.map((x, i) => x + delta[i]);
+  s.history.push({ round: s.round, dealer: s.dealer, trumpSuit: s.trumpSuit, bids: s.bids.slice(), bidsBefore: before, tricks: s.tricks.slice(), delta, totals: s.scores.slice() });
+  s.events.push({ e: 'roundEnd', round: s.round, delta });
+  s.pending = null;
+  if (s.round >= s.numRounds) { s.phase = 'over'; s.turn = null; s.events.push({ e: 'gameOver' }); return; }
+  s.round++;
+  s.dealer = (s.dealer + 1) % n;
+  startRound(s);
+}
+
+// Alle 69 Karten müssen genau einmal irgendwo liegen; sonst negativer Wert.
+export function countCards(s) {
+  const all = [
+    ...s.hands.flat(), ...s.deck, ...(s.trumpCard ? [s.trumpCard] : []), ...s.aside,
+    ...s.taken.flat(), ...s.voidPile, ...(s.trick ? s.trick.plays.map((p) => p.card) : []),
+    ...(s.done ? s.done.cards : []),
+  ];
+  return new Set(all).size === all.length ? all.length : -all.length;
+}
