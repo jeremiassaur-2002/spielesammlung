@@ -93,6 +93,7 @@ async function wakeLock() {
 }
 function releaseWake() { try { if (wake) wake.release(); } catch { /* egal */ } wake = null; }
 document.addEventListener('visibilitychange', () => {
+  if (room) room.setAway(document.hidden);
   if (document.hidden) return;
   if (active('table')) wakeLock();
   if (room) { room.heartbeat(); room.requestSync(); }

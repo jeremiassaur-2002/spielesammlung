@@ -91,6 +91,8 @@ export class RoomClient {
     this.timers = new Set();
     this.botTimers = new Map();
     this.wasOnline = new Map();
+    this.awayMap = new Map();
+    this.away = false;
     this.lastSyncReq = 0;
     this.error = null;
     this.closed = false;
@@ -183,7 +185,13 @@ export class RoomClient {
       case 'start': this.onStart(msg); break;
       case 'act': this.onAct(msg.g, msg.slot, msg.a, msg.by); break;
       case 'hb':
-        if (msg.id !== this.deviceId) { this.presence.set(msg.id, msg.off ? 0 : Date.now()); this.watch(); }
+        if (msg.id !== this.deviceId) {
+          this.presence.set(msg.id, msg.off ? 0 : Date.now());
+          const was = this.awayMap.get(msg.id);
+          this.awayMap.set(msg.id, !!msg.away);
+          if (was !== !!msg.away) { this.emit('update'); this.driveBots(); }
+          this.watch();
+        }
         break;
       case 'tk': {
         const k = msg.g + ':' + msg.seat;
@@ -321,7 +329,7 @@ export class RoomClient {
   afterChange() {
     this.emit('update');
     const g = this.game;
-    if (g && g.mySeat !== null && this.takeover[g.mySeat]) this.setTakeover(g.mySeat, false);
+    if (g && g.mySeat !== null && this.takeover[g.mySeat] && !this.away) this.setTakeover(g.mySeat, false);
     this.driveBots();
   }
 
@@ -336,9 +344,27 @@ export class RoomClient {
     return !!(this.startMsg.roster[seat].bot || this.takeover[seat]);
   }
 
+  isAway(id) {
+    return id === this.deviceId ? this.away : !!this.awayMap.get(id);
+  }
+
+  // App im Hintergrund: weiter anwesend, aber die Computer-Spieler steuert jemand mit offener App.
+  setAway(away) {
+    if (this.away === !!away) return;
+    this.away = !!away;
+    this.heartbeat();
+    const g = this.game;
+    if (!this.away && g && g.mySeat !== null && this.takeover[g.mySeat]) this.setTakeover(g.mySeat, false);
+    this.emit('update');
+    this.driveBots();
+  }
+
   amDriver() {
+    if (!this.startMsg) return false;
     const humans = this.startMsg.roster.filter((p) => !p.bot && this.isOnline(p.id));
-    return humans.length > 0 && humans[0].id === this.deviceId;
+    const present = humans.filter((p) => !this.isAway(p.id));
+    const pool = present.length ? present : humans;
+    return pool.length > 0 && pool[0].id === this.deviceId;
   }
 
   driveBots() {
@@ -367,7 +393,7 @@ export class RoomClient {
   }
 
   heartbeat() {
-    if (!this.closed) this.send('p', { k: 'hb', id: this.deviceId, ts: Date.now() });
+    if (!this.closed) this.send('p', { k: 'hb', id: this.deviceId, ts: Date.now(), away: this.away });
   }
 
   watch() {

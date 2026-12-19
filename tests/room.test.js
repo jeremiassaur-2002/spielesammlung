@@ -139,3 +139,33 @@ test('online: a player who drops out is covered by the computer and catches up a
     A.close(); B.close(); if (B2) B2.close(); await b.close();
   }
 });
+
+test('online: a player whose app is in the background stops driving the computer players', async () => {
+  const b = await startBroker();
+  const A = new RoomClient(opts(b.url, 'devA', 'Anna'));
+  const B = new RoomClient(opts(b.url, 'devB', 'Ben'));
+  try {
+    await A.connect(); await B.connect();
+    await waitFor(() => A.lobby.length === 2 && B.lobby.length === 2, 5000, 'lobby');
+    A.addBot();
+    await waitFor(() => B.lobby.length === 3, 5000, 'bot');
+    A.startGame();
+    await waitFor(() => A.game && B.game, 5000, 'start');
+    assert.equal(A.amDriver(), true);
+    assert.equal(B.amDriver(), false);
+    A.setAway(true);
+    await waitFor(() => B.amDriver() && !A.amDriver(), 3000, 'driver handover');
+    assert.equal(A.isOnline('devA'), true, 'away still counts as online');
+    assert.equal(B.isAway('devA'), true);
+    const aSeat = A.game.mySeat;
+    B.setTakeover(aSeat, true);
+    await waitFor(() => A.takeover[aSeat] === true, 3000, 'takeover reaches A');
+    await new Promise((r) => setTimeout(r, 400));
+    assert.equal(B.takeover[aSeat], true, 'away player keeps the computer stand-in');
+    A.setAway(false);
+    await waitFor(() => A.amDriver() && !B.amDriver(), 3000, 'driver back');
+    await waitFor(() => !B.takeover[aSeat], 3000, 'stand-in ends when A is back');
+  } finally {
+    A.close(); B.close(); await b.close();
+  }
+});

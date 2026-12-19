@@ -459,11 +459,12 @@ export class Table {
         default: txt = one ? one + ' ist dran' : ''; break;
       }
       const tk = this.room.takeover;
-      const off = waiting.filter((s) => !st.players[s].bot && !tk[s] && !this.room.isOnline(st.players[s].id));
+      const gone = (s) => !st.players[s].bot && !tk[s] && (!this.room.isOnline(st.players[s].id) || this.room.isAway(st.players[s].id));
+      const off = waiting.filter(gone);
       if (off.length && interactive) {
         const s = off[0];
         tkBtn = `<div class="tk"><button type="button" class="btn small" data-tk="${s}">Computer spielt für ${esc(st.players[s].name)}</button></div>`;
-        txt = esc(st.players[s].name) + ' ist offline.';
+        txt = esc(st.players[s].name) + (this.room.isOnline(st.players[s].id) ? ' ist gerade nicht in der App.' : ' ist offline.');
       }
     }
     this.el.status.innerHTML = `<div>${txt}</div>${tkBtn}`;
