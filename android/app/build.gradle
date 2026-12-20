@@ -17,9 +17,10 @@ android {
     signingConfigs {
         release {
             storeFile file('release.jks')
-            storePassword System.getenv('ZST_KS_PASS') ?: 'zauberstich'
+            // Passwort nie ins Repo: kommt aus der Umgebung (lokal bzw. als Secret).
+            storePassword System.getenv('ZST_KS_PASS')
             keyAlias 'zst'
-            keyPassword System.getenv('ZST_KS_PASS') ?: 'zauberstich'
+            keyPassword System.getenv('ZST_KS_PASS')
         }
     }
 
