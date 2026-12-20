@@ -188,13 +188,14 @@ export function sampleHands(K, rng) {
   const order = [];
   for (let p = 0; p < n; p++) if (p !== K.me && need[p] > 0) order.push(p);
   order.sort((a, b) => K.voids[b].size - K.voids[a].size || a - b);
-  const shared = K.pools.every((pl, p) => p === K.me || pl === K.unseen);
+  const shared = K.shared;
+  const common = K.pools[K.me === 0 ? 1 : 0];
   for (let attempt = 0; attempt < 21; attempt++) {
     const strict = attempt < 20;
     const hands = base.map((h) => h.slice());
     let ok = true;
     if (shared) {
-      const deck = shuffled(K.unseen, rng);
+      const deck = shuffled(common, rng);
       const used = new Uint8Array(deck.length);
       for (const p of order) {
         let got = 0;

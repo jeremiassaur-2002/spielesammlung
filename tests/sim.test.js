@@ -102,3 +102,16 @@ test('Rundenwert mit Wolke: beste Anpassung um genau ±1 je Wolke, nie unter 0',
   assert.equal(roundScore(3, 3, 0), 50);
   assert.equal(roundScore(1, 4, 0), -30);
 });
+
+test('Simulation auf gezogenen Welten: nie ein Werwolf in einer Hand, kein Fehler', () => {
+  let n = 0;
+  for (const s of states(40)) {
+    const me = legal(s).seat;
+    const K = knowledge(s, me);
+    const hands = sampleHands(K, makeRng(n + 7));
+    assert.ok(!hands.flat().includes('WER'));
+    simulate({ n: s.players.length, trump: s.trumpSuit, trumpCard: s.trumpCard, hands, bids: s.bids, tricks: s.tricks, wolke: s.wolkeCount, leader: s.trick.leader, plays: s.trick.plays });
+    n++;
+  }
+  assert.ok(n > 500, 'geprüft: ' + n);
+});

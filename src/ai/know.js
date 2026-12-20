@@ -60,14 +60,16 @@ export function knowledge(s, me) {
   const vis = visibleCards(s);
   const mine = new Set(own);
   const unseen = roundPool(s).filter((c) => !vis.has(c) && !mine.has(c) && !known.has(c));
+  // Der Werwolf liegt beim Spielen nie in einer Hand (beim Geben wird er gegen die Trumpfkarte getauscht).
+  const handPool = unseen.filter((c) => c !== 'WER');
   const pools = Array.from({ length: n }, (_, p) => {
     if (p === me) return [];
-    if (!one) return unseen;
+    if (!one) return handPool;
     const pile = new Set(PILE(p));
-    return unseen.filter((c) => pile.has(c));
+    return handPool.filter((c) => pile.has(c));
   });
   return {
-    me, n, own, pools, voids, known, unseen,
+    me, n, own, pools, voids, known, unseen, shared: !one,
     sizes: s.hands.map((h) => h.length),
     deckSize: s.deck.length,
   };

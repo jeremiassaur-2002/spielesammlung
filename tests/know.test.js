@@ -42,7 +42,7 @@ test('Wissen in 50 Partien: fremde Karten liegen nur in ihren möglichen Karten,
         }
         if (options.variant !== 'einfarbig') {
           const union = new Set([...K.pools.flat(), ...K.known.keys()]);
-          const truth = new Set([...s.hands.filter((_, p) => p !== me).flat(), ...s.deck]);
+          const truth = new Set([...s.hands.filter((_, p) => p !== me).flat(), ...s.deck.filter((c) => c !== 'WER')]);
           assert.deepEqual([...union].sort(), [...truth].sort());
         }
         assert.equal(K.deckSize, s.deck.length);
