@@ -1,9 +1,10 @@
-// Regel-Engine nach Wizard, 30-Jahre-Edition (Amigo 02601), Variante „Plus/minus Eins“ ab Runde 1.
+// Regel-Engine nach Wizard (Klassik, 20/25/30 Jahre) mit den offiziellen Varianten.
 // Rein und deterministisch: Zustand = Ergebnis von createGame + applyAction(…) in Reihenfolge.
-import { DECK, SUITS, cardInfo } from './cards.js';
+import { SUITS, cardInfo, deckFor } from './cards.js';
 import { hash32, makeRng, shuffle } from './rng.js';
+import { normalizeCfg, numRoundsFor } from './config.js';
 
-export const ENGINE_VERSION = 'zst-1.0.0';
+export const ENGINE_VERSION = 'zst-2.0.0';
 
 export class RuleError extends Error {}
 
@@ -15,12 +16,14 @@ const remove = (arr, item) => { const i = arr.indexOf(item); if (i < 0) throw ne
 export function createGame({ seed, players, options = {} }) {
   const n = players.length;
   if (n < 3 || n > 6) throw new RuleError('Es braucht 3 bis 6 Spieler');
+  const opts = normalizeCfg(options, n);
   const s = {
     v: ENGINE_VERSION,
     seed: seed >>> 0,
     players: players.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot })),
-    opts: { pm1: options.pm1 !== false },
-    numRounds: roundsFor(n),
+    opts,
+    numRounds: numRoundsFor(opts, n),
+    handSize: 0,
     round: 1,
     dealer: (seed >>> 0) % n,
     phase: 'deal',
@@ -36,7 +39,7 @@ export function createGame({ seed, players, options = {} }) {
 
 function startRound(s) {
   const n = s.players.length;
-  const deck = shuffle(DECK, makeRng(hash32(s.seed, s.round, 0x5eed)));
+  const deck = shuffle(deckFor(s.opts.edition), makeRng(hash32(s.seed, s.round, 0x5eed)));
   const hands = Array.from({ length: n }, () => []);
   let pos = 0;
   for (let k = 0; k < s.round; k++) for (let i = 1; i <= n; i++) hands[(s.dealer + i) % n].push(deck[pos++]);
@@ -60,6 +63,7 @@ function trumpRule(card) {
 function setup(s, hands, deck) {
   const n = s.players.length;
   s.hands = hands.map((h) => h.slice());
+  s.handSize = s.hands[0].length;
   s.deck = deck.slice();
   s.trumpCard = s.deck.length ? s.deck.shift() : null;
   s.trumpSuit = null;
@@ -178,9 +182,9 @@ export function legal(s) {
   switch (s.phase) {
     case 'trump': return { phase: 'trump', seat: s.turn, allowNone: s.pending.allowNone };
     case 'bid': {
-      const max = s.round;
+      const max = s.handSize;
       let forbidden = null;
-      if (s.opts.pm1 && s.turn === s.dealer) {
+      if (s.opts.bid === 'pm1' && s.round >= s.opts.pm1From && s.turn === s.dealer) {
         const f = max - s.bids.reduce((a, b) => a + (b ?? 0), 0);
         if (f >= 0 && f <= max) forbidden = f;
       }
@@ -409,7 +413,7 @@ function scoreRound(s) {
   startRound(s);
 }
 
-// Alle 69 Karten müssen genau einmal irgendwo liegen; sonst negativer Wert.
+// Alle Karten der Ausgabe müssen genau einmal irgendwo liegen; sonst negativer Wert.
 export function countCards(s) {
   const all = [
     ...s.hands.flat(), ...s.deck, ...(s.trumpCard ? [s.trumpCard] : []), ...s.aside,

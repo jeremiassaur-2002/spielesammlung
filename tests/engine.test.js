@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DECK, cardInfo, SUITS } from '../src/cards.js';
+import { DECK, cardInfo, SUITS, deckFor } from '../src/cards.js';
 import {
   createGame, applyAction, legal, roundsFor, setupRound, countCards, slotFor, ENGINE_VERSION,
 } from '../src/engine.js';
@@ -8,8 +8,8 @@ import {
 const P = (n) => Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'Spieler ' + i, bot: false }));
 
 // Build a round with fixed hands; deck[0] becomes the trump card.
-function fixed(n, hands, deck, { dealer = 0, round } = {}) {
-  const s = createGame({ seed: 1, players: P(n) });
+function fixed(n, hands, deck, { dealer = 0, round, opts } = {}) {
+  const s = createGame({ seed: 1, players: P(n), options: opts });
   s.dealer = dealer;
   s.round = round ?? hands[0].length;
   return setupRound(s, hands, deck);
@@ -217,8 +217,8 @@ test('Bombe: nobody wins the trick, the would-be winner leads next, cards leave 
   assert.equal(countCards(s), 69);
 });
 
-test('Wolke: trick winner adjusts the bid by ±1 at round end; with a Bombe nothing changes', () => {
-  let s = fixed(3, [['WOL', 'b5'], ['g2', 'b6'], ['g3', 'b7']], ['y5', ...rest('WOL', 'b5', 'g2', 'b6', 'g3', 'b7', 'y5')], { dealer: 2 });
+test('Wolke (Rundenende): trick winner adjusts the bid by ±1 at round end; with a Bombe nothing changes', () => {
+  let s = fixed(3, [['WOL', 'b5'], ['g2', 'b6'], ['g3', 'b7']], ['y5', ...rest('WOL', 'b5', 'g2', 'b6', 'g3', 'b7', 'y5')], { dealer: 2, opts: { wolke: 'end' } });
   s = bidAll(s, [2, 0, 1]);
   s = playRound(s, [[0, 'WOL', { suit: 'g' }], [1, 'g2'], [2, 'g3']]);
   s = playRound(s, [[0, 'b5'], [1, 'b6'], [2, 'b7']]);
@@ -230,7 +230,7 @@ test('Wolke: trick winner adjusts the bid by ±1 at round end; with a Bombe noth
   assert.equal(s.history[0].bids[0], 1);
   assert.equal(s.history[0].delta[0], 30);
 
-  let b = fixed(3, [['WOL'], ['BOM'], ['g3']], ['y5', ...rest('WOL', 'BOM', 'g3', 'y5')], { dealer: 2 });
+  let b = fixed(3, [['WOL'], ['BOM'], ['g3']], ['y5', ...rest('WOL', 'BOM', 'g3', 'y5')], { dealer: 2, opts: { wolke: 'end' } });
   b = bidAll(b, [1, 0, 1]);
   b = playRound(b, [[0, 'WOL', { suit: 'g' }], [1, 'BOM'], [2, 'g3']]);
   assert.notEqual(legal(b).phase, 'wolke');
@@ -373,4 +373,56 @@ test('random games: legal moves always apply, 69 cards stay accounted, game ends
     assert.equal(s.history.length, roundsFor(n));
     assert.equal(s.actionCount, steps);
   }
+});
+
+// ---------- Paket 2: Ausgaben und Ansage-Regeln ----------
+function playToEnd(s, onStep) {
+  let k = 0;
+  while (s.phase !== 'over') {
+    if (onStep) onStep(s);
+    s = applyAction(s, anyAction(s, k++ * 7 + 3));
+    if (k > 50000) throw new Error('endless');
+  }
+  return s;
+}
+
+test('Engine-Version 2.0.0', () => {
+  assert.equal(ENGINE_VERSION, 'zst-2.0.0');
+});
+
+test('Klassik: 60 Karten, letzte Runde ohne übrige Karte hat keinen Trumpf', () => {
+  let lastDeal = null;
+  const s = playToEnd(createGame({ seed: 31, players: P(4), options: { edition: 'klassik' } }), (st) => {
+    assert.equal(countCards(st), 60);
+    if (st.round === 15 && st.phase === 'bid' && !lastDeal) lastDeal = { trumpCard: st.trumpCard, trumpSuit: st.trumpSuit, hand: st.hands[0].length };
+  });
+  assert.equal(s.history.length, 15);
+  assert.deepEqual(lastDeal, { trumpCard: null, trumpSuit: null, hand: 15 });
+});
+
+test('20 Jahre: nur die sechs Sonderkarten dieser Ausgabe sind im Spiel', () => {
+  const s = createGame({ seed: 5, players: P(3), options: { edition: 'j20' } });
+  const all = [...s.hands.flat(), ...s.deck, ...(s.trumpCard ? [s.trumpCard] : []), ...s.aside];
+  assert.deepEqual(new Set(all), new Set(deckFor('j20')));
+  assert.equal(countCards(s), 66);
+});
+
+test('±1-Regel erst ab der eingestellten Runde', () => {
+  let r1 = fixed(3, [['b1'], ['b2'], ['b3']], ['g7', ...rest('b1', 'b2', 'b3', 'g7')], { dealer: 0, opts: { pm1From: 2 } });
+  r1 = act(r1, { t: 'bid', seat: 1, n: 1 });
+  r1 = act(r1, { t: 'bid', seat: 2, n: 0 });
+  assert.equal(legal(r1).bid.forbidden, null, 'Runde 1: noch erlaubt');
+  let r2 = fixed(3, [['b1', 'b4'], ['b2', 'b5'], ['b3', 'b6']], ['g7', ...rest('b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'g7')], { dealer: 0, opts: { pm1From: 2 } });
+  r2 = act(r2, { t: 'bid', seat: 1, n: 1 });
+  r2 = act(r2, { t: 'bid', seat: 2, n: 0 });
+  assert.equal(legal(r2).bid.forbidden, 1, 'Runde 2: Summe darf nicht aufgehen');
+});
+
+test('Ansagen ohne ±1: der Geber darf alles', () => {
+  let s = fixed(3, [['b1'], ['b2'], ['b3']], ['g7', ...rest('b1', 'b2', 'b3', 'g7')], { dealer: 0, opts: { bid: 'free' } });
+  s = act(s, { t: 'bid', seat: 1, n: 1 });
+  s = act(s, { t: 'bid', seat: 2, n: 0 });
+  assert.equal(legal(s).bid.forbidden, null);
+  s = act(s, { t: 'bid', seat: 0, n: 0 });
+  assert.equal(s.phase, 'play');
 });
