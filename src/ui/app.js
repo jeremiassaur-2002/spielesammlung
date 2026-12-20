@@ -3,6 +3,7 @@ import { RoomClient } from '../room.js';
 import { ENGINE_VERSION } from '../engine.js';
 import { cardInfo, cardName, SUIT_NAMES } from '../cards.js';
 import { randomId } from '../net.js';
+import { moved, shuffled, versionMismatch } from '../seating.js';
 import { cardSVG } from './cardart.js';
 import { setSound, soundOn, unlockAudio, sfx } from './sound.js';
 import { Table, SEAT_COLORS, esc, initials, cardEl } from './table.js';
@@ -177,6 +178,8 @@ function confirmLeave() {
 }
 
 // ---------- Warteraum ----------
+function rnd() { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] / 4294967296; }
+
 function renderLobby() {
   if (!room) return;
   $('#roomCode').textContent = room.code;
@@ -184,24 +187,45 @@ function renderLobby() {
   $('#lobbyConn').innerHTML = conn ? `<span class="dot"></span>Verbunden (${conn} von ${room.urls.length} Servern)` : '<span class="dot off"></span>Verbinde …';
   const lob = room.lobby;
   const admin = room.isAdmin;
-  const firstHuman = lob.find((e) => !e.bot && e.online);
-  $('#lobbyPlayers').innerHTML = lob.map((e, i) => `<li>
+  const leader = lob.find((e) => e.id === room.adminId);
+  const ids = lob.map((e) => e.id);
+  let seatNo = 0;
+  $('#lobbyPlayers').innerHTML = lob.map((e, i) => {
+    const no = e.online ? ++seatNo : '';
+    const tools = admin ? `<div class="row-tools">
+        <button type="button" class="mv" data-mv="-1" data-id="${esc(e.id)}" aria-label="${esc(e.name)} einen Platz nach vorne" ${i === 0 ? 'disabled' : ''}>▲</button>
+        <button type="button" class="mv" data-mv="1" data-id="${esc(e.id)}" aria-label="${esc(e.name)} einen Platz nach hinten" ${i === lob.length - 1 ? 'disabled' : ''}>▼</button>
+        ${e.bot ? `<button type="button" class="x" data-rm="${esc(e.id)}" aria-label="${esc(e.name)} entfernen" title="Entfernen">✕</button>` : ''}</div>` : '';
+    return `<li class="${e.online ? '' : 'gone'}"><span class="seatno" title="Platz">${no}</span>
       <div class="avatar ${e.online ? '' : 'off'}" style="background:${SEAT_COLORS[i % 6]}">${esc(initials(e.name))}</div>
       <div><div class="who">${esc(e.name)}${e.id === deviceId ? ' (du)' : ''}</div>
-      <div class="sub">${e.bot ? 'Computer' : e.online ? '<span class="dot"></span>da' : '<span class="dot off"></span>offline'}${firstHuman && e.id === firstHuman.id ? ' · leitet den Raum' : ''}${!e.bot && e.v && e.v !== ENGINE_VERSION ? ' · andere Version (neu laden)' : ''}</div></div>
-      ${admin && e.bot ? `<button type="button" class="x" data-rm="${esc(e.id)}">Entfernen</button>` : ''}</li>`).join('');
+      <div class="sub">${e.bot ? 'Computer' : e.online ? '<span class="dot"></span>da' : '<span class="dot off"></span>offline'}${leader && e.id === leader.id ? ' · leitet den Raum' : ''}${!e.bot && e.v && e.v !== ENGINE_VERSION ? ' · andere Version' : ''}</div></div>
+      ${tools}</li>`;
+  }).join('');
   $('#lobbyPlayers').querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => room.removeBot(b.dataset.rm)));
+  $('#lobbyPlayers').querySelectorAll('[data-mv]').forEach((b) => b.addEventListener('click', () => room.setSeatOrder(moved(ids, b.dataset.id, Number(b.dataset.mv)))));
+  $('#seatTools').hidden = !admin || lob.length < 2;
   const count = lob.filter((e) => e.online).length;
+  const stale = versionMismatch(lob, ENGINE_VERSION);
+  $('#versionWarn').hidden = !stale.length;
+  $('#versionNames').textContent = stale.join(', ');
   let note;
   if (room.game && room.game.mySeat === null) note = 'In diesem Raum läuft schon ein Spiel ohne dich.';
   else if (admin) note = count < 3 ? 'Es braucht mindestens 3 Spieler. Lade Freunde ein oder nimm Computer dazu.' : count > 6 ? 'Höchstens 6 Spieler: Die ersten 6 spielen mit.' : 'Alle da? Dann los.';
-  else note = firstHuman ? 'Warte, bis ' + firstHuman.name + ' das Spiel startet.' : 'Verbinde …';
+  else note = leader ? 'Warte, bis ' + leader.name + ' das Spiel startet.' : 'Verbinde …';
   $('#lobbyNote').textContent = note;
   $('#addBotBtn').hidden = !admin || lob.length >= 6;
   $('#startBtn').hidden = !admin;
-  $('#startBtn').disabled = count < 3;
+  $('#startBtn').disabled = count < 3 || stale.length > 0;
   $('.lobby-actions').style.gridTemplateColumns = admin && lob.length < 6 ? '1fr 1fr' : '1fr';
 }
+$('#shuffleBtn').addEventListener('click', () => {
+  if (!room) return;
+  const lob = room.lobby;
+  const on = lob.filter((e) => e.online).map((e) => e.id);
+  room.setSeatOrder(shuffled(on, rnd).concat(lob.filter((e) => !e.online).map((e) => e.id)));
+});
+$('#reloadLobbyBtn').addEventListener('click', () => location.reload());
 $('#addBotBtn').addEventListener('click', () => room && room.addBot());
 $('#startBtn').addEventListener('click', () => { unlockAudio(); if (room && !room.startGame()) toast('Es braucht 3 bis 6 Spieler, die gerade da sind.'); });
 $('#leaveLobbyBtn').addEventListener('click', confirmLeave);

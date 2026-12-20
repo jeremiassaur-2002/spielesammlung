@@ -169,3 +169,25 @@ test('online: a player whose app is in the background stops driving the computer
     A.close(); B.close(); await b.close();
   }
 });
+
+test('online: Sitzordnung des Spielleiters gilt für alle und für die Partie', async () => {
+  const b = await startBroker();
+  const A = new RoomClient(opts(b.url, 'devA', 'Anna'));
+  const B = new RoomClient(opts(b.url, 'devB', 'Ben'));
+  try {
+    await A.connect(); await B.connect();
+    await waitFor(() => A.lobby.length === 2 && B.lobby.length === 2, 5000, 'lobby');
+    A.addBot();
+    await waitFor(() => B.lobby.length === 3, 5000, 'bot');
+    const bot = A.lobby.find((e) => e.bot).id;
+    assert.equal(B.setSeatOrder([bot, 'devB', 'devA']), false, 'nur der Spielleiter darf');
+    assert.equal(A.setSeatOrder([bot, 'devB', 'devA']), true);
+    await waitFor(() => B.lobby.map((e) => e.id).join() === [bot, 'devB', 'devA'].join(), 5000, 'order reaches B');
+    assert.equal(A.isAdmin, true, 'Spielleiter bleibt der zuerst Beigetretene');
+    A.startGame();
+    await waitFor(() => A.game && B.game, 5000, 'start');
+    assert.deepEqual(B.game.roster.map((p) => p.id), [bot, 'devB', 'devA']);
+  } finally {
+    A.close(); B.close(); await b.close();
+  }
+});

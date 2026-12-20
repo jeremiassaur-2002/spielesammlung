@@ -115,12 +115,23 @@ input { font: inherit; }
 .conn { color: var(--muted); font-size: 14px; margin: 10px 0 4px; min-height: 1.3em; }
 .players { list-style: none; padding: 0; margin: 10px 0; width: 100%; display: grid; gap: 8px; }
 .players li {
-  display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 10px; text-align: left;
+  display: grid; grid-template-columns: 18px 40px 1fr auto; align-items: center; gap: 10px; text-align: left;
   background: rgba(8,26,17,.4); border: 1px solid rgba(201,164,76,.25); border-radius: 12px; padding: 8px 10px;
 }
 .players .who { font-weight: 700; }
 .players .sub { font-size: 13px; color: var(--muted); }
-.players .x { background: none; border: 1px solid rgba(255,255,255,.25); border-radius: 8px; height: 34px; padding: 0 10px; cursor: pointer; color: var(--cream); }
+.players li.gone { opacity: .6; }
+.players .seatno { font-family: Cinzel, Georgia, serif; font-weight: 700; color: var(--brass-hi); font-size: 15px; text-align: center; }
+.players .row-tools { display: flex; gap: 6px; align-items: center; }
+.players .mv { width: 34px; height: 34px; border-radius: 8px; border: 1px solid rgba(201,164,76,.55); background: rgba(10,30,20,.45); color: var(--brass-hi); cursor: pointer; font-size: 13px; }
+.players .mv:disabled { opacity: .3; cursor: default; }
+.players .mv:focus-visible, .players .x:focus-visible { outline: 3px solid var(--brass-hi); outline-offset: 1px; }
+.seat-tools { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 2px 0 6px; text-align: left; font-size: 14px; color: var(--muted); }
+.seat-tools .btn { flex-shrink: 0; white-space: nowrap; }
+.seat-tools[hidden], .version-warn[hidden] { display: none; }
+.version-warn { width: 100%; display: grid; gap: 8px; padding: 10px 12px; margin: 4px 0 8px; border-radius: 12px; background: rgba(120,30,20,.55); border: 1px solid #e0a06a; text-align: left; }
+.version-warn p { margin: 0; font-size: 15px; }
+.players .x { background: none; border: 1px solid rgba(255,255,255,.25); border-radius: 8px; width: 34px; height: 34px; padding: 0; cursor: pointer; color: var(--cream); font-size: 15px; }
 .lobby-note { color: var(--muted); min-height: 1.4em; }
 .lobby-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .rules-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 18px 0 0; }

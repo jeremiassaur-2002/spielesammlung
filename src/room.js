@@ -2,6 +2,7 @@
 import { createGame, applyAction, legal, slotFor, ENGINE_VERSION } from './engine.js';
 import { botAction } from './bot.js';
 import { BrokerPool, DEFAULT_BROKERS, roomKeys, seal, unseal, payloadText, randomId, randomUint32 } from './net.js';
+import { orderEntries } from './seating.js';
 
 const BOT_NAMES = ['Rosalind', 'Kasimir', 'Ottilie', 'Balduin', 'Frieda'];
 
@@ -82,6 +83,7 @@ export class RoomClient {
     this.lobbyMap = new Map();
     this.presence = new Map();
     this.tkMsgs = new Map();
+    this.seatMsg = null;
     this.startMsg = null;
     this.sync = null;
     this.pendingActs = new Map();
@@ -182,6 +184,9 @@ export class RoomClient {
         this.emit('update');
         break;
       }
+      case 'seat':
+        if (Array.isArray(msg.order) && (!this.seatMsg || msg.ts >= this.seatMsg.ts)) { this.seatMsg = msg; this.emit('update'); }
+        break;
       case 'start': this.onStart(msg); break;
       case 'act': this.onAct(msg.g, msg.slot, msg.a, msg.by); break;
       case 'hb':
@@ -209,15 +214,29 @@ export class RoomClient {
   }
 
   // ---------- Warteraum ----------
+  // Warteraum in Sitzordnung (vom Spielleiter festgelegt), Neue hinten nach Beitrittszeit.
   get lobby() {
-    return [...this.lobbyMap.values()]
-      .sort((a, b) => a.joinTs - b.joinTs || (a.id < b.id ? -1 : 1))
+    const entries = [...this.lobbyMap.values()]
       .map((e) => ({ id: e.id, name: e.name, bot: !!e.bot, joinTs: e.joinTs, v: e.v, online: e.bot || this.isOnline(e.id) }));
+    return orderEntries(entries, this.seatMsg ? this.seatMsg.order : null);
   }
 
-  get isAdmin() {
-    const humans = this.lobby.filter((e) => !e.bot && e.online);
-    return humans.length > 0 && humans[0].id === this.deviceId;
+  // Spielleiter ist der am frühesten beigetretene anwesende Mensch (unabhängig von der Sitzordnung).
+  get adminId() {
+    const humans = [...this.lobbyMap.values()].filter((e) => !e.bot && this.isOnline(e.id))
+      .sort((a, b) => a.joinTs - b.joinTs || (a.id < b.id ? -1 : 1));
+    return humans.length ? humans[0].id : null;
+  }
+
+  get isAdmin() { return this.adminId === this.deviceId; }
+
+  setSeatOrder(ids) {
+    if (!this.isAdmin || !Array.isArray(ids)) return false;
+    const msg = { k: 'seat', order: ids.slice(0, 12), by: this.deviceId, ts: Date.now() };
+    this.seatMsg = msg;
+    this.send('seat', msg, true);
+    this.emit('update');
+    return true;
   }
 
   publishLobby() {
