@@ -210,7 +210,7 @@ function byPower(s, cards, dir) {
 
 export function botAction(s, seat) {
   const L = legal(s);
-  if (L.phase === 'pass' ? !L.passSeats.includes(seat) : L.seat !== seat) throw new Error('Bot ist nicht am Zug');
+  if (L.multi ? !L.multi.includes(seat) : L.seat !== seat) throw new Error('Bot ist nicht am Zug');
   const need = s.bids[seat] === null ? 0 : s.bids[seat] - s.tricks[seat];
   switch (L.phase) {
     case 'trump': {

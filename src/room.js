@@ -3,6 +3,7 @@ import { createGame, applyAction, legal, slotFor, ENGINE_VERSION } from './engin
 import { botAction } from './bot.js';
 import { BrokerPool, DEFAULT_BROKERS, roomKeys, seal, unseal, payloadText, randomId, randomUint32 } from './net.js';
 import { orderEntries } from './seating.js';
+import { normalizeCfg, cfgProblems } from './config.js';
 
 const BOT_NAMES = ['Rosalind', 'Kasimir', 'Ottilie', 'Balduin', 'Frieda'];
 
@@ -17,7 +18,7 @@ export class GameSync {
   }
 
   reset() {
-    this.state = createGame({ seed: this.start.seed, players: this.start.roster });
+    this.state = createGame({ seed: this.start.seed, players: this.start.roster, options: this.start.cfg });
     this.log = [];
     this.by = [];
   }
@@ -79,11 +80,18 @@ export class RoomClient {
     this.hbMs = o.hbMs || 4000;
     this.offlineMs = o.offlineMs || 12000;
     this.syncDelayMs = o.syncDelayMs ?? 1500;
+    this.localCfg = o.cfg || null;
+    this.timerScale = o.timerScale || 1;
+    this.timerGraceMs = o.timerGraceMs ?? 3000;
     this.joinTs = o.joinTs || Date.now();
     this.lobbyMap = new Map();
     this.presence = new Map();
     this.tkMsgs = new Map();
     this.seatMsg = null;
+    this.cfgMsg = null;
+    this.startProblem = null;
+    this.turnSeen = new Map();
+    this.timeoutFired = new Set();
     this.startMsg = null;
     this.sync = null;
     this.pendingActs = new Map();
@@ -138,7 +146,11 @@ export class RoomClient {
     this.heartbeat();
     this.hbTimer = setInterval(() => this.heartbeat(), this.hbMs);
     this.watchTimer = setInterval(() => this.watch(), Math.max(100, Math.floor(this.hbMs / 2)));
-    this.later(() => this.requestSync(), this.syncDelayMs);
+    this.later(() => {
+      this.requestSync();
+      // Neuer Raum ohne Einstellungen: der Spielleiter bringt seine zuletzt benutzten mit.
+      if (this.isAdmin && !this.cfgMsg && this.localCfg) this.setCfg(this.localCfg);
+    }, this.syncDelayMs);
   }
 
   close() {
@@ -184,6 +196,9 @@ export class RoomClient {
         this.emit('update');
         break;
       }
+      case 'cfg':
+        if (msg.cfg && (!this.cfgMsg || msg.ts >= this.cfgMsg.ts)) { this.cfgMsg = msg; this.emit('update'); }
+        break;
       case 'seat':
         if (Array.isArray(msg.order) && (!this.seatMsg || msg.ts >= this.seatMsg.ts)) { this.seatMsg = msg; this.emit('update'); }
         break;
@@ -230,6 +245,18 @@ export class RoomClient {
 
   get isAdmin() { return this.adminId === this.deviceId; }
 
+  get cfg() { return normalizeCfg(this.cfgMsg ? this.cfgMsg.cfg : this.localCfg); }
+
+  setCfg(cfg) {
+    if (!this.isAdmin) return false;
+    const msg = { k: 'cfg', cfg: normalizeCfg(cfg), by: this.deviceId, ts: Date.now() };
+    this.cfgMsg = msg;
+    this.localCfg = msg.cfg;
+    this.send('cfg', msg, true);
+    this.emit('update');
+    return true;
+  }
+
   setSeatOrder(ids) {
     if (!this.isAdmin || !Array.isArray(ids)) return false;
     const msg = { k: 'seat', order: ids.slice(0, 12), by: this.deviceId, ts: Date.now() };
@@ -273,8 +300,10 @@ export class RoomClient {
   startGame() {
     if (!this.isAdmin) return false;
     const roster = this.lobby.filter((e) => e.online).slice(0, 6).map((e) => ({ id: e.id, name: e.name, bot: e.bot }));
-    if (roster.length < 3) return false;
-    const msg = { k: 'start', gameId: randomId(4), seed: randomUint32(), roster, v: ENGINE_VERSION, ts: Date.now() };
+    const problems = cfgProblems(this.cfg, roster.length);
+    this.startProblem = problems[0] || null;
+    if (problems.length) { this.emit('update'); return false; }
+    const msg = { k: 'start', gameId: randomId(4), seed: randomUint32(), roster, cfg: normalizeCfg(this.cfg, roster.length), v: ENGINE_VERSION, ts: Date.now() };
     this.send('start', msg, true);
     this.onStart(msg);
     return true;
@@ -289,6 +318,7 @@ export class RoomClient {
     this.botTimers.clear();
     if (msg.v !== ENGINE_VERSION) {
       this.sync = null;
+      this.versionOlder = String(msg.v || '') < ENGINE_VERSION;
       this.error = 'version';
       this.emit('update');
       return;
@@ -346,6 +376,7 @@ export class RoomClient {
   }
 
   afterChange() {
+    this.pendingTurns();
     this.emit('update');
     const g = this.game;
     if (g && g.mySeat !== null && this.takeover[g.mySeat] && !this.away) this.setTakeover(g.mySeat, false);
@@ -391,7 +422,7 @@ export class RoomClient {
     const st = this.sync.state;
     if (st.phase === 'over' || !this.amDriver()) return;
     const L = legal(st);
-    const seats = st.phase === 'pass' ? L.passSeats : [L.seat];
+    const seats = L.multi || [L.seat];
     for (const seat of seats) {
       if (seat === null || !this.controlledByBot(seat)) continue;
       const slot = slotFor(st, seat);
@@ -411,6 +442,45 @@ export class RoomClient {
     }
   }
 
+  // Wartende Plätze mit Slot; merkt sich, wann dieses Gerät einen Zug zuerst gesehen hat.
+  pendingTurns() {
+    if (!this.sync) return [];
+    const st = this.sync.state;
+    if (st.phase === 'over') return [];
+    const L = legal(st);
+    const out = [];
+    for (const seat of L.multi || [L.seat]) {
+      if (seat === null) continue;
+      const slot = slotFor(st, seat);
+      const key = this.startMsg.gameId + ':' + slot + ':' + seat;
+      if (!this.turnSeen.has(key)) this.turnSeen.set(key, Date.now());
+      out.push({ seat, slot, key, since: this.turnSeen.get(key) });
+    }
+    if (this.turnSeen.size > 400) this.turnSeen = new Map([...this.turnSeen].slice(-200));
+    return out;
+  }
+
+  // Zugzeit: Für abwesende Menschen (offline oder App im Hintergrund) spielt das steuernde Gerät nach Ablauf.
+  enforceTimer() {
+    if (!this.sync || this.closed) return;
+    const t = this.sync.state.opts.timer;
+    const turns = this.pendingTurns();
+    if (!t || !t.sec || !this.amDriver()) return;
+    const limit = t.sec * 1000 * this.timerScale + this.timerGraceMs;
+    for (const { seat, slot, key, since } of turns) {
+      const p = this.startMsg.roster[seat];
+      if (p.bot || this.takeover[seat] || this.timeoutFired.has(key)) continue;
+      if (this.isOnline(p.id) && !this.isAway(p.id)) continue;
+      if (Date.now() - since < limit) continue;
+      const cur = this.sync.state;
+      if (slotFor(cur, seat) !== slot) continue;
+      let a;
+      try { a = botAction(cur, seat); } catch { continue; }
+      this.timeoutFired.add(key);
+      this.publishAct(slot, { ...a, auto: true, ...(t.mode === 'penalty' ? { late: 1 } : {}) });
+    }
+  }
+
   heartbeat() {
     if (!this.closed) this.send('p', { k: 'hb', id: this.deviceId, ts: Date.now(), away: this.away });
   }
@@ -423,6 +493,7 @@ export class RoomClient {
     }
     if (this.sync && this.sync.hasGap() && Date.now() - this.lastSyncReq > 3000) this.requestSync();
     if (changed) { this.emit('update'); this.driveBots(); }
+    this.enforceTimer();
   }
 
   requestSync() {

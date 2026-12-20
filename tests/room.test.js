@@ -191,3 +191,84 @@ test('online: Sitzordnung des Spielleiters gilt für alle und für die Partie', 
     A.close(); B.close(); await b.close();
   }
 });
+
+test('online: Einstellungen des Spielleiters erreichen alle und gelten für die Partie', async () => {
+  const b = await startBroker();
+  const A = new RoomClient(opts(b.url, 'devA', 'Anna'));
+  const B = new RoomClient(opts(b.url, 'devB', 'Ben'));
+  try {
+    await A.connect(); await B.connect();
+    await waitFor(() => A.lobby.length === 2 && B.lobby.length === 2, 5000, 'lobby');
+    assert.equal(B.setCfg({ edition: 'klassik' }), false, 'nur der Spielleiter');
+    assert.equal(A.setCfg({ edition: 'j20', bid: 'hidden' }), true);
+    await waitFor(() => B.cfg.edition === 'j20' && B.cfg.bid === 'hidden', 5000, 'cfg reaches B');
+    A.addBot();
+    await waitFor(() => B.lobby.length === 3, 5000, 'bot');
+    A.startGame();
+    await waitFor(() => B.game, 5000, 'start');
+    assert.equal(B.game.state.opts.edition, 'j20');
+    assert.equal(B.game.state.opts.bid, 'hidden');
+  } finally {
+    A.close(); B.close(); await b.close();
+  }
+});
+
+test('online: Start mit unpassender Einstellung wird abgelehnt (Einfarbig mit 5 Personen)', async () => {
+  const b = await startBroker();
+  const A = new RoomClient(opts(b.url, 'devA', 'Anna'));
+  try {
+    await A.connect();
+    await waitFor(() => A.lobby.length === 1, 5000, 'lobby');
+    A.setCfg({ edition: 'klassik', variant: 'einfarbig' });
+    for (let i = 0; i < 4; i++) A.addBot();
+    await waitFor(() => A.lobby.length === 5, 5000, 'bots');
+    assert.equal(A.startGame(), false);
+    assert.match(A.startProblem, /Einfarbig/);
+  } finally {
+    A.close(); await b.close();
+  }
+});
+
+test('online: verdeckte Ansage – 2 Menschen und 2 Computer spielen bis zum Ende gleich', async () => {
+  const b = await startBroker();
+  const A = new RoomClient(opts(b.url, 'devA', 'Anna'));
+  const B = new RoomClient(opts(b.url, 'devB', 'Ben'));
+  try {
+    await A.connect(); await B.connect();
+    await waitFor(() => A.lobby.length === 2 && B.lobby.length === 2, 5000, 'lobby');
+    A.setCfg({ bid: 'hidden', edition: 'j25' });
+    A.addBot(); A.addBot();
+    await waitFor(() => B.lobby.length === 4 && B.cfg.bid === 'hidden', 5000, 'bots + cfg');
+    autoplay(A); autoplay(B);
+    A.startGame();
+    await waitFor(() => A.game && B.game, 5000, 'start');
+    await waitFor(() => A.game.state.phase === 'over' && B.game.state.phase === 'over', 60000, 'game over');
+    assert.deepEqual(A.game.state, B.game.state);
+  } finally {
+    A.close(); B.close(); await b.close();
+  }
+});
+
+test('online: Zugzeit – ist ein Spieler weg, spielt nach Ablauf der Computer für ihn (auto)', async () => {
+  const b = await startBroker();
+  const fast = { timerScale: 0.02, timerGraceMs: 60 };
+  const A = new RoomClient({ ...opts(b.url, 'devA', 'Anna'), ...fast });
+  const B = new RoomClient({ ...opts(b.url, 'devB', 'Ben'), ...fast });
+  try {
+    await A.connect(); await B.connect();
+    await waitFor(() => A.lobby.length === 2 && B.lobby.length === 2, 5000, 'lobby');
+    A.setCfg({ timer: { sec: 15, mode: 'auto' } });
+    A.addBot();
+    await waitFor(() => B.lobby.length === 3 && B.cfg.timer.sec === 15, 5000, 'bot + cfg');
+    autoplay(A);
+    A.startGame();
+    await waitFor(() => B.game, 5000, 'start');
+    const bSeat = B.game.mySeat;
+    B.close();
+    await waitFor(() => A.game.log.some((a, i) => a.seat === bSeat && a.auto === true && A.game.state.actionCount > i), 20000, 'computer plays for B');
+    const mark = A.game.state.actionCount;
+    await waitFor(() => A.game.state.actionCount > mark + 10, 20000, 'game goes on');
+  } finally {
+    A.close(); B.close(); await b.close();
+  }
+});
