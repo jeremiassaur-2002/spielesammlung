@@ -17,6 +17,6 @@ test('game.js verteilt nach Spielart: Wizard und Extreme mit derselben Schnittst
     const next = applyAction(s, botAction(s, seat));
     assert.equal(next.actionCount, 1);
   }
-  assert.equal(ENGINE_VERSION, 'zst-2.1.0');
-  assert.deepEqual(REPLAYABLE, ['zst-2.0.0', 'zst-2.1.0']);
+  assert.equal(ENGINE_VERSION, 'zst-2.2.0');
+  assert.deepEqual(REPLAYABLE, ['zst-2.0.0', 'zst-2.1.0', 'zst-2.2.0']);
 });

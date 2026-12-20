@@ -388,8 +388,42 @@ function playToEnd(s, onStep) {
   return s;
 }
 
-test('Engine-Version 2.1.0', () => {
-  assert.equal(ENGINE_VERSION, 'zst-2.1.0');
+test('Engine-Version 2.2.0', () => {
+  assert.equal(ENGINE_VERSION, 'zst-2.2.0');
+});
+
+test('Rundenprotokoll: jeder Stich mit Sitz, Karte und Wirkung; neue Runde beginnt leer', () => {
+  let s = fixed(3, [['r5', 'b9'], ['r2', 'Z1'], ['g4', 'JON']], ['y1', ...rest('r5', 'b9', 'r2', 'Z1', 'g4', 'JON', 'y1')], { dealer: 2 });
+  assert.deepEqual(s.rlog, []);
+  s = bidAll(s, [1, 0, 0]);
+  s = playRound(s, [[0, 'r5'], [1, 'r2'], [2, 'JON', { suit: 'g' }]]);
+  assert.deepEqual(s.rlog, [{ t: 'trick', plays: [[0, 'r5', 'num', 'r'], [1, 'r2', 'num', 'r'], [2, 'JON', 'num', 'g']] }]);
+  while (s.round === 2) {
+    const L = legal(s);
+    s = act(s, anyAction(s));
+    if (L.phase === 'play' && s.round === 2) assert.ok(s.rlog.length >= 1);
+  }
+  assert.deepEqual(s.rlog.filter((e) => e.t === 'trick'), []);
+});
+
+test('Rundenprotokoll: Werwolf, Jongleur-Weitergeben und Hexe-Tausch', () => {
+  const w = fixed(3, [['b1'], ['WER'], ['b3']], ['Z2', ...rest('b1', 'WER', 'b3', 'Z2')], { dealer: 0 });
+  assert.deepEqual(w.rlog, [{ t: 'wer', seat: 1, card: 'Z2' }]);
+
+  let j = fixed(3, [['JON', 'b1'], ['g2', 'b2'], ['g3', 'b3']], ['y5', ...rest('JON', 'b1', 'g2', 'b2', 'g3', 'b3', 'y5')], { dealer: 2 });
+  j = bidAll(j, [1, 0, 0]);
+  j = playRound(j, [[0, 'JON', { suit: 'g' }], [1, 'g2'], [2, 'g3']]);
+  j = act(j, { t: 'pass', seat: 0, card: 'b1' });
+  j = act(j, { t: 'pass', seat: 1, card: 'b2' });
+  assert.equal(j.rlog.length, 1, 'erst nach dem letzten Weitergeben');
+  j = act(j, { t: 'pass', seat: 2, card: 'b3' });
+  assert.deepEqual(j.rlog[1], { t: 'pass' });
+
+  let h = fixed(3, [['HEX', 'b1'], ['Z1', 'b2'], ['g3', 'b3']], ['y5', ...rest('HEX', 'b1', 'Z1', 'b2', 'g3', 'b3', 'y5')], { dealer: 2 });
+  h = bidAll(h, [1, 1, 1]);
+  h = playRound(h, [[0, 'HEX'], [1, 'Z1'], [2, 'g3']]);
+  h = act(h, { t: 'hexe', seat: 0, give: 'b1', take: 'Z1' });
+  assert.deepEqual(h.rlog[1], { t: 'hexe', seat: 0, give: 'b1', take: 'Z1' });
 });
 
 test('Klassik: 60 Karten, letzte Runde ohne übrige Karte hat keinen Trumpf', () => {

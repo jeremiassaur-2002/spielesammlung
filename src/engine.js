@@ -4,7 +4,7 @@ import { SUITS, cardInfo, deckFor, BASE_DECK } from './cards.js';
 import { hash32, makeRng, shuffle } from './rng.js';
 import { normalizeCfg, numRoundsFor } from './config.js';
 
-export const ENGINE_VERSION = 'zst-2.1.0';
+export const ENGINE_VERSION = 'zst-2.2.0';
 
 export class RuleError extends Error {}
 
@@ -96,6 +96,8 @@ function setup(s, hands, deck, o) {
   s.pen = Array(n).fill(0);
   s.trick = { leader: (s.dealer + 1) % n, plays: [] };
   s.done = null; s.lastTrick = null; s.pending = null; s.bidsAt = null;
+  // Öffentliches Protokoll der Runde (für Computer-Spieler, die sich Karten merken).
+  s.rlog = [];
   s.events.push({ e: 'deal', round: s.round, dealer: s.dealer, trumpCard: s.trumpCard });
   if (fixedTrump) { s.trumpSuit = o.trump; beginBidding(s); return; }
   const holder = s.hands.findIndex((h) => h.includes('WER'));
@@ -104,6 +106,7 @@ function setup(s, hands, deck, o) {
     remove(h, 'WER');
     if (s.trumpCard) h.push(s.trumpCard);
     s.events.push({ e: 'werwolf', seat: holder, card: s.trumpCard });
+    s.rlog.push({ t: 'wer', seat: holder, card: s.trumpCard });
     s.trumpCard = 'WER';
     s.phase = 'trump'; s.turn = holder; s.pending = { allowNone: true };
     return;
@@ -371,6 +374,7 @@ export function applyAction(s0, a) {
       for (const x of p.order) remove(s.hands[x], p.passes[x]);
       for (const x of p.order) s.hands[(x + 1) % n].push(p.passes[x]);
       s.events.push({ e: 'pass' });
+      s.rlog.push({ t: 'pass' });
       p.jonLeft--;
       continueAfterTrick(s);
       break;
@@ -384,6 +388,7 @@ export function applyAction(s0, a) {
       remove(s.done.cards, a.take);
       s.hands[a.seat].push(a.take);
       s.events.push({ e: 'hexe', seat: a.seat, give: a.give, take: a.take });
+      s.rlog.push({ t: 'hexe', seat: a.seat, give: a.give, take: a.take });
       s.pending.hexQueue.shift();
       continueAfterTrick(s);
       break;
@@ -429,6 +434,7 @@ function resolveTrick(s) {
   if (!bomb) { s.tricks[w]++; if (wolke && !wolkeNow) s.wolkeCount[w] += wolke; }
   s.done = { cards: plays.map((p) => p.card), winner: bomb ? null : w, next: w, bomb };
   s.lastTrick = { plays: clone(plays), winner: bomb ? null : w, next: w, bomb };
+  s.rlog.push({ t: 'trick', plays: plays.map((p) => [p.seat, p.card, p.eff.k, p.eff.suit || null]) });
   s.events.push({ e: 'trick', plays: clone(plays), winner: bomb ? null : w, next: w, bomb, wolke: !bomb && wolke > 0, wolkeNow, jongleur: jon > 0 && !last });
   s.trick = { leader: w, plays: [] };
   s.pending = { jonLeft: last ? 0 : jon, hexQueue, wolkeQueue: wolkeNow ? Array(wolke).fill(w) : [] };
