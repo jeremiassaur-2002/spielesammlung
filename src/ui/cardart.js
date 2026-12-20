@@ -5,8 +5,10 @@ import * as klassik from './skins/klassik.js';
 import * as porzellan from './skins/porzellan.js';
 import * as silber from './skins/silber.js';
 import * as perlmutt from './skins/perlmutt.js';
+import * as obsidian from './skins/obsidian.js';
+import * as edel from './skins/edel.js';
 
-const SKINS = { klassik, porzellan, silber, perlmutt };
+const SKINS = { klassik, porzellan, silber, perlmutt, obsidian, edel };
 
 export const SKIN_IDS = Object.keys(SKINS);
 export const SKIN_NAMES = {
