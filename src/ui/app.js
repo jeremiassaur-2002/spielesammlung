@@ -7,7 +7,8 @@ import { moved, shuffled, versionMismatch } from '../seating.js';
 import { normalizeCfg, cfgChips, EDITIONS } from '../config.js';
 import { makeEntry, addEntry, tricksOf } from '../archive.js';
 import { cfgFormHTML, applyCfgInput, rulesHTML, specialText } from './settings.js';
-import { cardSVG } from './cardart.js';
+import { cardSVG, setSkin, getSkin, resolveSkin, SKIN_NAMES } from './cardart.js';
+import { normalizeLook, TABLE_CHOICES, CARD_CHOICES, CARD_HINT } from './look.js';
 import { setSound, soundOn, unlockAudio, sfx } from './sound.js';
 import { Table, SEAT_COLORS, esc, initials, cardEl, effLabel } from './table.js';
 
@@ -102,7 +103,42 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------- Start ----------
-$('#heroFan').innerHTML = ['N1', 'FEE', 'Z1', 'DRA', 'r13'].map((c, i) => `<div class="card" style="transform:translateX(-50%) rotate(${(i - 2) * 13}deg) translateY(${Math.abs(i - 2) * 5}px)">${cardSVG(c)}</div>`).join('');
+function drawHeroFan() {
+  $('#heroFan').innerHTML = ['N1', 'FEE', 'Z1', 'DRA', 'r13'].map((c, i) => `<div class="card" style="transform:translateX(-50%) rotate(${(i - 2) * 13}deg) translateY(${Math.abs(i - 2) * 5}px)">${cardSVG(c)}</div>`).join('');
+}
+
+// ---------- Aussehen (nur dieses Gerät) ----------
+const lookNow = () => normalizeLook(store.get('look', null));
+// „Passend zur Ausgabe“ richtet sich nach der laufenden Partie, sonst nach dem Warteraum.
+function lookCfg() {
+  if (room && room.game && room.game.state && room.game.state.opts) return room.game.state.opts;
+  return currentCfg();
+}
+function applyLook(redraw = true) {
+  const l = lookNow();
+  document.body.classList.toggle('theme-kerze', l.table === 'kerze');
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = l.table === 'kerze' ? '#1a1009' : '#2e1c10';
+  const skin = resolveSkin(l.cards, lookCfg());
+  if (skin === getSkin()) return;
+  setSkin(skin);
+  drawHeroFan();
+  if (redraw && table.shown) table.render(table.shown, { quiet: true });
+}
+function openLook(keepScroll = false) {
+  const l = lookNow();
+  const autoSkin = resolveSkin('auto', lookCfg());
+  const pv = (skin) => `<span class="pv" aria-hidden="true">${['b7', 'Z1', 'DRA'].map((c) => `<span class="card">${cardSVG(c, skin)}</span>`).join('')}</span>`;
+  const tables = TABLE_CHOICES.map((t) => `<button type="button" class="lk ${l.table === t.id ? 'on' : ''}" data-table="${t.id}" aria-pressed="${l.table === t.id}"><span class="sw ${t.id}" aria-hidden="true"></span><b>${esc(t.name)}</b><small>${esc(t.hint)}</small></button>`).join('');
+  const cards = CARD_CHOICES.map((id) => `<button type="button" class="lk ${l.cards === id ? 'on' : ''}" data-cards="${id}" aria-pressed="${l.cards === id}">${pv(id === 'auto' ? autoSkin : id)}<b>${esc(SKIN_NAMES[id])}</b><small>${esc(id === 'auto' ? 'jetzt: ' + SKIN_NAMES[autoSkin] : CARD_HINT[id])}</small></button>`).join('');
+  openSheet(`<h3>Aussehen</h3><p class="hint">Gilt nur auf diesem Gerät, die anderen wählen ihr eigenes.</p><h4 class="sub">Tisch</h4><div class="looks">${tables}</div><h4 class="sub">Karten</h4><div class="looks">${cards}</div><button type="button" class="btn" data-close>Fertig</button>`, (sh) => {
+    const pick = (patch) => { store.set('look', { ...lookNow(), ...patch }); applyLook(); openLook(true); };
+    sh.querySelectorAll('[data-table]').forEach((b) => b.addEventListener('click', () => pick({ table: b.dataset.table })));
+    sh.querySelectorAll('[data-cards]').forEach((b) => b.addEventListener('click', () => pick({ cards: b.dataset.cards })));
+  }, { keepScroll });
+}
+applyLook(false);
+drawHeroFan();
 const nameInput = $('#nameInput');
 const codeInput = $('#codeInput');
 nameInput.value = store.get('name', '');
@@ -130,6 +166,7 @@ $('#joinBtn').addEventListener('click', () => {
 codeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#joinBtn').click(); });
 $('#rulesBtn').addEventListener('click', openRules);
 $('#archiveBtn').addEventListener('click', openArchive);
+$('#lookBtn').addEventListener('click', () => openLook());
 
 async function enterRoom(code) {
   unlockAudio();
@@ -240,6 +277,7 @@ function onUpdate() {
     return;
   }
   const g = room.game;
+  applyLook(false);
   if (g && g.mySeat !== null) {
     if (!active('table')) { closeSheet(); show('table'); }
     table.update();
@@ -256,6 +294,7 @@ function leaveRoom() {
   table.attach(null);
   store.set('room', null);
   try { history.replaceState(null, '', location.pathname + location.search); } catch { /* egal */ }
+  applyLook();
   show('start');
 }
 
@@ -340,6 +379,7 @@ function openCfg() {
   first = false;
 }
 $('#leaveLobbyBtn').addEventListener('click', confirmLeave);
+$('#lookLobbyBtn').addEventListener('click', () => openLook());
 $('#inviteBtn').addEventListener('click', invite);
 
 function copyText(t) {
@@ -374,6 +414,7 @@ function openMenu() {
     <button type="button" data-m="pad">Punkteblock</button>
     <button type="button" data-m="last">Letzter Stich</button>
     <button type="button" data-m="rules">Regeln und Sonderkarten</button>
+    <button type="button" data-m="look">Aussehen</button>
     <button type="button" data-m="invite">Einladen (Code ${esc(room.code)})</button>
     <button type="button" data-m="sound">Ton: ${soundOn() ? 'an' : 'aus'}</button>
     <button type="button" data-m="leave">Spiel verlassen</button></div>
@@ -383,6 +424,7 @@ function openMenu() {
       if (m === 'pad') openPad();
       if (m === 'last') openLastTrick();
       if (m === 'rules') openRules();
+      if (m === 'look') openLook();
       if (m === 'invite') { closeSheet(); invite(); }
       if (m === 'sound') { setSound(!soundOn()); store.set('sound', soundOn()); b.textContent = 'Ton: ' + (soundOn() ? 'an' : 'aus'); if (soundOn()) sfx.chip(); }
       if (m === 'leave') confirmLeave();

@@ -440,3 +440,19 @@ body.theme-kerze .center .slot.sp:not(.win) .card { filter: drop-shadow(0 0 3px 
   animation: spark 1.1s cubic-bezier(.15,.7,.3,1) var(--d) forwards;
 }
 @keyframes spark { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 55% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.3); } }
+
+/* ---------- Blatt „Aussehen“ ---------- */
+.looks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 6px 0 16px; }
+.lk { display: grid; justify-items: center; align-content: start; gap: 1px; padding: 10px 6px 9px; border-radius: 12px; border: 1px solid #d3c08f; background: #fffaf0; color: #2a1d08; cursor: pointer; text-align: center; font-size: 15px; line-height: 1.25; }
+.lk small { font-size: 12.5px; color: #6b5a3e; }
+.lk.on { background: linear-gradient(#fff1bf, #f0d991); border-color: #a8832f; box-shadow: inset 0 0 0 1px #a8832f; }
+.lk.on small { color: #4a3a1e; }
+.lk:focus-visible { outline: 3px solid #a8832f; outline-offset: 2px; }
+.lk .pv { position: relative; display: block; width: 100%; height: 70px; margin-bottom: 6px; }
+.lk .pv .card { display: block; position: absolute; top: 4px; left: 50%; width: 42px; transform-origin: 50% 115%; }
+.lk .pv .card:nth-child(1) { transform: translateX(-50%) translateX(-24px) rotate(-14deg); }
+.lk .pv .card:nth-child(2) { transform: translateX(-50%); z-index: 1; }
+.lk .pv .card:nth-child(3) { transform: translateX(-50%) translateX(24px) rotate(14deg); }
+.lk .sw { display: block; width: 100%; height: 58px; border-radius: 10px; margin-bottom: 7px; }
+.sw.holz { background: radial-gradient(70% 60% at 50% 40%, rgba(255,250,220,.14), transparent 70%), radial-gradient(120% 100% at 50% 40%, #236b4b, #0e3322); box-shadow: inset 0 0 0 4px #5a3a22, inset 0 0 0 5px rgba(201,164,76,.6); }
+.sw.kerze { background: radial-gradient(55% 70% at 8% 8%, rgba(255,186,100,.5), transparent 70%), radial-gradient(120% 100% at 50% 40%, #3b2055, #120a1c); box-shadow: inset 0 0 0 4px #1a1009, inset 0 0 0 5px rgba(224,176,80,.7); }
