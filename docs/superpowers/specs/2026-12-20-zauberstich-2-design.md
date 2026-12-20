@@ -239,7 +239,8 @@ Vier Stufen, in Wizard und Wizard Extreme. Kein Computer sieht fremde Hände.
   Der Zufall kommt aus einem Seed des Zustands, damit Tests reproduzierbar sind.
 - **Mittel:** der bisherige Computer (Wizard: bot.js, Extreme: xbot.js), unverändert.
 - **Schwer:** merkt sich alle gespielten Karten der Runde und wer welche Farbe nicht mehr bedienen kann.
-  Er spielt danach gezielter (sichere Gewinner sparsam, sicher verlierende Karten zum Abwerfen).
+  Er spielt danach gezielter (sichere Gewinner sparsam, sicher verlierende Karten zum Abwerfen). Seine Ansage
+  prüft er mit einer kurzen Simulation (höchstens 12 Verteilungen), damit er zwischen Mittel und Experte liegt.
 - **Experte:** spielt vor jeder Entscheidung viele mögliche Verteilungen der unbekannten Karten durch, passend zu
   allem Bekannten (gespielte Karten, nicht bedienbare Farben), und wählt die Ansage bzw. Karte mit dem besten
   Durchschnitt.
