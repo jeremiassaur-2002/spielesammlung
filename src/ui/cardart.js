@@ -2,8 +2,11 @@
 import { cardInfo } from '../cards.js';
 import { GLYPH, GLYPH_DETAIL, specialKey } from './skins/common.js';
 import * as klassik from './skins/klassik.js';
+import * as porzellan from './skins/porzellan.js';
+import * as silber from './skins/silber.js';
+import * as perlmutt from './skins/perlmutt.js';
 
-const SKINS = { klassik };
+const SKINS = { klassik, porzellan, silber, perlmutt };
 
 export const SKIN_IDS = Object.keys(SKINS);
 export const SKIN_NAMES = {
