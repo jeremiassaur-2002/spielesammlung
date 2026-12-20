@@ -4,7 +4,7 @@ import { SUITS, cardInfo, deckFor, BASE_DECK } from './cards.js';
 import { hash32, makeRng, shuffle } from './rng.js';
 import { normalizeCfg, numRoundsFor } from './config.js';
 
-export const ENGINE_VERSION = 'zst-2.0.0';
+export const ENGINE_VERSION = 'zst-2.1.0';
 
 export class RuleError extends Error {}
 

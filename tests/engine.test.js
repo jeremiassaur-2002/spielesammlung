@@ -388,8 +388,8 @@ function playToEnd(s, onStep) {
   return s;
 }
 
-test('Engine-Version 2.0.0', () => {
-  assert.equal(ENGINE_VERSION, 'zst-2.0.0');
+test('Engine-Version 2.1.0', () => {
+  assert.equal(ENGINE_VERSION, 'zst-2.1.0');
 });
 
 test('Klassik: 60 Karten, letzte Runde ohne übrige Karte hat keinen Trumpf', () => {
