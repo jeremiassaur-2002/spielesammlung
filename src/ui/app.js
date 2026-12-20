@@ -6,7 +6,7 @@ import { randomId } from '../net.js';
 import { moved, shuffled, versionMismatch } from '../seating.js';
 import { cardSVG } from './cardart.js';
 import { setSound, soundOn, unlockAudio, sfx } from './sound.js';
-import { Table, SEAT_COLORS, esc, initials, cardEl } from './table.js';
+import { Table, SEAT_COLORS, esc, initials, cardEl, effLabel } from './table.js';
 
 const $ = (s) => document.querySelector(s);
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -25,7 +25,7 @@ if (!deviceId) { deviceId = randomId(8); store.set('device', deviceId); }
 setSound(store.get('sound', true));
 
 let room = null;
-const table = new Table({ toast, roundSummary, gameOver, cardInfo: showCardInfo });
+const table = new Table({ toast, roundSummary, gameOver, cardInfo: showCardInfo, lastTrick: openLastTrick });
 
 const RULE_TEXT = {
   wiz: 'Zauberer: Der erste Zauberer im Stich gewinnt, nur der Drache ist stärker. Darf immer gespielt werden.',
@@ -256,10 +256,12 @@ async function invite() {
 
 // ---------- Tisch-Menü ----------
 $('#menuBtn').addEventListener('click', openMenu);
+$('#lastBtn').addEventListener('click', openLastTrick);
 function openMenu() {
   if (!room) return;
   openSheet(`<h3>Menü</h3><div class="menu">
     <button type="button" data-m="pad">Punkteblock</button>
+    <button type="button" data-m="last">Letzter Stich</button>
     <button type="button" data-m="rules">Regeln und Sonderkarten</button>
     <button type="button" data-m="invite">Einladen (Code ${esc(room.code)})</button>
     <button type="button" data-m="sound">Ton: ${soundOn() ? 'an' : 'aus'}</button>
@@ -268,6 +270,7 @@ function openMenu() {
     sh.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => {
       const m = b.dataset.m;
       if (m === 'pad') openPad();
+      if (m === 'last') openLastTrick();
       if (m === 'rules') openRules();
       if (m === 'invite') { closeSheet(); invite(); }
       if (m === 'sound') { setSound(!soundOn()); store.set('sound', soundOn()); b.textContent = 'Ton: ' + (soundOn() ? 'an' : 'aus'); if (soundOn()) sfx.chip(); }
@@ -317,6 +320,18 @@ function gameOver(st) {
     sh.querySelector('#padBtn').addEventListener('click', openPad);
     sh.querySelector('#homeBtn').addEventListener('click', leaveRoom);
   });
+}
+
+function openLastTrick() {
+  const lt = table.lastTrickShown;
+  if (!lt) { toast('Es wurde noch kein Stich gespielt.'); return; }
+  const rows = lt.plays.map((p) => {
+    const lbl = effLabel(p);
+    const win = p.seat === lt.winner;
+    return `<div class="lt ${win ? 'w' : ''}">${cardEl(p.card)}<div class="who"><b>${esc(lt.names[p.seat])}</b>${lbl ? `<span>${esc(lbl)}</span>` : ''}${win ? '<em>gewinnt</em>' : ''}</div></div>`;
+  }).join('');
+  const head = lt.bomb ? 'Bombe: Den Stich hat niemand bekommen.' : (lt.winner === table.me ? 'Du hast ihn gewonnen.' : esc(lt.names[lt.winner]) + ' hat ihn gewonnen.');
+  openSheet(`<h3>Letzter Stich</h3><p>${head} Reihenfolge wie gespielt:</p><div class="ltlist">${rows}</div><button type="button" class="btn" data-close>Schließen</button>`);
 }
 
 function showCardInfo(card) {

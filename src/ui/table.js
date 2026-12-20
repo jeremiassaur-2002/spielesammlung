@@ -46,7 +46,7 @@ function sortHand(hand, trump) {
   return hand.slice().sort((a, b) => rank(a) - rank(b));
 }
 
-function effLabel(p) {
+export function effLabel(p) {
   const t = cardInfo(p.card).type;
   if (!p.eff) return '';
   if (t === 'jon' || t === 'wol') return 'als ' + SUIT_NAMES[p.eff.suit];
@@ -125,11 +125,15 @@ export class Table {
   async showFrame(st, animate) {
     const types = new Set(st.events.map((e) => e.e));
     const playEv = st.events.find((e) => e.e === 'play');
+    const ltEv = st.events.find((e) => e.e === 'trick');
+    if (ltEv) this.rememberTrick(ltEv, st);
     if (types.has('trick') && animate) {
-      const lt = st.events.find((e) => e.e === 'trick');
-      this.render(st, { noControls: true, centerPlays: lt.plays, winner: lt.bomb ? null : lt.winner, bomb: lt.bomb });
+      const lt = ltEv;
+      const prev = this.trickView(st, lt, types.has('roundEnd'));
+      this.render(prev, { noControls: true, centerPlays: lt.plays, winner: lt.bomb ? null : lt.winner, bomb: lt.bomb, hideHand: types.has('roundEnd') });
       if (playEv) await this.animatePlayIn(playEv.seat);
-      await sleep(lt.bomb ? 1300 : 1050);
+      this.showWinner(lt);
+      await sleep(lt.bomb ? 2600 : 2200);
       await this.animateCollect(lt);
       if (lt.bomb) { sfx.bomb(); this.ui.toast('Bombe! Den Stich bekommt niemand. ' + this.name(lt.next) + ' spielt aus.'); } else sfx.win();
     } else if (playEv && animate) {
@@ -150,6 +154,34 @@ export class Table {
       const ms = types.has('trump') || types.has('werwolf') || types.has('vreveal') || types.has('hexe') || types.has('pass') ? 650 : types.has('bid') ? 220 : 120;
       await sleep(ms);
     }
+  }
+
+  // Ansicht während der Stichanzeige: Stichzahl des Gewinners noch ohne diesen Stich; endete damit die Runde,
+  // zeigen die Plätze noch die alte Runde (aus dem Punkteblock), nicht schon die neu gegebene.
+  trickView(st, lt, roundEnded) {
+    const dec = (arr) => arr.map((t, i) => (!lt.bomb && i === lt.winner ? Math.max(0, t - 1) : t));
+    if (!roundEnded) return { ...st, tricks: dec(st.tricks) };
+    const h = st.history[st.history.length - 1];
+    if (!h) return st;
+    return {
+      ...st, round: h.round, dealer: h.dealer, phase: 'play', bids: h.bidsBefore || h.bids, tricks: dec(h.tricks),
+      scores: h.totals.map((t, i) => t - h.delta[i]), hands: st.hands.map(() => []), trumpCard: null, trumpSuit: h.trumpSuit,
+      trick: { leader: lt.plays[0].seat, plays: lt.plays }, deck: st.deck,
+    };
+  }
+
+  rememberTrick(lt, st) {
+    this.lastTrickShown = { plays: lt.plays, winner: lt.bomb ? null : lt.winner, bomb: lt.bomb, names: st.players.map((p, i) => (i === this.me ? 'Du' : p.name)) };
+    const b = document.getElementById('lastBtn');
+    if (b) b.disabled = false;
+  }
+
+  showWinner(lt) {
+    const txt = lt.bomb ? 'Bombe – den Stich bekommt niemand' : lt.winner === this.me ? 'Du gewinnst den Stich' : esc(this.name(lt.winner)) + ' gewinnt den Stich';
+    this.el.status.innerHTML = `<div class="winmsg ${lt.bomb ? 'bomb' : ''}">${txt}</div>`;
+    const seat = this.el.seats.querySelector(`.seat[data-seat="${lt.winner}"]`);
+    if (seat && !lt.bomb) seat.classList.add('won');
+    if (!lt.bomb && lt.winner === this.me) { const pill = this.el.mybar.querySelector('.pill'); if (pill) pill.classList.add('won'); }
   }
 
   eventToast(e, st) {
@@ -591,16 +623,28 @@ export class Table {
     await slot.animate([{ transform: `translate(${dx}px, ${dy}px) scale(.55) rotate(-12deg)`, opacity: 0.5 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.2,.8,.3,1)' }).finished.catch(() => {});
   }
 
+  // Stichkarten drehen sich um und wandern verdeckt in die Ansage-Zeile des Gewinners.
   async animateCollect(lt) {
-    const cards = [...this.el.center.querySelectorAll('.slot')];
-    if (!cards.length || !cards[0].animate) return;
-    const target = lt.bomb ? null : this.rectOfSeat(lt.winner);
-    await Promise.all(cards.map((el) => {
+    const slots = [...this.el.center.querySelectorAll('.slot')];
+    if (!slots.length || !slots[0].animate || calm()) { this.el.center.innerHTML = ''; return; }
+    if (lt.bomb) {
+      await Promise.all(slots.map((el) => el.animate([{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(.2) rotate(40deg)', opacity: 0 }], { duration: 420, fill: 'forwards' }).finished.catch(() => {})));
+      this.el.center.innerHTML = '';
+      return;
+    }
+    const tgtEl = lt.winner === this.me ? this.el.mybar.querySelector('.slots') || this.el.mybar : this.el.seats.querySelector(`.seat[data-seat="${lt.winner}"] .slots`) || this.el.seats.querySelector(`.seat[data-seat="${lt.winner}"]`);
+    const tr = tgtEl ? tgtEl.getBoundingClientRect() : null;
+    const target = tr ? { x: tr.left + tr.width / 2, y: tr.top + tr.height / 2 } : this.rectOfSeat(lt.winner);
+    // umdrehen
+    await Promise.all(slots.map((el) => el.animate([{ transform: 'translate(-50%,-50%) scaleX(1)' }, { transform: 'translate(-50%,-50%) scaleX(0)' }], { duration: 130, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {})));
+    for (const el of slots) { const c = el.querySelector('.card'); if (c) c.innerHTML = backSVG(); const l = el.querySelector('.lbl'); if (l) l.remove(); el.classList.remove('win'); }
+    await Promise.all(slots.map((el) => el.animate([{ transform: 'translate(-50%,-50%) scaleX(0)' }, { transform: 'translate(-50%,-50%) scaleX(1)' }], { duration: 130, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {})));
+    if (!target) { this.el.center.innerHTML = ''; return; }
+    await Promise.all(slots.map((el, i) => {
       const r = el.getBoundingClientRect();
-      if (!target) return el.animate([{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(.2) rotate(40deg)', opacity: 0 }], { duration: 420, fill: 'forwards' }).finished.catch(() => {});
       const dx = target.x - (r.left + r.width / 2);
       const dy = target.y - (r.top + r.height / 2);
-      return el.animate([{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.3)`, opacity: 0.1 }], { duration: 420, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {});
+      return el.animate([{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.22) rotate(${(i % 2 ? 1 : -1) * 8}deg)`, opacity: 0.35 }], { duration: 460, delay: i * 40, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' }).finished.catch(() => {});
     }));
     this.el.center.innerHTML = '';
   }
