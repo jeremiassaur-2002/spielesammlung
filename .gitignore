@@ -4,3 +4,6 @@ android/build/
 *.keystore
 *.jks
 tools-*.html
+android/.gradle/
+android/app/build/
+android/local.properties
