@@ -150,3 +150,14 @@ test('Vertretung: Stufe des Spielleiters, Standard Mittel, in den Regel-Chips be
   const x = cfgChips(normalizeCfg({ game: 'extreme' }));
   assert.equal(x[x.length - 2], 'Vertretung: Mittel');
 });
+
+test('Regeln einstellen: Abschnitt „Vertretung“ bei beiden Spielarten, Klick übernimmt die Stufe', () => {
+  for (const game of ['wizard', 'extreme']) {
+    const h = cfgFormHTML(normalizeCfg({ game, standIn: 'schwer' }));
+    assert.ok(h.includes('<h4>Vertretung</h4>'), game);
+    for (const name of ['Leicht', 'Mittel', 'Schwer', 'Experte']) assert.ok(h.includes(`<b>${name}</b>`), name);
+    assert.ok(/data-k="standIn" data-v="schwer" aria-pressed="true"/.test(h));
+  }
+  assert.ok(cfgFormHTML(normalizeCfg({ game: 'extreme' })).includes('vorerst'), 'Extreme-Hinweis in 5a');
+  assert.equal(applyCfgInput(normalizeCfg(), 'standIn', 'experte').standIn, 'experte');
+});

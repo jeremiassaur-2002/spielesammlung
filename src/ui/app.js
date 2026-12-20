@@ -3,6 +3,7 @@ import { RoomClient } from '../room.js';
 import { ENGINE_VERSION } from '../engine.js';
 import { cardInfo, cardName, SUIT_NAMES } from '../cards.js';
 import { chipsHTML } from './xview.js';
+import { levelChipHTML, levelSheetHTML } from './levelview.js';
 import { randomId } from '../net.js';
 import { moved, shuffled, versionMismatch } from '../seating.js';
 import { normalizeCfg, cfgChips, EDITIONS } from '../config.js';
@@ -333,10 +334,11 @@ function renderLobby() {
     return `<li class="${e.online ? '' : 'gone'}"><span class="seatno" title="Platz">${no}</span>
       <div class="avatar ${e.online ? '' : 'off'}" style="background:${SEAT_COLORS[i % 6]}">${esc(initials(e.name))}</div>
       <div><div class="who">${esc(e.name)}${e.id === deviceId ? ' (du)' : ''}</div>
-      <div class="sub">${e.bot ? 'Computer' : e.online ? '<span class="dot"></span>da' : '<span class="dot off"></span>offline'}${leader && e.id === leader.id ? ' · leitet den Raum' : ''}${!e.bot && e.v && e.v !== ENGINE_VERSION ? ' · andere Version' : ''}</div></div>
+      <div class="sub">${e.bot ? 'Computer · ' + levelChipHTML(e.lvl, admin ? e.id : null) : e.online ? '<span class="dot"></span>da' : '<span class="dot off"></span>offline'}${leader && e.id === leader.id ? ' · leitet den Raum' : ''}${!e.bot && e.v && e.v !== ENGINE_VERSION ? ' · andere Version' : ''}</div></div>
       ${tools}</li>`;
   }).join('');
   $('#lobbyPlayers').querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => room.removeBot(b.dataset.rm)));
+  $('#lobbyPlayers').querySelectorAll('[data-lvl]').forEach((b) => b.addEventListener('click', () => openLevel(b.dataset.lvl)));
   $('#lobbyPlayers').querySelectorAll('[data-mv]').forEach((b) => b.addEventListener('click', () => room.setSeatOrder(moved(ids, b.dataset.id, Number(b.dataset.mv)))));
   $('#seatTools').hidden = !admin || lob.length < 2;
   const count = lob.filter((e) => e.online).length;
@@ -362,7 +364,23 @@ $('#shuffleBtn').addEventListener('click', () => {
   room.setSeatOrder(shuffled(on, rnd).concat(lob.filter((e) => !e.online).map((e) => e.id)));
 });
 $('#reloadLobbyBtn').addEventListener('click', () => location.reload());
-$('#addBotBtn').addEventListener('click', () => room && room.addBot());
+$('#addBotBtn').addEventListener('click', () => openLevel(null));
+
+// Stufe wählen: für einen neuen Computer (id null) oder einen vorhandenen.
+function openLevel(id) {
+  if (!room || !room.isAdmin) return;
+  const e = id ? room.lobby.find((x) => x.id === id) : null;
+  if (id && !e) return;
+  const cur = e ? e.lvl : store.get('botLvl', 'mittel');
+  openSheet(levelSheetHTML(e ? 'Stufe für ' + e.name : 'Neuer Computer', cur, room.cfg.game === 'extreme'), (sh) => {
+    sh.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => {
+      const lvl = b.dataset.pick;
+      if (e) room.setBotLevel(e.id, lvl);
+      else { store.set('botLvl', lvl); room.addBot(lvl); }
+      closeSheet();
+    }));
+  });
+}
 $('#startBtn').addEventListener('click', () => { unlockAudio(); if (room && !room.startGame()) toast(room.startProblem || 'Es braucht 3 bis 6 Spieler, die gerade da sind.'); });
 $('#cfgBtn').addEventListener('click', openCfg);
 

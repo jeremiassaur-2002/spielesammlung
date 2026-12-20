@@ -1,6 +1,8 @@
 // Einstellungen (Blatt „Regeln einstellen“) und Regeltexte passend zur Konfiguration.
 import { EDITIONS, TIMER_STEPS, normalizeCfg, numRoundsFor } from '../config.js';
 import { EDITION_SPECIALS } from '../cards.js';
+import { LEVELS, LEVEL_NAMES } from '../levels.js';
+import { EXTREME_NOTE } from './levelview.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -11,7 +13,7 @@ export function cfgFormHTML(c) {
   const hasWolke = EDITION_SPECIALS[c.edition].includes('WOL');
   let h = '<h3>Regeln einstellen</h3><div class="cfg">';
   h += `<section><h4>Spiel</h4><div class="seg two">${opt('game', 'wizard', c.game, 'Wizard', '3–6 Personen')}${opt('game', 'extreme', c.game, 'Wizard Extreme', '3–5 Personen, mit Chips')}</div></section>`;
-  if (c.game === 'extreme') return h + xFormHTML(c) + timerHTML(c) + CLOSE;
+  if (c.game === 'extreme') return h + xFormHTML(c) + timerHTML(c) + standInHTML(c) + CLOSE;
   h += `<section><h4>Ausgabe</h4><div class="seg four">${['klassik', 'j20', 'j25', 'j30'].map((e) => opt('edition', e, c.edition, EDITIONS[e].name, e === 'klassik' ? 'ohne Sonderkarten' : sp(e) + ' Sonderkarten')).join('')}</div></section>`;
   h += '<section><h4>Ansagen</h4><div class="opts">';
   h += opt('bid', 'pm1', c.bid, 'Reihum mit ±1-Regel', 'Die Summe aller Ansagen darf nicht genau aufgehen. Der Geber sagt zuletzt an und wird eingeschränkt.');
@@ -29,7 +31,12 @@ export function cfgFormHTML(c) {
     h += '</div></section>';
   }
   if (hasWolke) h += `<section><h4>Wolke</h4><div class="seg two">${opt('wolke', 'trick', c.wolke, 'Sofort nach dem Stich')}${opt('wolke', 'end', c.wolke, 'Am Rundenende')}</div></section>`;
-  return h + timerHTML(c) + CLOSE;
+  return h + timerHTML(c) + standInHTML(c) + CLOSE;
+}
+
+function standInHTML(c) {
+  return `<section><h4>Vertretung</h4><div class="seg four">${LEVELS.map((l) => opt('standIn', l, c.standIn, LEVEL_NAMES[l])).join('')}</div>`
+    + `<p class="hint">So spielt der Computer für jemanden, der die Verbindung verliert oder dessen Zugzeit abläuft.${c.game === 'extreme' ? ' ' + EXTREME_NOTE : ''}</p></section>`;
 }
 
 const CLOSE = '</div><div class="choice"><button type="button" data-close>Abbrechen</button><button type="button" id="cfgSave">Übernehmen</button></div>';

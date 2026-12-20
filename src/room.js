@@ -1,5 +1,6 @@
 // Raum: Warteraum, Spielstart, Aktionsprotokoll, Anwesenheit, Computer-Vertretung, Nachladen.
 import { createGame, applyAction, legal, slotFor, botAction, ENGINE_VERSION } from './game.js';
+import { normalizeLevel } from './levels.js';
 import { BrokerPool, DEFAULT_BROKERS, roomKeys, seal, unseal, payloadText, randomId, randomUint32 } from './net.js';
 import { orderEntries } from './seating.js';
 import { normalizeCfg, cfgProblems } from './config.js';
@@ -231,7 +232,7 @@ export class RoomClient {
   // Warteraum in Sitzordnung (vom Spielleiter festgelegt), Neue hinten nach Beitrittszeit.
   get lobby() {
     const entries = [...this.lobbyMap.values()]
-      .map((e) => ({ id: e.id, name: e.name, bot: !!e.bot, joinTs: e.joinTs, v: e.v, online: e.bot || this.isOnline(e.id) }));
+      .map((e) => ({ id: e.id, name: e.name, bot: !!e.bot, lvl: e.bot ? normalizeLevel(e.lvl) : undefined, joinTs: e.joinTs, v: e.v, online: e.bot || this.isOnline(e.id) }));
     return orderEntries(entries, this.seatMsg ? this.seatMsg.order : null);
   }
 
@@ -278,14 +279,25 @@ export class RoomClient {
     this.publishLobby();
   }
 
-  addBot() {
+  addBot(lvl = 'mittel') {
     const lobby = this.lobby;
     if (!this.isAdmin || lobby.length >= 6) return false;
     const used = new Set(lobby.map((e) => e.name));
     const name = BOT_NAMES.find((x) => !used.has(x)) || 'Computer';
-    const msg = { k: 'lobby', id: 'bot-' + randomId(3), name, joinTs: Date.now(), bot: true, ts: Date.now() };
+    const msg = { k: 'lobby', id: 'bot-' + randomId(3), name, joinTs: Date.now(), bot: true, lvl: normalizeLevel(lvl), ts: Date.now() };
     this.lobbyMap.set(msg.id, msg);
     this.send('lobby/' + msg.id, msg, true);
+    this.emit('update');
+    return true;
+  }
+
+  // Stufe eines Computers ändern (nur Spielleiter).
+  setBotLevel(id, lvl) {
+    const cur = this.lobbyMap.get(id);
+    if (!this.isAdmin || !cur || !cur.bot) return false;
+    const msg = { ...cur, lvl: normalizeLevel(lvl), ts: Math.max(Date.now(), (cur.ts || 0) + 1) };
+    this.lobbyMap.set(id, msg);
+    this.send('lobby/' + id, msg, true);
     this.emit('update');
     return true;
   }
@@ -299,7 +311,7 @@ export class RoomClient {
 
   startGame() {
     if (!this.isAdmin) return false;
-    const roster = this.lobby.filter((e) => e.online).slice(0, 6).map((e) => ({ id: e.id, name: e.name, bot: e.bot }));
+    const roster = this.lobby.filter((e) => e.online).slice(0, 6).map((e) => ({ id: e.id, name: e.name, bot: e.bot, ...(e.bot ? { lvl: e.lvl } : {}) }));
     const problems = cfgProblems(this.cfg, roster.length);
     this.startProblem = problems[0] || null;
     if (problems.length) { this.emit('update'); return false; }

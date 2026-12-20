@@ -1,5 +1,6 @@
 // Spieltisch: Darstellung, Animationen, Eingaben.
 import { legal, slotFor, applyAction, botAction, isExtreme } from '../game.js';
+import { levelOf, LEVEL_NAMES } from '../levels.js';
 import { cardInfo, cardName, SUIT_NAMES, SUITS, X_SUITS } from '../cards.js';
 import { chipsHTML, supplyHTML, predictPanelHTML, returnPanelHTML, addChip, removeChip, draftAction, xEventText, EMPTY_DRAFT } from './xview.js';
 import { cardSVG, backSVG, SUIT_COLOR, suitGlyph } from './cardart.js';
@@ -338,7 +339,8 @@ export class Table {
     const online = p.bot || this.room.isOnline(p.id);
     const away = !p.bot && online && this.room.isAway && this.room.isAway(p.id);
     const robo = p.bot || !!tk[seat];
-    const sub = robo ? 'Computer' : !online ? 'offline' : away ? 'nicht da' : '';
+    // Stufe unter dem Namen (Extreme: in Paket 5a spielen alle wie Mittel, daher ohne Stufe).
+    const sub = robo ? (isExtreme(st) ? 'Computer' : 'Computer · ' + LEVEL_NAMES[levelOf(st, seat)]) : !online ? 'offline' : away ? 'nicht da' : '';
     return { p, online, robo, sub };
   }
 

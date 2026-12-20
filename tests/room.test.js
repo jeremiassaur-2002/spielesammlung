@@ -272,3 +272,33 @@ test('online: Zugzeit – ist ein Spieler weg, spielt nach Ablauf der Computer f
     A.close(); B.close(); await b.close();
   }
 });
+
+test('online: Computer-Stufen im Warteraum – wählen, ändern (nur Spielleiter), im Start-Kader', async () => {
+  const b = await startBroker();
+  const A = new RoomClient(opts(b.url, 'devA', 'Anna'));
+  const B = new RoomClient(opts(b.url, 'devB', 'Ben'));
+  try {
+    await A.connect(); await B.connect();
+    await waitFor(() => A.lobby.length === 2 && B.lobby.length === 2, 5000, 'lobby');
+    A.addBot('experte'); A.addBot();
+    await waitFor(() => B.lobby.length === 4, 5000, 'bots');
+    const bots = () => B.lobby.filter((e) => e.bot);
+    assert.deepEqual(bots().map((e) => e.lvl).sort(), ['experte', 'mittel']);
+    assert.equal(B.lobby.find((e) => !e.bot).lvl, undefined);
+    const ex = bots().find((e) => e.lvl === 'experte');
+    assert.equal(B.setBotLevel(ex.id, 'leicht'), false, 'nur der Spielleiter');
+    assert.equal(A.setBotLevel(ex.id, 'leicht'), true);
+    assert.equal(A.setBotLevel('devB', 'leicht'), false, 'nur Computer');
+    await waitFor(() => bots().some((e) => e.lvl === 'leicht'), 5000, 'Stufe geändert');
+    // Alter Eintrag ohne Stufe (älteres Gerät) gilt als Mittel.
+    A.handle({ k: 'lobby', id: 'bot-alt', name: 'Alt', joinTs: 1, bot: true, ts: Date.now() });
+    assert.equal(A.lobby.find((e) => e.id === 'bot-alt').lvl, 'mittel');
+    A.removeBot('bot-alt');
+    A.startGame();
+    await waitFor(() => A.game && B.game, 5000, 'start');
+    assert.deepEqual(B.game.roster.filter((p) => p.bot).map((p) => p.lvl).sort(), ['leicht', 'mittel']);
+    assert.deepEqual(B.game.state.players.filter((p) => p.bot).map((p) => p.lvl).sort(), ['leicht', 'mittel']);
+  } finally {
+    A.close(); B.close(); await b.close();
+  }
+});
