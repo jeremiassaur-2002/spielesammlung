@@ -57,9 +57,9 @@ export function pipsLayer(value, pip) {
 }
 
 // Eckzeichen oben links und (gedreht) unten rechts.
-export function corners(label, { fill, font = 'Cinzel, Georgia, serif', weight = 700, extra = '', glyphFn = null, stroke = '' }) {
+export function corners(label, { fill, font = 'Cinzel, Georgia, serif', weight = 700, extra = '', glyphFn = null, stroke = '', fs: size = 0 }) {
   const len = String(label).length;
-  const fs = len >= 2 ? (String(label).includes('½') || String(label).includes('¾') ? 15 : 19) : 23;
+  const fs = size || (len >= 2 ? (String(label).includes('½') || String(label).includes('¾') ? 15 : 19) : 23);
   const one = `<text x="13" y="${len >= 2 ? 25 : 27}" text-anchor="middle" font-family="${font}" font-weight="${weight}" font-size="${fs}" ${len >= 2 && !/[½¾]/.test(label) ? 'letter-spacing="-1.2"' : ''} fill="${fill}" ${stroke}>${label}</text>${glyphFn ? glyphFn(13, 37) : ''}${extra}`;
   return `<g>${one}</g><g transform="rotate(180 50 70)">${one}</g>`;
 }
