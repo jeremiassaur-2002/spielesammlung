@@ -360,6 +360,23 @@ input { font: inherit; }
 .cfg select { font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid #b89a52; background: #fff; }
 .cfg .stepper { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; margin-top: 6px; text-align: center; font-size: 14px; color: #4a3f33; }
 .cfg .stepper button { text-align: center; font-size: 20px; padding: 0; }
+.start-links { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; }
+.alist { display: grid; gap: 8px; margin: 8px 0; }
+.arow { display: grid; gap: 1px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid #d3c08f; background: #fffaf0; color: #2a1d08; cursor: pointer; font-size: 15px; }
+.arow .ad { font-size: 12px; color: #8a7a62; }
+.arow .aw { font-size: 13px; color: #2f7d4b; font-weight: 700; }
+.arow:focus-visible { outline: 3px solid #7a5a1c; outline-offset: 1px; }
+.rules-chips.light span { background: #efe3c2; color: #5a4a32; }
+h4.sub { margin: 14px 0 4px; font-family: Cinzel, Georgia, serif; font-size: 15px; color: #3a2a12; }
+.nums.rounds { grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); }
+.atrick { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 12px; background: #f6edd6; }
+.atrick .no { font-family: Cinzel, serif; font-weight: 700; color: #8a6a22; text-align: center; }
+.acards { display: flex; gap: 6px; flex-wrap: wrap; }
+.ac { display: grid; justify-items: center; gap: 2px; width: 50px; }
+.ac .card { width: 46px; }
+.ac span { font-size: 11px; color: #5a4a32; max-width: 50px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac.w .card { filter: drop-shadow(0 0 5px #c9a44c) drop-shadow(0 0 2px #c9a44c); }
+.ac.w span { color: #2f7d4b; font-weight: 700; }
 .cardinfo { display: grid; grid-template-columns: 110px 1fr; gap: 14px; align-items: center; }
 .cardinfo .card { width: 110px; }
 

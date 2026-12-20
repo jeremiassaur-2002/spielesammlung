@@ -1,0 +1,38 @@
+// Spielarchiv: beendete Partien zum Nachschauen (rein; Speichern übernimmt die Oberfläche).
+import { createGame, applyAction, ENGINE_VERSION } from './engine.js';
+
+export function makeEntry({ gameId, seed, cfg, roster, mySeat, log, state, ts = Date.now() }) {
+  const totals = state.scores.slice();
+  const best = Math.max(...totals);
+  return {
+    id: gameId, ts, v: ENGINE_VERSION, seed, cfg, mySeat,
+    roster: roster.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot })),
+    log: log.slice(),
+    history: state.history.map((h) => ({ ...h })),
+    totals,
+    winners: totals.map((t, i) => (t === best ? i : -1)).filter((i) => i >= 0),
+  };
+}
+
+export function addEntry(list, entry, max = 100) {
+  const rest = (list || []).filter((e) => e && e.id !== entry.id);
+  return [entry, ...rest].sort((a, b) => b.ts - a.ts).slice(0, max);
+}
+
+// Stiche Runde für Runde durch Nachspielen; null, wenn die Partie mit einer anderen Engine-Version lief.
+export function tricksOf(entry) {
+  if (!entry || entry.v !== ENGINE_VERSION) return null;
+  let s = createGame({ seed: entry.seed, players: entry.roster, options: entry.cfg });
+  const rounds = [];
+  for (const a of entry.log) {
+    const round = s.round;
+    s = applyAction(s, a);
+    for (const e of s.events) {
+      if (e.e !== 'trick') continue;
+      let r = rounds[rounds.length - 1];
+      if (!r || r.round !== round) { r = { round, tricks: [] }; rounds.push(r); }
+      r.tricks.push({ plays: e.plays, winner: e.winner, bomb: e.bomb });
+    }
+  }
+  return rounds;
+}
