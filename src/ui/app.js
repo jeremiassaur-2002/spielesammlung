@@ -334,7 +334,7 @@ function renderLobby() {
     return `<li class="${e.online ? '' : 'gone'}"><span class="seatno" title="Platz">${no}</span>
       <div class="avatar ${e.online ? '' : 'off'}" style="background:${SEAT_COLORS[i % 6]}">${esc(initials(e.name))}</div>
       <div><div class="who">${esc(e.name)}${e.id === deviceId ? ' (du)' : ''}</div>
-      <div class="sub">${e.bot ? 'Computer · ' + levelChipHTML(e.lvl, admin ? e.id : null) : e.online ? '<span class="dot"></span>da' : '<span class="dot off"></span>offline'}${leader && e.id === leader.id ? ' · leitet den Raum' : ''}${!e.bot && e.v && e.v !== ENGINE_VERSION ? ' · andere Version' : ''}</div></div>
+      <div class="sub${e.bot ? ' bot' : ''}">${e.bot ? (admin ? 'Computer ' + levelChipHTML(e.lvl, e.id) : 'Computer · ' + levelChipHTML(e.lvl, null)) : e.online ? '<span class="dot"></span>da' : '<span class="dot off"></span>offline'}${leader && e.id === leader.id ? ' · leitet den Raum' : ''}${!e.bot && e.v && e.v !== ENGINE_VERSION ? ' · andere Version' : ''}</div></div>
       ${tools}</li>`;
   }).join('');
   $('#lobbyPlayers').querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => room.removeBot(b.dataset.rm)));
