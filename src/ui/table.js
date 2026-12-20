@@ -175,7 +175,7 @@ export class Table {
       const h = st.history[st.history.length - 1];
       if (!h) return st;
       return {
-        ...st, round: h.round, dealer: h.dealer, phase: 'play', won: dec(h.won), chips: h.chips, magician: h.magician,
+        ...st, round: h.round, dealer: h.dealer, phase: 'show', turn: null, won: dec(h.won), chips: h.chips, magician: h.magician,
         scores: h.totals.map((t, i) => t - h.points[i]), hands: st.hands.map(() => []), trick: { leader: lt.plays[0].seat, plays: lt.plays },
       };
     }

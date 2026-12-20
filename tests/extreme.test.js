@@ -244,3 +244,10 @@ test('Lange Partie: 8/10 Runden, Grundwert 5 ab der zweiten Hälfte', () => {
 test('Deterministisch: gleiche Aktionen, gleicher Zustand', () => {
   assert.deepEqual(autoplay(game(5, {}, 99)), autoplay(game(5, {}, 99)));
 });
+
+test('legal bleibt robust, wenn niemand am Zug ist (Ansicht des letzten Stichs am Spielende)', () => {
+  let s = game(3);
+  s = { ...s, phase: 'play', turn: null };
+  assert.doesNotThrow(() => legal(s));
+  assert.deepEqual(legal(s).plays, []);
+});

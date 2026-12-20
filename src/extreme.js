@@ -109,7 +109,7 @@ function stealFrom(s, me) {
 }
 
 function legalPlays(s, seat) {
-  const hand = s.hands[seat];
+  const hand = s.hands[seat] || [];
   if (!s.trick.plays.length) return hand.slice();
   const led = suitOf(s.trick.plays[0].card);
   const same = hand.filter((c) => suitOf(c) === led);
