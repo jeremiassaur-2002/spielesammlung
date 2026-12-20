@@ -492,3 +492,62 @@ test('Wolke sofort: mit Bombe keine Änderung; Wolke vor Jongleur-Weitergabe', (
   j = act(j, { t: 'wolke', seat: 0, d: 1 });
   assert.equal(legal(j).phase, 'pass');
 });
+
+// ---------- Paket 2: Varianten ----------
+import { trickWinner } from '../src/engine.js';
+
+test('Wizard Maximus: 5 Runden, jede Runde alle 60 Karten, Trumpf Blau, Rot, Grün, Gelb, keiner', () => {
+  const seen = [];
+  playToEnd(createGame({ seed: 9, players: P(4), options: { edition: 'klassik', variant: 'maximus' } }), (st) => {
+    if (st.phase === 'bid' && !seen[st.round - 1]) {
+      seen[st.round - 1] = { trump: st.trumpSuit, card: st.trumpCard, hand: st.hands.map((h) => h.length).join(','), deck: st.deck.length };
+      assert.equal(countCards(st), 60);
+    }
+  });
+  assert.deepEqual(seen.map((x) => x.trump), ['b', 'r', 'g', 'y', null]);
+  for (const x of seen) assert.deepEqual([x.card, x.hand, x.deck], [null, '15,15,15,15', 0]);
+});
+
+test('Einfarbig: 12 Runden, jeder spielt nur seine Farbe plus eigenen Zauberer und Narren, bei 3 Personen ohne Gelb', () => {
+  let rounds = 0;
+  const s = playToEnd(createGame({ seed: 4, players: P(3), options: { edition: 'klassik', variant: 'einfarbig' } }), (st) => {
+    if (st.phase === 'bid' && st.bids.every((b) => b === null) && st.round > rounds) {
+      rounds = st.round;
+      assert.equal(st.trumpSuit, null);
+      assert.equal(st.trumpCard, null);
+      assert.equal(countCards(st), 60);
+      st.hands.forEach((h, i) => {
+        assert.equal(h.length, st.round + 3);
+        for (const c of h) {
+          const info = cardInfo(c);
+          assert.ok(info.type === 'num' ? info.suit === SUITS[i] : c === 'Z' + (i + 1) || c === 'N' + (i + 1), c + ' gehört nicht Platz ' + i);
+        }
+      });
+    }
+  });
+  assert.equal(s.history.length, 12);
+  assert.equal(rounds, 12);
+});
+
+test('Einfarbig: kein Bedienen, höchster Wert gewinnt (Gleichstand: zuerst gespielt), Zauberer vor allem, Narren zuletzt', () => {
+  const st = createGame({ seed: 4, players: P(3), options: { edition: 'klassik', variant: 'einfarbig' } });
+  let s = st;
+  while (legal(s).phase === 'bid') s = applyAction(s, anyAction(s, 1));
+  const lead = legal(s).seat;
+  s = applyAction(s, { t: 'play', seat: lead, card: s.hands[lead][0] });
+  const next = legal(s).seat;
+  assert.deepEqual(legal(s).plays.slice().sort(), s.hands[next].slice().sort(), 'alle Karten erlaubt');
+  const num = (seat, suit, v) => ({ seat, card: suit + v, eff: { k: 'num', suit, val: v * 4 } });
+  assert.equal(trickWinner([num(0, 'b', 7), num(1, 'r', 7), num(2, 'g', 5)], null, 'einfarbig'), 0);
+  assert.equal(trickWinner([num(0, 'b', 2), num(1, 'r', 9), num(2, 'g', 5)], null, 'einfarbig'), 1);
+  assert.equal(trickWinner([num(0, 'b', 13), { seat: 1, card: 'Z2', eff: { k: 'wiz' } }, num(2, 'g', 13)], null, 'einfarbig'), 1);
+  assert.equal(trickWinner([{ seat: 0, card: 'N1', eff: { k: 'narr' } }, num(1, 'r', 2), { seat: 2, card: 'N3', eff: { k: 'narr' } }], null, 'einfarbig'), 1);
+  assert.equal(trickWinner([{ seat: 2, card: 'N3', eff: { k: 'narr' } }, { seat: 0, card: 'N1', eff: { k: 'narr' } }], null, 'einfarbig'), 2);
+});
+
+test('Hellsehen: nur Runde 1 wird blind gespielt', () => {
+  let s = createGame({ seed: 12, players: P(4), options: { edition: 'klassik', variant: 'hellsehen' } });
+  assert.equal(s.blind, true);
+  while (s.round === 1) s = applyAction(s, anyAction(s, 2));
+  assert.equal(s.blind, false);
+});

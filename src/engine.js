@@ -1,6 +1,6 @@
 // Regel-Engine nach Wizard (Klassik, 20/25/30 Jahre) mit den offiziellen Varianten.
 // Rein und deterministisch: Zustand = Ergebnis von createGame + applyAction(…) in Reihenfolge.
-import { SUITS, cardInfo, deckFor } from './cards.js';
+import { SUITS, cardInfo, deckFor, BASE_DECK } from './cards.js';
 import { hash32, makeRng, shuffle } from './rng.js';
 import { normalizeCfg, numRoundsFor } from './config.js';
 
@@ -24,6 +24,7 @@ export function createGame({ seed, players, options = {} }) {
     opts,
     numRounds: numRoundsFor(opts, n),
     handSize: 0,
+    blind: false,
     round: 1,
     dealer: (seed >>> 0) % n,
     phase: 'deal',
@@ -37,19 +38,36 @@ export function createGame({ seed, players, options = {} }) {
   return s;
 }
 
+const MAXIMUS_TRUMPS = ['b', 'r', 'g', 'y', null];
+
 function startRound(s) {
   const n = s.players.length;
-  const deck = shuffle(deckFor(s.opts.edition), makeRng(hash32(s.seed, s.round, 0x5eed)));
+  s.blind = s.opts.variant === 'hellsehen' && s.round === 1;
   const hands = Array.from({ length: n }, () => []);
+  if (s.opts.variant === 'einfarbig') {
+    // Jeder Platz hat einen eigenen Stapel: seine Farbe 1–13 + eigener Zauberer und Narr; er zieht Runde+3 Karten.
+    const rest = [];
+    for (let i = 0; i < 4; i++) {
+      const own = [...Array.from({ length: 13 }, (_, k) => SUITS[i] + (k + 1)), 'Z' + (i + 1), 'N' + (i + 1)];
+      if (i >= n) { rest.push(...own); continue; }
+      const mixed = shuffle(own, makeRng(hash32(s.seed, s.round, 0xef00 + i)));
+      hands[i] = mixed.slice(0, s.round + 3);
+      rest.push(...mixed.slice(s.round + 3));
+    }
+    setup(s, hands, rest, { trump: null });
+    return;
+  }
+  const deck = shuffle(s.opts.variant === 'maximus' ? BASE_DECK : deckFor(s.opts.edition), makeRng(hash32(s.seed, s.round, 0x5eed)));
+  const each = s.opts.variant === 'maximus' ? Math.floor(60 / n) : s.round;
   let pos = 0;
-  for (let k = 0; k < s.round; k++) for (let i = 1; i <= n; i++) hands[(s.dealer + i) % n].push(deck[pos++]);
-  setup(s, hands, deck.slice(pos));
+  for (let k = 0; k < each; k++) for (let i = 1; i <= n; i++) hands[(s.dealer + i) % n].push(deck[pos++]);
+  setup(s, hands, deck.slice(pos), s.opts.variant === 'maximus' ? { trump: MAXIMUS_TRUMPS[s.round - 1] } : undefined);
 }
 
 // Für Tests und intern: Runde mit festen Händen; deck[0] wird die Trumpfkarte.
-export function setupRound(s0, hands, deck) {
+export function setupRound(s0, hands, deck, o) {
   const s = clone(s0);
-  setup(s, hands, deck);
+  setup(s, hands, deck, o);
   return s;
 }
 
@@ -60,12 +78,14 @@ function trumpRule(card) {
   return 'choose';
 }
 
-function setup(s, hands, deck) {
+// o.trump gesetzt (auch null): feste Trumpffarbe ohne Trumpfkarte (Maximus, Einfarbig).
+function setup(s, hands, deck, o) {
   const n = s.players.length;
   s.hands = hands.map((h) => h.slice());
   s.handSize = s.hands[0].length;
   s.deck = deck.slice();
-  s.trumpCard = s.deck.length ? s.deck.shift() : null;
+  const fixedTrump = o && Object.prototype.hasOwnProperty.call(o, 'trump');
+  s.trumpCard = !fixedTrump && s.deck.length ? s.deck.shift() : null;
   s.trumpSuit = null;
   s.aside = [];
   s.bids = Array(n).fill(null);
@@ -76,6 +96,7 @@ function setup(s, hands, deck) {
   s.trick = { leader: (s.dealer + 1) % n, plays: [] };
   s.done = null; s.lastTrick = null; s.pending = null; s.bidsAt = null;
   s.events.push({ e: 'deal', round: s.round, dealer: s.dealer, trumpCard: s.trumpCard });
+  if (fixedTrump) { s.trumpSuit = o.trump; beginBidding(s); return; }
   const holder = s.hands.findIndex((h) => h.includes('WER'));
   if (holder >= 0) {
     const h = s.hands[holder];
@@ -127,6 +148,7 @@ export function leadSuit(plays) {
 
 function legalPlays(s, seat) {
   const hand = s.hands[seat];
+  if (s.opts.variant === 'einfarbig') return hand.slice();
   const lead = leadSuit(s.trick.plays);
   if (!lead) return hand.slice();
   const isLead = (c) => { const i = cardInfo(c); return i.type === 'num' && i.suit === lead; };
@@ -173,7 +195,18 @@ export function previewEff(s, card, p = {}) {
 }
 
 // Sitzplatz des Stichgewinners (Bomben zählen nicht mit; bei Bombe = wer sonst gewonnen hätte).
-export function trickWinner(plays, trumpSuit) {
+// Einfarbig: kein Trumpf, keine Farbe – erster Zauberer, sonst höchster Wert (zuerst gespielt), sonst erster Narr.
+function trickWinnerEinfarbig(plays) {
+  const wiz = plays.find((p) => p.eff.k === 'wiz');
+  if (wiz) return wiz.seat;
+  let best = null;
+  for (const p of plays) if (p.eff.k === 'num' && (!best || p.eff.val > best.eff.val)) best = p;
+  if (best) return best.seat;
+  return plays[0].seat;
+}
+
+export function trickWinner(plays, trumpSuit, rule) {
+  if (rule === 'einfarbig') return trickWinnerEinfarbig(plays);
   const c = plays.filter((p) => p.eff.k !== 'bom');
   if (!c.length) return plays[0].seat;
   const first = (k) => c.find((p) => p.eff.k === k);
@@ -381,7 +414,7 @@ function afterPlay(s) {
 function resolveTrick(s) {
   const plays = s.trick.plays;
   const bomb = plays.some((p) => p.eff.k === 'bom');
-  const w = trickWinner(plays, s.trumpSuit);
+  const w = trickWinner(plays, s.trumpSuit, s.opts.variant === 'einfarbig' ? 'einfarbig' : undefined);
   const wolke = plays.filter((p) => p.eff.fx === 'wol').length;
   const jon = plays.filter((p) => p.eff.fx === 'jon').length;
   const hexQueue = plays.filter((p) => p.eff.fx === 'hex').map((p) => ({ seat: p.seat, card: p.card }));
