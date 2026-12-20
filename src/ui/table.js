@@ -69,6 +69,7 @@ export class Table {
 
   reset() {
     this.clock = null;
+    this.autoMap = new WeakMap();
     this.shown = null; this.queue = []; this.running = false; this.gameId = null;
     this.sel = null; this.submitted = new Set(); this.hexeGive = null; this.passSel = null; this.ask = null; this.fromRect = null;
     this.notified = null; this.tapHintShown = false;
@@ -102,7 +103,11 @@ export class Table {
     if (target.actionCount > tail.actionCount) {
       let st = tail;
       try {
-        for (let i = st.actionCount; i < target.actionCount; i++) { st = applyAction(st, g.log[i]); this.queue.push(st); }
+        for (let i = st.actionCount; i < target.actionCount; i++) {
+          st = applyAction(st, g.log[i]);
+          if (g.log[i].auto) this.autoMap.set(st, g.log[i].seat);
+          this.queue.push(st);
+        }
       } catch { this.queue = [target]; }
       this.pump();
     } else if (!this.running) {
@@ -143,6 +148,8 @@ export class Table {
       await this.animatePlayIn(playEv.seat);
     }
     for (const e of st.events) this.eventToast(e, st);
+    const autoSeat = this.autoMap.get(st);
+    if (autoSeat !== undefined && autoSeat !== this.me) this.ui.toast('Zeit abgelaufen: Der Computer spielt für ' + st.players[autoSeat].name + '.');
     if (types.has('roundEnd')) this.ui.roundSummary(st);
     if (types.has('deal') && animate) {
       this.render(st, { noControls: true, hideHand: true });

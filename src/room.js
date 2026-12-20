@@ -245,7 +245,8 @@ export class RoomClient {
 
   get isAdmin() { return this.adminId === this.deviceId; }
 
-  get cfg() { return normalizeCfg(this.cfgMsg ? this.cfgMsg.cfg : this.localCfg); }
+  // Gültige Einstellungen: die veröffentlichten; solange es keine gibt, die eigenen nur als Spielleiter.
+  get cfg() { return normalizeCfg(this.cfgMsg ? this.cfgMsg.cfg : this.isAdmin ? this.localCfg : null); }
 
   setCfg(cfg) {
     if (!this.isAdmin) return false;
