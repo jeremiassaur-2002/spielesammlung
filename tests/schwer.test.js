@@ -75,3 +75,21 @@ test('Schwer liest keine fremden Karten und keine geheimen Ansagen', () => {
   }
   assert.ok(checked > 200, 'geprüft: ' + checked);
 });
+
+test('Schwer sagt mit einer kurzen Simulation an: oft anders als Mittel, ohne fremde Karten zu lesen', () => {
+  let bids = 0; let diff = 0;
+  for (let g = 0; bids < 120; g++) {
+    let s = createGame({ seed: 5600 + g, players: P(4) });
+    while (s.phase !== 'over' && s.round <= 8) {
+      const L = legal(s);
+      if (L.phase === 'bid') {
+        const a = schwerAction(s, L.seat);
+        assert.deepEqual(schwerAction(scramble(s, L.seat, bids + 1), L.seat), a);
+        bids++;
+        if (a.n !== mittelAction(s, L.seat).n) diff++;
+      }
+      s = applyAction(s, mittelAction(s, L.seat));
+    }
+  }
+  assert.ok(diff / bids >= 0.1 && diff / bids <= 0.6, 'anders: ' + (diff / bids).toFixed(2));
+});

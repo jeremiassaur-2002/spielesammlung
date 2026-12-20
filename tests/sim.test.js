@@ -115,3 +115,26 @@ test('Simulation auf gezogenen Welten: nie ein Werwolf in einer Hand, kein Fehle
   }
   assert.ok(n > 500, 'geprüft: ' + n);
 });
+
+test('winnerOf entscheidet jeden Stich wie die Engine (zufällige Stiche aus allen Karten)', async () => {
+  const { trickWinner, effOf } = await import('../src/engine.js');
+  const { winnerOf } = await import('../src/ai/sim.js');
+  const { DECK, SUITS } = await import('../src/cards.js');
+  const rng = makeRng(99);
+  const playable = DECK.filter((c) => c !== 'WER' && c !== 'VAM');
+  for (let t = 0; t < 20000; t++) {
+    const n = 3 + (rng() % 4);
+    const plays = [];
+    for (let i = 0; i < n; i++) {
+      const c = playable[rng() % playable.length];
+      const o = { suit: SUITS[rng() % 4], mode: rng() % 2 ? 'wiz' : 'narr' };
+      plays.push({ seat: i, eff: effOf(c, o) });
+    }
+    const trump = [null, ...SUITS][rng() % 5];
+    for (const rule of [undefined, 'einfarbig']) {
+      const p = rule ? plays.filter((x) => ['num', 'wiz', 'narr'].includes(x.eff.k)) : plays;
+      if (!p.length) continue;
+      assert.equal(winnerOf(p, trump, rule), trickWinner(p, trump, rule));
+    }
+  }
+});

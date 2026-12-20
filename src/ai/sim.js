@@ -2,7 +2,7 @@
 // Vereinfachungen gegenüber der Engine: Jongleur-Weitergeben und Hexe-Tausch entfallen,
 // die Wolke wird am Ende bestmöglich angerechnet, Vampir auf Werwolf zählt als Narr.
 import { cardInfo, SUITS } from '../cards.js';
-import { effOf, trickWinner, leadSuit } from '../engine.js';
+import { effOf, leadSuit } from '../engine.js';
 import { randInt } from '../rng.js';
 
 const INFO = new Map();
@@ -17,10 +17,52 @@ const EFF = new Map();
 export function effFor(card, o, trumpCard) {
   let src = card;
   if (info(card).type === 'vam') src = trumpCard === 'WER' ? null : trumpCard;
-  const key = (src || '-') + '|' + (o.suit || o.mode || '');
-  let e = EFF.get(key);
-  if (!e) { e = effOf(src, o); EFF.set(key, e); }
-  return e;
+  const id = src || '-';
+  let m = EFF.get(id);
+  if (!m) { m = {}; EFF.set(id, m); }
+  const k = o.suit || o.mode || '';
+  return m[k] || (m[k] = effOf(src, o));
+}
+
+// Stichgewinner wie engine.trickWinner, nur ohne Hilfs-Arrays (heiße Schleife der Simulation).
+export function winnerOf(plays, trump, rule) {
+  const n = plays.length;
+  if (rule === 'einfarbig') {
+    for (let i = 0; i < n; i++) if (plays[i].eff.k === 'wiz') return plays[i].seat;
+    let b = -1; let bv = -1;
+    for (let i = 0; i < n; i++) { const e = plays[i].eff; if (e.k === 'num' && e.val > bv) { bv = e.val; b = i; } }
+    return plays[b >= 0 ? b : 0].seat;
+  }
+  let first = -1; let dra = -1; let fee = -1; let wiz = -1; let narr = -1; let hex = -1; let tb = -1; let tv = -1;
+  let lead = null; let leadDone = false;
+  for (let i = 0; i < n; i++) {
+    const e = plays[i].eff; const k = e.k;
+    if (!leadDone) {
+      if (k === 'wiz' || k === 'dra') leadDone = true;
+      else if (k === 'num') { lead = e.suit; leadDone = true; }
+    }
+    if (k === 'bom') continue;
+    if (first < 0) first = i;
+    if (k === 'num') { if (trump && e.suit === trump && e.val > tv) { tv = e.val; tb = i; } }
+    else if (k === 'dra') { if (dra < 0) dra = i; }
+    else if (k === 'fee') { if (fee < 0) fee = i; }
+    else if (k === 'wiz') { if (wiz < 0) wiz = i; }
+    else if (k === 'narr') { if (narr < 0) narr = i; }
+    else if (k === 'hex') { if (hex < 0) hex = i; }
+  }
+  if (first < 0) return plays[0].seat;
+  if (dra >= 0) return plays[fee >= 0 ? fee : dra].seat;
+  if (wiz >= 0) return plays[wiz].seat;
+  if (tb >= 0) return plays[tb].seat;
+  if (lead) {
+    let b = -1; let bv = -1;
+    for (let i = 0; i < n; i++) { const e = plays[i].eff; if (e.k === 'num' && e.suit === lead && e.val > bv) { bv = e.val; b = i; } }
+    if (b >= 0) return plays[b].seat;
+  }
+  if (narr >= 0) return plays[narr].seat;
+  if (fee >= 0) return plays[fee].seat;
+  if (hex >= 0) return plays[hex].seat;
+  return plays[first].seat;
 }
 
 // Welche Angabe eine Karte braucht (wie engine.playNeed): 'suit', 'mode' oder null.
@@ -71,25 +113,39 @@ function optFor(card, want, trump, lead, trumpCard) {
 }
 
 function winsWith(plays, seat, eff, trump, rule) {
-  return trickWinner([...plays, { seat, eff }], trump, rule) === seat;
+  plays.push({ seat, eff });
+  const w = winnerOf(plays, trump, rule);
+  plays.pop();
+  return w === seat;
+}
+
+// Stärkste Antwort eines späteren Spielers (offenes Blatt) bei gegebener angespielter Farbe.
+function strongest(w, hand, after, lead, dragon) {
+  const L = legalCards(hand, after, w.rule);
+  let best = null; let bp = -1;
+  for (const c of L) {
+    const o = optFor(c, true, w.trump, lead, w.trumpCard);
+    const e = effFor(c, o, w.trumpCard);
+    const pw = dragon && e.k === 'fee' ? 2000 : power(e, w.trump);
+    if (pw > bp) { bp = pw; best = e; }
+  }
+  return best;
 }
 
 // Kann ein späterer Spieler (offenes Blatt) die Karte überbieten? Geprüft wird seine stärkste Antwort.
-function beatenLater(w, hands, plays, seat, eff, laterSeats) {
-  const after = [...plays, { seat, eff }];
-  const dragon = after.some((p) => p.eff.k === 'dra');
+function beatenLater(w, hands, plays, seat, eff, laterSeats, cache) {
+  plays.push({ seat, eff });
+  const lead = leadSuit(plays);
+  const dragon = plays.some((p) => p.eff.k === 'dra');
+  let out = false;
   for (const q of laterSeats) {
-    const L = legalCards(hands[q], after, w.rule);
-    const lead = leadSuit(after);
-    let best = null; let bp = -1;
-    for (const c of L) {
-      const e = effFor(c, optFor(c, true, w.trump, lead, w.trumpCard), w.trumpCard);
-      const pw = dragon && e.k === 'fee' ? 2000 : power(e, w.trump);
-      if (pw > bp) { bp = pw; best = e; }
-    }
-    if (best && winsWith(after, q, best, w.trump, w.rule)) return true;
+    const key = q * 64 + (lead ? SUITS.indexOf(lead) + 1 : 0) * 2 + (dragon ? 1 : 0);
+    let best = cache.get(key);
+    if (best === undefined) { best = strongest(w, hands[q], plays, lead, dragon); cache.set(key, best); }
+    if (best && winsWith(plays, q, best, w.trump, w.rule)) { out = true; break; }
   }
-  return false;
+  plays.pop();
+  return out;
 }
 
 const dumpKey = (c) => (c.eff.k === 'bom' ? 50 : c.pw);
@@ -104,6 +160,7 @@ export function choose(w, hands, plays, p) {
   const L = legalCards(hands[p], plays, w.rule);
   const later = [];
   for (let k = plays.length + 1; k < n; k++) later.push((p + k - plays.length) % n);
+  const cache = new Map();
   const cands = L.map((card) => {
     const o = optFor(card, want, w.trump, lead, w.trumpCard);
     const eff = effFor(card, o, w.trumpCard);
@@ -114,7 +171,7 @@ export function choose(w, hands, plays, p) {
   if (want) {
     const wins = cands.filter((c) => c.win);
     if (wins.length) {
-      const sure = later.length ? wins.filter((c) => !beatenLater(w, hands, plays, p, c.eff, later)) : wins;
+      const sure = later.length ? wins.filter((c) => !beatenLater(w, hands, plays, p, c.eff, later, cache)) : wins;
       if (sure.length) return by(sure, (c) => c.pw);
       return by(wins, (c) => -c.pw);
     }
@@ -126,7 +183,7 @@ export function choose(w, hands, plays, p) {
     return by(soft.length ? soft : losers, (c) => -c.pw);
   }
   if (later.length) {
-    const beatable = cands.filter((c) => beatenLater(w, hands, plays, p, c.eff, later));
+    const beatable = cands.filter((c) => beatenLater(w, hands, plays, p, c.eff, later, cache));
     if (beatable.length) return by(beatable, (c) => c.pw);
   }
   return by(cands, (c) => -c.pw);
@@ -145,7 +202,7 @@ export function simulate(w) {
   const sw = { ...w, tricks };
   for (let guard = 0; guard < 400; guard++) {
     if (plays.length === n) {
-      const win = trickWinner(plays, w.trump, w.rule);
+      const win = winnerOf(plays, w.trump, w.rule);
       if (!plays.some((x) => x.eff.k === 'bom')) {
         tricks[win]++;
         for (const x of plays) if (x.eff.fx === 'wol') wolke[win]++;

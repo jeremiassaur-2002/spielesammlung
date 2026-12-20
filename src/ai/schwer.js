@@ -1,10 +1,14 @@
-// Stufe „Schwer“: Ansage wie Mittel; beim Spielen zählt er Karten. Für jede erlaubte Karte schätzt er aus dem
-// Wissen (gespielte Karten, Fehlfarben), wie wahrscheinlich sie den Stich gewinnt, und spielt danach.
+// Stufe „Schwer“: Ansage mit einer kurzen Simulation (wenige Welten); beim Spielen zählt er Karten. Für jede
+// erlaubte Karte schätzt er aus dem Wissen (gespielte Karten, Fehlfarben), wie wahrscheinlich sie den Stich
+// gewinnt, und spielt danach.
 import { SUITS, DECK } from '../cards.js';
 import { legal, trickWinner, leadSuit, previewEff } from '../engine.js';
 import { mittelAction, optionsFor, effPower } from '../bot.js';
 import { knowledge } from './know.js';
 import { info, effFor, needOf } from './sim.js';
+import { simulatedBid } from './experte.js';
+
+const BID_WORLDS = 12;
 
 const ORDER = new Map(DECK.map((c, i) => [c, i]));
 
@@ -72,6 +76,7 @@ const keepBomb = (c) => (c.eff && c.eff.k === 'bom' ? 50 : c.pw);
 
 export function schwerAction(s, seat) {
   const L = legal(s);
+  if (L.phase === 'bid' && !s.blind) return { t: 'bid', seat, n: simulatedBid(s, seat, L, BID_WORLDS) };
   if (L.phase !== 'play' || L.plays.length < 2 || L.seat !== seat) return mittelAction(s, seat);
   const K = knowledge(s, seat);
   const need = s.bids[seat] - s.tricks[seat];
