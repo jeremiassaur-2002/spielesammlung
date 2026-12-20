@@ -39,7 +39,7 @@ eine Zugzeit, mehrere Karten-Designs und ein zweiter Tisch-Look.
     - Tisch: „Holz & Filz“ oder „Magisch bei Kerzenlicht“
     - Karten: „Passend zur Ausgabe“, Klassik, Porzellan (20), Silber (25), Perlmutt (30), Obsidian (Extreme),
       Figuren, Edeldruck
-11. **Computer-Stufe „Stark“** zusätzlich zu „Normal“.
+11. **Computer-Stufen** Leicht, Mittel, Schwer, Experte (Wizard und Wizard Extreme), je Computer einzeln wählbar.
 12. **Android-APK** (WebView-Hülle, lädt die Seite; Spiel-Updates brauchen keine neue APK).
 
 ## Nicht-Ziele
@@ -94,7 +94,8 @@ eine Zugzeit, mehrere Karten-Designs und ein zweiter Tisch-Look.
   - **Zugzeit:** aus | 15 | 30 | 45 | 60 | 90 | 120 s. Dazu: Computer spielt | Punktabzug [5…50, Standard 10].
   - **Extreme:** Rundenzahl Standard (3 → 6, 4 → 4, 5 → 5) oder 8/10 bei 4–5 Personen. Grundwert des
     Schwarzen Magiers 4 oder 5.
-  - **Computer hinzufügen:** Normal | Stark.
+  - **Vertretung:** Leicht | Mittel | Schwer | Experte, Standard Mittel. So spielt der Computer für jemanden,
+    der die Verbindung verliert oder dessen Zugzeit abläuft (gilt für beide Spiele).
 - **Sitzordnung:** Liste mit ↑/↓ und „Zufällig“. Erklärtext: „Im Uhrzeigersinn, wie ihr am Tisch sitzt“.
 - **Versionsprüfung:** Haben nicht alle dieselbe Version, erscheint ein Hinweis mit Namen und „Neu laden“,
   und Starten ist gesperrt.
@@ -233,15 +234,24 @@ eine Zugzeit, mehrere Karten-Designs und ein zweiter Tisch-Look.
 - **Lesbarkeit:** Eckzahlen bleiben in allen Designs groß. Farben sind auch an der Form erkennbar.
 
 ## Computer-Spieler
-- **Normal:** bisherige Heuristik, ergänzt um Varianten (Hellsehen, Einfarbig, Maximus, verdeckt) und Extreme.
-- **Stark** (Wizard): vor jeder Entscheidung einige hundert mögliche Verteilungen der unbekannten Karten,
-  passend zu allem Bekannten (gespielte Karten, nicht bedienbare Farben). Jede wird mit „Normal“ für alle zu
-  Ende gespielt, dann wird die Ansage/Karte mit dem besten Erwartungswert gewählt.
-  - Deterministisch (Seed aus dem Zustand).
-  - Unter 150 ms pro Zug auf dem Handy, sonst weniger Stichproben.
-  - Sieht nie fremde Hände.
-- **Vertretungen** für abwesende Spieler spielen „Stark“ (eigene Festlegung).
-- In Wizard Extreme gibt es nur „Normal“. Die Auswahl „Stark“ ist dort ausgeblendet.
+Vier Stufen, in Wizard und Wizard Extreme. Kein Computer sieht fremde Hände.
+- **Leicht:** „Mittel“ mit absichtlichen Fehlern: Ansage öfter ±1 daneben, ab und zu eine beliebige erlaubte Karte.
+  Der Zufall kommt aus einem Seed des Zustands, damit Tests reproduzierbar sind.
+- **Mittel:** der bisherige Computer (Wizard: bot.js, Extreme: xbot.js), unverändert.
+- **Schwer:** merkt sich alle gespielten Karten der Runde und wer welche Farbe nicht mehr bedienen kann.
+  Er spielt danach gezielter (sichere Gewinner sparsam, sicher verlierende Karten zum Abwerfen).
+- **Experte:** spielt vor jeder Entscheidung viele mögliche Verteilungen der unbekannten Karten durch, passend zu
+  allem Bekannten (gespielte Karten, nicht bedienbare Farben), und wählt die Ansage bzw. Karte mit dem besten
+  Durchschnitt.
+  - Feste Stichprobenzahl je Entscheidung, aus dem Zustand berechnet (nicht aus der gemessenen Zeit).
+  - Ziel: unter 150 ms pro Zug auf einem Handy, gemessen mit gedrosselter CPU.
+- **Auswahl im Warteraum:** „+ Computer“ fragt nach der Stufe. Die Stufe steht neben dem Namen; der Spielleiter
+  ändert sie durch Antippen. Am Tisch steht sie unter dem Namen.
+- **Vertretungen** für abwesende Spieler und bei abgelaufener Zugzeit spielen die Stufe, die der Spielleiter unter
+  „Vertretung“ einstellt (Standard Mittel).
+- **Nachweis:** In einer Simulation mit vertauschten Plätzen schlägt jede Stufe die darunter im Schnitt deutlich.
+- Auslieferung in zwei Teilen: zuerst die Stufen für Wizard, danach für Wizard Extreme. Bis dahin spielen bei
+  Extreme alle Stufen wie Mittel, und das Spiel sagt das.
 
 ## Auslieferung (Reihenfolge, jedes Paket geht nach grünen Tests live)
 0. APK (sobald der Bauweg entschieden ist)
@@ -249,7 +259,7 @@ eine Zugzeit, mehrere Karten-Designs und ein zweiter Tisch-Look.
 2. Regeln, Ausgaben, Varianten, Zugzeit, Archiv
 3. Looks (Kerzenlicht + 7 Karten-Designs)
 4. Wizard Extreme
-5. Computer „Stark“
+5. Computer-Stufen (5a Wizard, 5b Wizard Extreme)
 
 ## Dem Bauenden überlassen
 Konkrete Farbwerte und Formen der Designs, Animationskurven, genaue Bot-Gewichte, Layout-Feinheiten der
