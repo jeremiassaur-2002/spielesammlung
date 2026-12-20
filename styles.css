@@ -432,7 +432,7 @@ body.theme-kerze .mybar .pill { background: rgba(24,9,32,.68); border-color: rgb
 body.theme-kerze .seat.turn, body.theme-kerze .mybar .pill.turn { border-color: #ffd28a; box-shadow: 0 0 0 2px #ffd28a, 0 0 24px 6px rgba(255,179,92,.5); }
 body.theme-kerze .card { filter: drop-shadow(0 0 1px rgba(255,210,150,.5)) drop-shadow(0 2px 4px rgba(0,0,0,.6)); }
 /* Sonderkarten im Stich leuchten im Kerzenschein */
-body.theme-kerze .center .slot.sp:not(.win) .card { filter: drop-shadow(0 0 3px rgba(255,214,140,.95)) drop-shadow(0 0 12px rgba(255,170,80,.75)); }
+body.theme-kerze .center .slot.sp:not(.win):not(.bombed) .card { filter: drop-shadow(0 0 3px rgba(255,214,140,.95)) drop-shadow(0 0 12px rgba(255,170,80,.75)); }
 .sparks { position: absolute; z-index: 7; width: 0; height: 0; pointer-events: none; }
 .sparks i {
   position: absolute; left: 0; top: 0; width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
