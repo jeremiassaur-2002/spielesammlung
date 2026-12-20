@@ -160,14 +160,18 @@ test('Rückgabe mit Wahl: ausgespielte Farbe oder Rot (gestochen) oder Weiß', (
   assert.deepEqual(s.history[0].points, [0, 0, 5]);
 });
 
-test('Magier: gewinnt er, nimmt er Schwarz; Wertung Grundwert minus schwarze Chips der anderen, mindestens 0', () => {
+test('Magier: gewonnene Stiche ohne Strafchip; Wertung Grundwert minus schwarze Chips der anderen, mindestens 0', () => {
   let s = setupRound(game(3), [['b9', 'y1'], ['b2', 'y2'], ['b3', 'y3']]);
   s = act(s, { t: 'predict', seat: 0, magician: true });
   s = pred(pred(s, 1), 2);
   s = play(play(play(s, 0, 'b9'), 1, 'b2'), 2, 'b3');
-  assert.equal(s.events.find((e) => e.e === 'trick').black, true);
+  const t = s.events.find((e) => e.e === 'trick');
+  assert.equal(t.black, false);
+  assert.equal(t.mag, true);
+  assert.equal(s.supply.k, 6);
+  assert.equal(legal(s).seat, 0);
   s = play(play(play(s, 0, 'y1'), 1, 'y2'), 2, 'y3');
-  assert.deepEqual(s.history[0].points, [3 + 3, 0, 3]);
+  assert.deepEqual(s.history[0].points, [4 - 1, 0, 3]);
   assert.equal(s.history[0].magician, 0);
   assert.equal(s.history[0].base, 4);
   assert.deepEqual(roundPoints([chips(), chips({ k: 5 }), chips()], 0, 4), [0, 15, 0]);

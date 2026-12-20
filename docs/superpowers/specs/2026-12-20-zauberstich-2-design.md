@@ -157,7 +157,8 @@ eine Zugzeit, mehrere Karten-Designs und ein zweiter Tisch-Look.
     gestochen, rot oder die ausgespielte Farbe.
   - Weiß zählt für jeden Stich. Gibt es mehrere Möglichkeiten, wählt der Gewinner.
   - Hat er keinen passenden Chip, nimmt er Schwarz (höchstens 6 pro Runde, danach nichts).
-  - Der Schwarze Magier gibt nie etwas zurück.
+  - Der Schwarze Magier gibt nie etwas zurück und nimmt für gewonnene Stiche keine schwarzen Chips
+    (laut Anleitung: Er legt sie beiseite und spielt den nächsten Stich aus).
 - **Rundenwertung** (Strafpunkte):
   - Farbchip 2, Schwarz 3, Weiß 4.
   - Schwarzer Magier: Grundwert minus Anzahl der schwarzen Chips der anderen, mindestens 0.

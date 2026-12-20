@@ -197,8 +197,15 @@ function play(s, a, L) {
   s.won[winner]++;
   s.lastTrick = { plays: plays.slice(), winner };
   s.trick = { leader: winner, plays: [] };
-  const ev = { e: 'trick', plays: plays.slice(), winner, led, ret: null, black: false, none: false, choose: false };
-  const opts = s.magician === winner ? [] : returnOptions(s.chips[winner], led, winCard);
+  const ev = { e: 'trick', plays: plays.slice(), winner, led, ret: null, black: false, none: false, choose: false, mag: false };
+  // Der Magier legt gewonnene Stiche einfach beiseite: keine Rückgabe, kein Strafchip.
+  if (s.magician === winner) {
+    ev.mag = true;
+    s.events.push(ev);
+    afterTrick(s, winner);
+    return;
+  }
+  const opts = returnOptions(s.chips[winner], led, winCard);
   if (opts.length > 1) {
     ev.choose = true;
     s.events.push(ev);

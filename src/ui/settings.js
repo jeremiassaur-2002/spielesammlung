@@ -36,7 +36,7 @@ const CLOSE = '</div><div class="choice"><button type="button" data-close>Abbrec
 
 function xFormHTML(c) {
   return `<section><h4>Länge</h4><div class="seg two">${opt('xLong', false, c.xLong, 'Normal', '3 → 6, 4 → 4, 5 → 5 Runden')}${opt('xLong', true, c.xLong, 'Lang', 'nur 4–5 Personen: 8 bzw. 10 Runden')}</div></section>`
-    + `<section><h4>Schwarzer Magier</h4><div class="seg two">${opt('xBase', 4, c.xBase, 'Grundwert 4')}${opt('xBase', 5, c.xBase, 'Grundwert 5')}</div><p class="hint">Wer den Magier nimmt, will keinen Stich machen. Am Rundenende: Grundwert minus die schwarzen Chips der anderen.</p></section>`;
+    + `<section><h4>Schwarzer Magier</h4><div class="seg two">${opt('xBase', 4, c.xBase, 'Grundwert 4', 'Standard')}${opt('xBase', 5, c.xBase, 'Grundwert 5', 'zu dritt üblich')}</div><p class="hint">Wer den Magier nimmt, sagt nichts vorher und stört die anderen. Am Rundenende: Grundwert minus die schwarzen Chips der anderen, mindestens 0.</p></section>`;
 }
 
 function timerHTML(c) {
