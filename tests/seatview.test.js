@@ -35,10 +35,10 @@ test('dealSequence: reihum ab links vom Geber', () => {
 // Felder (px): keine Überlappung untereinander und mit Stichkarten, innerhalb der freien Fläche.
 // Stichkarten dürfen sich wie ein echter Stapel leicht überdecken (höchstens 35 % einer Karte).
 const SIZES = [
-  { name: 'hoch 344x724', portrait: true, W: 344, H: 724, bw: 84, bh: 86, cw: 45, ch: 63, top: 46, bottom: 724 - 12 - 93 - 50 },
-  { name: 'hoch 375x600', portrait: true, W: 375, H: 600, bw: 84, bh: 86, cw: 47, ch: 66, top: 46, bottom: 600 - 12 - 100 - 50 },
-  { name: 'hoch 412x860', portrait: true, W: 396, H: 844, bw: 84, bh: 86, cw: 50, ch: 70, top: 46, bottom: 844 - 12 - 102 - 50 },
-  { name: 'quer 828x374', portrait: false, W: 828, H: 374, bw: 132, bh: 56, cw: 40, ch: 56, top: 40, bottom: 374 - 12 - 76 - 46 },
+  { name: 'hoch 344x724', portrait: true, W: 344, H: 724, bw: 84, bh: 124, cw: 45, ch: 63, top: 46, bottom: 724 - 12 - 93 - 50 },
+  { name: 'hoch 375x600', portrait: true, W: 375, H: 600, bw: 84, bh: 124, cw: 47, ch: 66, top: 46, bottom: 600 - 12 - 100 - 50 },
+  { name: 'hoch 412x860', portrait: true, W: 396, H: 844, bw: 84, bh: 124, cw: 50, ch: 70, top: 46, bottom: 844 - 12 - 102 - 50 },
+  { name: 'quer 828x374', portrait: false, W: 828, H: 374, bw: 132, bh: 66, cw: 40, ch: 56, top: 40, bottom: 374 - 12 - 76 - 46 },
 ];
 const area = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 

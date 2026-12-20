@@ -23,8 +23,8 @@ const ANCHORS = {
   portrait: {
     3: [[13, 37], [87, 37]],
     4: [[13, 38], [50, 16], [87, 38]],
-    5: [[12, 38], [31, 18], [69, 18], [88, 38]],
-    6: [[12, 40], [19, 20], [50, 13.5], [81, 20], [88, 40]],
+    5: [[12, 39], [33, 18], [67, 18], [88, 39]],
+    6: [[12, 42], [19, 20], [50, 13.5], [81, 20], [88, 42]],
   },
   landscape: {
     3: [[10, 40], [90, 40]],
@@ -45,7 +45,7 @@ export function placeSeats(n, portrait, W, H, bw, bh) {
 // Mittelpunkte (px) der Stichplätze, Index = relativer Platz (0 = ich): auf einer Ellipse um die Tischmitte,
 // in Richtung des jeweiligen Platzes; überdeckt eine Karte ein Platz-Feld, rückt sie zur Mitte.
 // Stichkarten dürfen sich wie ein echter Stapel leicht überdecken.
-export function placeSlots(n, portrait, W, H, cw = 48, ch = 67, bw = portrait ? 84 : 132, bh = portrait ? 86 : 56) {
+export function placeSlots(n, portrait, W, H, cw = 48, ch = 67, bw = portrait ? 84 : 132, bh = portrait ? 124 : 66) {
   const seats = placeSeats(n, portrait, W, H, bw, bh).map((p) => ({ x: p.x - bw / 2, y: p.y - bh / 2, w: bw, h: bh }));
   const cx = W / 2;
   const cy = portrait ? H * 0.45 : H * 0.46;

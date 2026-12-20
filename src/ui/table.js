@@ -3,13 +3,31 @@ import { legal, slotFor, applyAction } from '../engine.js';
 import { cardInfo, cardName, SUIT_NAMES, SUITS } from '../cards.js';
 import { cardSVG, backSVG, SUIT_COLOR, suitGlyph } from './cardart.js';
 import { sfx } from './sound.js';
+import { slotModel, placeSeats, placeSlots } from './seatview.js';
 
 export const SEAT_COLORS = ['#b8322a', '#2b5da8', '#2e7d4f', '#9a6a12', '#6b3fa0', '#1f7a7a'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+export const num = (x) => (x < 0 ? '−' + Math.abs(x) : String(x));
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const initials = (name) => (String(name || '?').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2) || '?').toUpperCase();
 export const cardEl = (id, cls = '') => `<div class="card ${cls}" data-card="${id}">${cardSVG(id)}</div>`;
 export const glyphSVG = (suit, size = 22) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${suitGlyph(suit, 12, 12, 10, SUIT_COLOR[suit])}</svg>`;
+
+const ROBO = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="12" y="1.5" width="0" height="0"/><circle cx="12" cy="3" r="1.7" fill="currentColor"/><rect x="11.1" y="3" width="1.8" height="4" fill="currentColor"/><rect x="3.5" y="7" width="17" height="12.5" rx="3.5" fill="currentColor"/><circle cx="9" cy="13.2" r="2" fill="#20160a"/><circle cx="15" cy="13.2" r="2" fill="#20160a"/><rect x="1.5" y="11" width="2" height="4.5" rx="1" fill="currentColor"/><rect x="20.5" y="11" width="2" height="4.5" rx="1" fill="currentColor"/></svg>';
+
+// Ansage-Zeile (gestrichelte Felder, gefüllt mit Kartenrückseiten).
+export function slotsHTML(m, cls = '') {
+  if (m.kind === 'none') return `<div class="slots ${cls} none" aria-hidden="true"></div>`;
+  if (m.kind === 'hidden') return `<div class="slots ${cls} hid">angesagt</div>`;
+  if (m.kind === 'bar') return `<div class="slots ${cls} bar"><i style="width:${Math.round((100 * m.filled) / (m.filled + m.empty))}%"></i></div>`;
+  let h = '';
+  if (m.kind === 'zero') h += '<span class="z">0</span>';
+  for (let i = 0; i < m.filled; i++) h += '<i class="f"></i>';
+  for (let i = 0; i < m.empty; i++) h += '<i class="e"></i>';
+  for (let i = 0; i < Math.min(m.over, 4); i++) h += '<i class="o"></i>';
+  if (m.over > 4) h += `<span class="more">+${m.over - 4}</span>`;
+  return `<div class="slots ${cls} ${m.kind}">${h}</div>`;
+}
 
 const HIGH = ['DRA', 'Z1', 'Z2', 'Z3', 'Z4', 'GES', 'VAM', 'WOL', 'JON'];
 const LOW = ['N1', 'N2', 'N3', 'N4', 'FEE', 'HEX', 'BOM'];
@@ -158,27 +176,36 @@ export class Table {
     return { w: r.width, h: r.height, portrait };
   }
 
-  angle(seat, st) {
+  trickW() {
+    if (!this.probe) {
+      this.probe = document.createElement('div');
+      this.probe.style.cssText = 'position:absolute;visibility:hidden;width:var(--tw);height:1px;left:0;top:0';
+      this.el.felt.appendChild(this.probe);
+    }
+    return this.probe.offsetWidth || 48;
+  }
+
+  rel(seat, st) {
     const n = st.players.length;
     const me = this.me === null ? 0 : this.me;
-    const rel = (seat - me + n) % n;
-    if (rel === 0) return 270;
-    return 160 - (rel - 1) * (140 / Math.max(1, n - 2));
+    return (seat - me + n) % n;
   }
 
-  seatPos(seat, st) {
-    const { portrait } = this.geom();
-    const a = (this.angle(seat, st) * Math.PI) / 180;
-    return portrait ? { x: 50 + 39 * Math.cos(a), y: 42 - 27 * Math.sin(a) } : { x: 50 + 40 * Math.cos(a), y: 46 - 32 * Math.sin(a) };
+  layout(st) {
+    const { w, h, portrait } = this.geom();
+    const n = st.players.length;
+    const key = [w, h, n].join('x');
+    if (this.lay && this.lay.key === key) return this.lay;
+    const bw = portrait ? 84 : 132;
+    const bh = portrait ? 124 : 66;
+    const tw = this.trickW();
+    this.lay = { key, portrait, seats: placeSeats(n, portrait, w, h, bw, bh), slots: placeSlots(n, portrait, w, h, tw, tw * 1.4, bw, bh) };
+    return this.lay;
   }
 
-  slotPos(seat, st) {
-    const { portrait } = this.geom();
-    const deg = this.angle(seat, st);
-    const a = (deg * Math.PI) / 180;
-    if (deg === 270) return portrait ? { x: 50, y: 56 } : { x: 50, y: 54 };
-    return portrait ? { x: 50 + 17 * Math.cos(a), y: 44 - 11 * Math.sin(a) } : { x: 50 + 14 * Math.cos(a), y: 44 - 13 * Math.sin(a) };
-  }
+  seatPos(seat, st) { return this.layout(st).seats[this.rel(seat, st) - 1]; }
+
+  slotPos(seat, st) { return this.layout(st).slots[this.rel(seat, st)]; }
 
   // ---------- Zeichnen ----------
   render(st, o = {}) {
@@ -213,28 +240,62 @@ export class Table {
       + (tc ? `<div class="tcard">${cardEl(tc)}</div>` : '') + farb;
   }
 
+  seatInfo(st, seat) {
+    const p = st.players[seat];
+    const tk = this.room.takeover;
+    const online = p.bot || this.room.isOnline(p.id);
+    const away = !p.bot && online && this.room.isAway && this.room.isAway(p.id);
+    const robo = p.bot || !!tk[seat];
+    const sub = robo ? 'Computer' : !online ? 'offline' : away ? 'nicht da' : '';
+    return { p, online, robo, sub };
+  }
+
   renderSeats(st) {
     const L = legal(st);
     const turnSeats = new Set(st.phase === 'pass' ? L.passSeats : L.seat === null ? [] : [L.seat]);
-    const tk = this.room.takeover;
+    const lay = this.layout(st);
+    this.noteTakeovers(st);
+    const fresh = this.freshTricks(st);
     let html = '';
     st.players.forEach((p, seat) => {
       if (seat === this.me) return;
       const pos = this.seatPos(seat, st);
-      const online = p.bot || this.room.isOnline(p.id);
-      const b = st.bids[seat];
-      const tr = st.tricks[seat];
-      const cls = b === null ? '' : tr === b ? 'hit' : tr > b ? 'over' : '';
-      const bt = b === null ? (st.phase === 'bid' ? '…' : '–') : `${tr}/${b}`;
-      const tag = p.bot ? 'Computer' : tk[seat] ? 'Computer vertritt' : online ? '' : 'offline';
+      const info = this.seatInfo(st, seat);
+      const m = slotModel(st.bids[seat], st.tricks[seat]);
       const cards = st.hands[seat].length;
-      html += `<div class="seat ${turnSeats.has(seat) ? 'turn' : ''}" data-seat="${seat}" style="left:${pos.x}%;top:${pos.y}%">
-        <div class="avatar ${online || tk[seat] ? '' : 'off'}" style="background:${SEAT_COLORS[seat % 6]}">${esc(initials(p.name))}</div>
-        ${seat === st.dealer ? '<div class="dealer" title="Geber">G</div>' : ''}
-        ${cards ? `<div class="cnt" title="${cards} Karten"><i></i>${cards}</div>` : ''}
-        <div class="nm">${esc(p.name)}</div><div class="bt ${cls}" title="Stiche/Ansage">${bt}</div>${tag ? `<div class="tag">${tag}</div>` : ''}</div>`;
+      const dealer = seat === st.dealer;
+      html += `<div class="seat ${lay.portrait ? 'v' : 'h'} ${turnSeats.has(seat) ? 'turn' : ''} ${dealer ? 'dealer' : ''} ${info.robo ? 'robo' : ''}" data-seat="${seat}" style="left:${pos.x}px;top:${pos.y}px">
+        ${dealer ? '<div class="plaque" title="Geber">Geber</div>' : ''}
+        <div class="avatar ${info.online || info.robo ? '' : 'off'}" style="background:${SEAT_COLORS[seat % 6]}">${esc(initials(p.name))}${info.robo ? `<span class="robo" title="Computer">${ROBO}</span>` : ''}${cards ? `<span class="cnt" title="${cards} Karten">${cards}</span>` : ''}</div>
+        <div class="nm">${esc(p.name)}</div>
+        <div class="sc"><b class="${st.scores[seat] < 0 ? 'neg' : ''}">${num(st.scores[seat])}</b><span class="bl ${m.kind === 'slots' || m.kind === 'bar' || m.kind === 'zero' ? (m.over ? 'over' : m.empty === 0 ? 'hit' : '') : ''}">${m.kind === 'none' ? (st.phase === 'bid' && turnSeats.has(seat) ? '…' : '') : m.label}</span></div>
+        ${slotsHTML(m, fresh.has(seat) ? 'pop' : '')}${info.sub ? `<div class="ribbon ${info.robo ? 'rb' : 'gone'}">${info.sub}</div>` : ''}</div>`;
     });
     this.el.seats.innerHTML = html;
+  }
+
+  // Wechsel einer Computer-Vertretung als Hinweis melden.
+  noteTakeovers(st) {
+    const tk = this.room.takeover;
+    const key = this.gameId;
+    if (!this.tkSeen || this.tkSeen.key !== key) { this.tkSeen = { key, map: { ...tk } }; return; }
+    const prev = this.tkSeen.map;
+    for (let seat = 0; seat < st.players.length; seat++) {
+      if (st.players[seat].bot || !!prev[seat] === !!tk[seat]) continue;
+      const nm = seat === this.me ? 'dich' : st.players[seat].name;
+      if (tk[seat]) this.ui.toast('Computer spielt jetzt für ' + nm + '.');
+      else this.ui.toast(seat === this.me ? 'Du spielst wieder selbst.' : st.players[seat].name + ' spielt wieder selbst.');
+    }
+    this.tkSeen.map = { ...tk };
+  }
+
+  // Plätze, deren Stichzahl seit dem letzten Zeichnen gestiegen ist (für die kurze Animation).
+  freshTricks(st) {
+    const out = new Set();
+    const prev = this.prevTricks;
+    if (prev && prev.round === st.round && prev.gameId === this.gameId) st.tricks.forEach((t, i) => { if (t > prev.t[i]) out.add(i); });
+    this.prevTricks = { round: st.round, gameId: this.gameId, t: st.tricks.slice() };
+    return out;
   }
 
   renderCenter(plays, st, o) {
@@ -242,7 +303,7 @@ export class Table {
     for (const p of plays) {
       const pos = this.slotPos(p.seat, st);
       const lbl = effLabel(p);
-      html += `<div class="slot ${o.winner === p.seat ? 'win' : ''} ${o.bomb ? 'bombed' : ''}" data-seat="${p.seat}" style="left:${pos.x}%;top:${pos.y}%">${cardEl(p.card)}${lbl ? `<span class="lbl">${esc(lbl)}</span>` : ''}</div>`;
+      html += `<div class="slot ${o.winner === p.seat ? 'win' : ''} ${o.bomb ? 'bombed' : ''}" data-seat="${p.seat}" style="left:${pos.x}px;top:${pos.y}px">${cardEl(p.card)}${lbl ? `<span class="lbl">${esc(lbl)}</span>` : ''}</div>`;
     }
     this.el.center.innerHTML = html;
   }
@@ -250,11 +311,19 @@ export class Table {
   renderMyBar(st) {
     const me = this.me;
     if (me === null) { this.el.mybar.innerHTML = ''; return; }
-    const b = st.bids[me];
     const L = legal(st);
     const myTurn = st.phase === 'pass' ? L.passSeats.includes(me) : L.seat === me;
-    this.el.mybar.innerHTML = `<div class="pill ${myTurn ? 'turn' : ''}"><div class="avatar" style="background:${SEAT_COLORS[me % 6]}">${esc(initials(st.players[me].name))}</div>
-      <span>Ansage <b>${b === null ? '–' : b}</b> · Stiche <b>${st.tricks[me]}</b> · Punkte <b>${st.scores[me]}</b></span>${me === st.dealer ? '<span class="dealer" title="Du gibst">G</span>' : ''}</div>`;
+    const info = this.seatInfo(st, me);
+    const m = slotModel(st.bids[me], st.tricks[me]);
+    const fresh = this.prevMine && this.prevMine.round === st.round && st.tricks[me] > this.prevMine.t;
+    this.prevMine = { round: st.round, t: st.tricks[me] };
+    const bl = m.kind === 'none' ? 'Ansage offen' : 'Stiche ' + m.label;
+    this.el.mybar.innerHTML = `<div class="pill ${myTurn ? 'turn' : ''} ${info.robo ? 'robo' : ''}">
+      <div class="avatar" style="background:${SEAT_COLORS[me % 6]}">${esc(initials(st.players[me].name))}${info.robo ? `<span class="robo" title="Computer">${ROBO}</span>` : ''}</div>
+      <div class="mine"><div class="sc"><b class="${st.scores[me] < 0 ? 'neg' : ''}">${num(st.scores[me])}</b><span class="pk">Punkte</span><span class="bl ${m.over ? 'over' : m.kind !== 'none' && m.empty === 0 && m.kind !== 'hidden' ? 'hit' : ''}">${bl}</span></div>
+      ${slotsHTML(m, 'big' + (fresh ? ' pop' : ''))}</div>
+      ${me === st.dealer ? '<div class="plaque" title="Du gibst">Geber</div>' : ''}
+      ${info.robo ? '<div class="robotag">Computer spielt für dich</div>' : ''}</div>`;
   }
 
   myDecision(st) {
@@ -301,9 +370,10 @@ export class Table {
     this.el.felt.style.setProperty('--handH', handH + 'px');
     this.el.hand.style.height = handH + 'px';
     const off = handH + 6;
+    const barH = this.el.mybar.offsetHeight || 50;
     this.el.mybar.style.bottom = off + 'px';
-    this.el.status.style.bottom = (off + 38) + 'px';
-    this.el.panel.style.bottom = (off + 40) + 'px';
+    this.el.status.style.bottom = (off + barH + 6) + 'px';
+    this.el.panel.style.bottom = (off + barH + 8) + 'px';
     cards.forEach((el, idx) => {
       const row = rows === 2 ? (idx < per ? 0 : 1) : 0;
       const i = rows === 2 ? (row === 0 ? idx : idx - per) : idx;
