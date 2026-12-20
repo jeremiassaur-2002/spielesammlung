@@ -77,3 +77,62 @@ test('in the Jongleur pass phase a bot can choose for any seat that still has to
   assert.equal(a.seat, 2);
   assert.ok(s.hands[2].includes(a.card));
 });
+
+// ---------- Paket 2: alle Ausgaben, Ansage-Regeln und Varianten ----------
+import { deckFor } from '../src/cards.js';
+import { normalizeCfg } from '../src/config.js';
+
+const CONFIGS = [
+  ...['j20', 'j25', 'j30'].flatMap((edition) => ['pm1', 'free', 'hidden', 'secret'].map((bid) => ({ edition, bid }))),
+  { edition: 'j30', wolke: 'end' }, { edition: 'j20', wolke: 'trick' },
+  { edition: 'klassik' }, { edition: 'klassik', variant: 'hellsehen' }, { edition: 'klassik', variant: 'maximus', bid: 'free' },
+  { edition: 'klassik', variant: 'einfarbig' }, { edition: 'klassik', variant: 'einfarbig', bid: 'secret' },
+];
+
+function playCfg(seed, n, options) {
+  let s = createGame({ seed, players: P(n), options });
+  let guard = 0;
+  while (s.phase !== 'over') {
+    s = applyAction(s, botAction(s, legal(s).seat));
+    if (++guard > 20000) throw new Error('endless game');
+  }
+  return s;
+}
+
+for (const c of CONFIGS) {
+  test(`Computer spielen ${JSON.stringify(c)} fehlerfrei zu Ende`, () => {
+    const cfg = normalizeCfg(c);
+    const sizes = cfg.variant === 'einfarbig' ? [3, 4] : [3, 4, 5, 6];
+    for (let g = 0; g < 12; g++) {
+      const n = sizes[g % sizes.length];
+      const s = playCfg(900 + g, n, c);
+      assert.equal(s.phase, 'over');
+      assert.equal(countCards(s), cfg.variant === 'normal' || cfg.variant === 'hellsehen' ? deckFor(cfg.edition).length : 60);
+    }
+  });
+}
+
+test('verdeckte Ansage: Computer-Ansage hängt nicht von den Ansagen der anderen ab', () => {
+  let s = createGame({ seed: 77, players: P(4), options: { bid: 'hidden' } });
+  while (s.round < 5) s = applyAction(s, botAction(s, legal(s).seat));
+  while (legal(s).phase !== 'bid') s = applyAction(s, botAction(s, legal(s).seat));
+  s = applyAction(s, botAction(s, legal(s).seat));
+  s = applyAction(s, botAction(s, legal(s).seat));
+  const seat = legal(s).seat;
+  const mine = botAction(s, seat).n;
+  const other = JSON.parse(JSON.stringify(s));
+  other.bids = other.bids.map((b) => (b === null ? null : (b + 3) % 6));
+  assert.equal(botAction(other, seat).n, mine);
+});
+
+test('Hellsehen: Computer-Ansage in Runde 1 hängt nicht von der eigenen (unsichtbaren) Karte ab', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const s = createGame({ seed, players: P(4), options: { edition: 'klassik', variant: 'hellsehen' } });
+    const seat = legal(s).seat;
+    const mine = botAction(s, seat).n;
+    const swap = JSON.parse(JSON.stringify(s));
+    const idx = swap.deck.findIndex((c) => c !== swap.hands[seat][0]);
+    [swap.hands[seat][0], swap.deck[idx]] = [swap.deck[idx], swap.hands[seat][0]];
+    assert.equal(botAction(swap, seat).n, mine, 'Seed ' + seed);
+  }
+});

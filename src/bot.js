@@ -1,6 +1,6 @@
 // Computer-Spieler. Deterministisch: nur Ganzzahl-Arithmetik und feste Reihenfolgen,
 // damit jedes Gerät für einen Bot denselben Zug berechnet.
-import { DECK, SUITS, cardInfo } from './cards.js';
+import { DECK, SUITS, cardInfo, deckFor } from './cards.js';
 import { legal, trickWinner, effOf, previewEff } from './engine.js';
 
 const ORDER = Object.fromEntries(DECK.map((c, i) => [c, i]));
@@ -40,11 +40,22 @@ function bidValue(s, card, trump, longRound) {
   }
 }
 
-function chooseBid(s, seat, rule) {
-  const hand = s.hands[seat];
+// Einfarbig: Gewinnchance (×100) eines Zahlwerts 1..13 ohne Farben und Trumpf.
+const EF_VAL = [0, 0, 0, 1, 2, 3, 5, 8, 12, 18, 28, 42, 58, 76];
+
+// Erwartete Stiche (×100) für die Karten in der Hand.
+function handEstimate(s, seat, hand = s.hands[seat]) {
   const n = s.players.length;
+  if (s.opts.variant === 'einfarbig') {
+    let sum = 0;
+    for (const c of hand) {
+      const i = cardInfo(c);
+      sum += i.type === 'wiz' ? 95 : i.type === 'num' ? EF_VAL[i.value] : 0;
+    }
+    return Math.floor((sum * FACTOR[n]) / 100);
+  }
   const trump = s.trumpSuit;
-  const longRound = s.round >= 10;
+  const longRound = hand.length >= 10;
   let sum = 0;
   for (const c of hand) sum += bidValue(s, c, trump, longRound);
   if (trump) {
@@ -53,7 +64,33 @@ function chooseBid(s, seat, rule) {
     const voids = SUITS.filter((x) => x !== trump && !hand.some((c) => { const i = cardInfo(c); return i.type === 'num' && i.suit === x; })).length;
     if (hand.length > 2) sum += Math.min(trumps, voids) * 12;
   }
-  const est = Math.floor((sum * FACTOR[n]) / 100);
+  return Math.floor((sum * FACTOR[n]) / 100);
+}
+
+// Hellsehen (Runde 1): eigene Karte unbekannt – Anteil der möglichen Karten, die gegen die sichtbaren gewinnen.
+function blindBid(s, seat, rule) {
+  const n = s.players.length;
+  const visible = new Set([...s.hands.filter((_, i) => i !== seat).flat(), ...(s.trumpCard ? [s.trumpCard] : [])]);
+  const unknown = deckFor(s.opts.edition).filter((c) => !visible.has(c));
+  const leader = (s.dealer + 1) % n;
+  let wins = 0;
+  for (const c of unknown) {
+    const plays = [];
+    for (let k = 0; k < n; k++) {
+      const p = (leader + k) % n;
+      const card = p === seat ? c : s.hands[p][0];
+      plays.push({ seat: p, card, eff: effOf(card, {}) });
+    }
+    if (trickWinner(plays, s.trumpSuit) === seat) wins++;
+  }
+  let bid = wins * 2 >= unknown.length ? 1 : 0;
+  if (bid === rule.forbidden) bid = 1 - bid;
+  return Math.min(rule.max, bid);
+}
+
+function chooseBid(s, seat, rule) {
+  if (s.blind) return blindBid(s, seat, rule);
+  const est = handEstimate(s, seat);
   let bid = Math.min(rule.max, Math.max(0, Math.floor((est + 50) / 100)));
   if (bid === rule.forbidden) {
     const alts = [bid - 1, bid + 1].filter((x) => x >= 0 && x <= rule.max);
@@ -145,7 +182,7 @@ function candidates(s, seat, plays, list) {
     for (const o of optionsFor(need)) {
       const eff = effFn(o);
       let win = false;
-      if (eff && !bombIn && eff.k !== 'bom') win = trickWinner([...plays, { seat, card, eff }], s.trumpSuit) === seat;
+      if (eff && !bombIn && eff.k !== 'bom') win = trickWinner([...plays, { seat, card, eff }], s.trumpSuit, s.opts.variant === 'einfarbig' ? 'einfarbig' : undefined) === seat;
       out.push({ card, o, eff, pw: effPower(s, eff), win });
     }
   }
@@ -195,7 +232,10 @@ export function botAction(s, seat) {
       return { t: 'hexe', seat, give, take };
     }
     case 'wolke': {
-      const opts = L.wolke.slice().sort((a, b) => Math.abs(s.bids[seat] + a - s.tricks[seat]) - Math.abs(s.bids[seat] + b - s.tricks[seat]) || b - a);
+      // Am Rundenende zählt nur das Ergebnis; mitten in der Runde kommen die erwarteten weiteren Stiche dazu.
+      const more = s.pending && s.pending.wolkeQueue ? handEstimate(s, seat) : 0;
+      const target = s.tricks[seat] * 100 + more;
+      const opts = L.wolke.slice().sort((a, b) => Math.abs((s.bids[seat] + a) * 100 - target) - Math.abs((s.bids[seat] + b) * 100 - target) || b - a);
       return { t: 'wolke', seat, d: opts[0] };
     }
     default: throw new Error('Keine Bot-Aktion in Phase ' + L.phase);
