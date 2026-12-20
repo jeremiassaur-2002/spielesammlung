@@ -3,6 +3,10 @@ import * as wiz from './engine.js';
 import * as ext from './extreme.js';
 import { botAction as wizBot } from './bot.js';
 import { xBotAction } from './xbot.js';
+import { levelOf } from './levels.js';
+import { leichtAction } from './ai/leicht.js';
+import { schwerAction } from './ai/schwer.js';
+import { experteAction } from './ai/experte.js';
 import { normalizeCfg } from './config.js';
 
 export const ENGINE_VERSION = wiz.ENGINE_VERSION;
@@ -18,4 +22,6 @@ export function createGame(o) {
 export const legal = (s) => E(s).legal(s);
 export const slotFor = (s, seat) => E(s).slotFor(s, seat);
 export const applyAction = (s, a) => E(s).applyAction(s, a);
-export const botAction = (s, seat) => (isExtreme(s) ? xBotAction(s, seat) : wizBot(s, seat));
+// Computer-Zug nach der Stufe des Platzes (Wizard Extreme: in Paket 5a alle Stufen wie Mittel).
+const WIZARD_LEVELS = { leicht: leichtAction, mittel: wizBot, schwer: schwerAction, experte: experteAction };
+export const botAction = (s, seat) => (isExtreme(s) ? xBotAction(s, seat) : WIZARD_LEVELS[levelOf(s, seat)](s, seat));
