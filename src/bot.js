@@ -44,7 +44,7 @@ function bidValue(s, card, trump, longRound) {
 const EF_VAL = [0, 0, 0, 1, 2, 3, 5, 8, 12, 18, 28, 42, 58, 76];
 
 // Erwartete Stiche (×100) für die Karten in der Hand.
-function handEstimate(s, seat, hand = s.hands[seat]) {
+export function handEstimate(s, seat, hand = s.hands[seat]) {
   const n = s.players.length;
   if (s.opts.variant === 'einfarbig') {
     let sum = 0;
@@ -88,7 +88,7 @@ function blindBid(s, seat, rule) {
   return Math.min(rule.max, bid);
 }
 
-function chooseBid(s, seat, rule) {
+export function chooseBid(s, seat, rule) {
   if (s.blind) return blindBid(s, seat, rule);
   const est = handEstimate(s, seat);
   let bid = Math.min(rule.max, Math.max(0, Math.floor((est + 50) / 100)));
@@ -111,7 +111,7 @@ function suitScore(s, seat) {
   return { suit: best, score: score[best] };
 }
 
-function effPower(s, eff) {
+export function effPower(s, eff) {
   if (!eff) return 300;
   switch (eff.k) {
     case 'dra': return 1000;
@@ -125,7 +125,7 @@ function effPower(s, eff) {
   }
 }
 
-function cardPower(s, card) {
+export function cardPower(s, card) {
   const t = cardInfo(card).type;
   if (t === 'jon' || t === 'wol') return effPower(s, effOf(card, { suit: s.trumpSuit || 'b' }));
   if (t === 'ges') return 890;
@@ -133,14 +133,14 @@ function cardPower(s, card) {
   return effPower(s, previewEff(s, card, {}));
 }
 
-function seenCards(s, seat) {
+export function seenCards(s, seat) {
   return new Set([
     ...s.taken.flat(), ...s.voidPile, ...s.aside, ...(s.trumpCard ? [s.trumpCard] : []),
     ...s.trick.plays.map((p) => p.card), ...(s.done ? s.done.cards : []), ...s.hands[seat],
   ]);
 }
 
-function optionsFor(need) {
+export function optionsFor(need) {
   if (need === 'suit') return SUITS.map((suit) => ({ suit }));
   if (need === 'mode') return [{ mode: 'wiz' }, { mode: 'narr' }];
   return [{}];
@@ -150,7 +150,7 @@ function pick(cands, cmp) {
   return cands.slice().sort((a, b) => cmp(a, b) || ORDER[a.card] - ORDER[b.card] || SUITS.indexOf(a.o.suit) - SUITS.indexOf(b.o.suit))[0];
 }
 
-function decide(s, seat, plays, cands) {
+export function decide(s, seat, plays, cands) {
   const n = s.players.length;
   const need = s.bids[seat] - s.tricks[seat];
   const after = n - plays.length - 1;
@@ -175,7 +175,7 @@ function decide(s, seat, plays, cands) {
   return pick(cands, (a, b) => b.pw - a.pw);
 }
 
-function candidates(s, seat, plays, list) {
+export function candidates(s, seat, plays, list) {
   const bombIn = plays.some((p) => p.eff && p.eff.k === 'bom');
   const out = [];
   for (const { card, need, eff: effFn } of list) {
@@ -241,3 +241,6 @@ export function botAction(s, seat) {
     default: throw new Error('Keine Bot-Aktion in Phase ' + L.phase);
   }
 }
+
+// Stufe „Mittel“: der bisherige Computer.
+export const mittelAction = botAction;
