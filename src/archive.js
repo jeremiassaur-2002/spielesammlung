@@ -1,9 +1,10 @@
 // Spielarchiv: beendete Partien zum Nachschauen (rein; Speichern übernimmt die Oberfläche).
-import { createGame, applyAction, ENGINE_VERSION } from './engine.js';
+import { createGame, applyAction, ENGINE_VERSION, REPLAYABLE } from './game.js';
 
 export function makeEntry({ gameId, seed, cfg, roster, mySeat, log, state, ts = Date.now() }) {
   const totals = state.scores.slice();
-  const best = Math.max(...totals);
+  // Wizard: meiste Punkte gewinnen; Extreme: wenigste Strafpunkte.
+  const best = state.kind === 'extreme' ? Math.min(...totals) : Math.max(...totals);
   return {
     id: gameId, ts, v: ENGINE_VERSION, seed, cfg, mySeat,
     roster: roster.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot })),
@@ -19,9 +20,9 @@ export function addEntry(list, entry, max = 100) {
   return [entry, ...rest].sort((a, b) => b.ts - a.ts).slice(0, max);
 }
 
-// Stiche Runde für Runde durch Nachspielen; null, wenn die Partie mit einer anderen Engine-Version lief.
+// Stiche Runde für Runde durch Nachspielen; null, wenn die Partie mit einer unverträglichen Engine-Version lief.
 export function tricksOf(entry) {
-  if (!entry || entry.v !== ENGINE_VERSION) return null;
+  if (!entry || !REPLAYABLE.includes(entry.v)) return null;
   let s = createGame({ seed: entry.seed, players: entry.roster, options: entry.cfg });
   const rounds = [];
   for (const a of entry.log) {

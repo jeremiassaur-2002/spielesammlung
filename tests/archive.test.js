@@ -56,3 +56,23 @@ test('tricksOf: Stiche je Runde wie im Spiel, bei anderer Version null', () => {
   });
   assert.equal(tricksOf({ ...e, v: 'zst-0.1.0' }), null);
 });
+
+test('Archiv Extreme: Sieger hat die wenigsten Strafpunkte, Stiche lassen sich nachspielen', async () => {
+  const g = await import('../src/game.js');
+  let s = g.createGame({ seed: 77, players: roster(3), options: { game: 'extreme' } });
+  const log = [];
+  while (s.phase !== 'over') { const a = g.botAction(s, g.legal(s).seat); log.push(a); s = g.applyAction(s, a); }
+  const e = makeEntry({ gameId: 'x1', seed: 77, cfg: s.opts, roster: roster(3), mySeat: 0, log, state: s, ts: 5 });
+  const best = Math.min(...s.scores);
+  assert.deepEqual(e.winners, s.scores.map((x, i) => (x === best ? i : -1)).filter((i) => i >= 0));
+  const rounds = tricksOf(e);
+  assert.equal(rounds.length, 6);
+  assert.ok(rounds.every((r) => r.tricks.length === 15));
+});
+
+test('Archiv: Wizard-Partien der Version 2.0.0 bleiben nachspielbar, fremde Versionen nicht', () => {
+  const { s, log } = finished(43, 3, {});
+  const e = makeEntry({ gameId: 'old', seed: 43, cfg: s.opts, roster: roster(3), mySeat: 0, log, state: s, ts: 1 });
+  assert.ok(tricksOf({ ...e, v: 'zst-2.0.0' }));
+  assert.equal(tricksOf({ ...e, v: 'zst-1.0.0' }), null);
+});

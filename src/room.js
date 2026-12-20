@@ -1,6 +1,5 @@
 // Raum: Warteraum, Spielstart, Aktionsprotokoll, Anwesenheit, Computer-Vertretung, Nachladen.
-import { createGame, applyAction, legal, slotFor, ENGINE_VERSION } from './engine.js';
-import { botAction } from './bot.js';
+import { createGame, applyAction, legal, slotFor, botAction, ENGINE_VERSION } from './game.js';
 import { BrokerPool, DEFAULT_BROKERS, roomKeys, seal, unseal, payloadText, randomId, randomUint32 } from './net.js';
 import { orderEntries } from './seating.js';
 import { normalizeCfg, cfgProblems } from './config.js';

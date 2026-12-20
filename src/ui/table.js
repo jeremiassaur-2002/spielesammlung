@@ -1,6 +1,5 @@
 // Spieltisch: Darstellung, Animationen, Eingaben.
-import { legal, slotFor, applyAction } from '../engine.js';
-import { botAction } from '../bot.js';
+import { legal, slotFor, applyAction, botAction, isExtreme } from '../game.js';
 import { cardInfo, cardName, SUIT_NAMES, SUITS } from '../cards.js';
 import { cardSVG, backSVG, SUIT_COLOR, suitGlyph } from './cardart.js';
 import { sparkKind, sparkParticles, isSpecialCard } from './effects.js';

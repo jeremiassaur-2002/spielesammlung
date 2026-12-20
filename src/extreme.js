@@ -65,7 +65,7 @@ export function createGame({ seed, players, options = {} }) {
     round: 1,
     dealer: (seed >>> 0) % n,
     phase: 'predict',
-    hands: [], supply: { ...SUPPLY }, chips: [], magician: null, predicted: [], won: [], pen: [],
+    hands: [], played: [], supply: { ...SUPPLY }, chips: [], magician: null, predicted: [], won: [], pen: [],
     turn: null, trick: null, pending: null, lastTrick: null,
     history: [], scores: Array(n).fill(0),
     actionCount: 0, events: [],
@@ -78,6 +78,7 @@ export function createGame({ seed, players, options = {} }) {
 function beginRound(s, hands) {
   const n = s.players.length;
   s.hands = hands.map((h) => h.slice());
+  s.played = [];
   s.supply = { ...SUPPLY };
   s.chips = Array.from({ length: n }, noChips);
   s.magician = null;
@@ -188,6 +189,7 @@ function play(s, a, L) {
   const n = s.players.length;
   s.hands[a.seat].splice(s.hands[a.seat].indexOf(a.card), 1);
   s.trick.plays.push({ seat: a.seat, card: a.card });
+  s.played.push(a.card);
   s.events.push({ e: 'play', seat: a.seat, card: a.card });
   if (s.trick.plays.length < n) { s.turn = (a.seat + 1) % n; return; }
   const plays = s.trick.plays;
