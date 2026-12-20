@@ -1,0 +1,255 @@
+# Zauberstich 2.0 – Design
+
+Stand: 2026-12-20. Status: freigegeben am 2026-12-20 (Reihenfolge wie unten, APK über Weg A).
+
+## Zweck
+Zauberstich soll sich anfühlen wie die echte Runde am Tisch und alle Kartenspiel-Ausgaben von Wizard
+abdecken. Die Ausgabe, die Regeln und die Sitzordnung wählt der Spielleiter. Dazu kommen ein Spielarchiv,
+eine Zugzeit, mehrere Karten-Designs und ein zweiter Tisch-Look.
+
+## Ziele
+1. **Ausgaben** wählbar (Spielleiter):
+   - Klassik (60 Karten, ohne Sonderkarten)
+   - 20 Jahre (+ Drache, Fee, Bombe, Werwolf, Jongleur, Wolke)
+   - 25 Jahre (+ Gestaltenwandler)
+   - 30 Jahre (+ Vampir, Hexe)
+   - **Wizard Extreme** als eigenes Spiel
+2. **Ansage-Regeln:**
+   - reihum mit ±1 ab Runde X
+   - reihum ohne Einschränkung
+   - verdeckt (alle gleichzeitig, Aufdecken sobald alle angesagt haben)
+   - geheim (Aufdecken erst am Rundenende)
+3. **Offizielle Varianten ohne Sonderkarten**, nur mit Klassik wählbar: Hellsehen, Einfarbig, Wizard Maximus.
+4. **Wolke-Zeitpunkt** als Regel: „sofort nach dem Stich“ (Standard bei 30) oder „am Rundenende“ (Standard bei 20/25).
+5. **Hexe:** genau ein Tausch gegen eine andere Karte, „Nichts tauschen“ entfällt.
+6. **Zugzeit** (Spielleiter): aus, oder 15–120 s. Bei Ablauf gilt je nach Einstellung:
+   - der Computer spielt den Zug, oder
+   - es gibt Punktabzug (Punkte pro Verstoß einstellbar), und die Uhr startet neu.
+7. **Sitzordnung** legt der Spielleiter im Warteraum fest (im Uhrzeigersinn, „Zufällig“ möglich).
+8. **Spieltisch:**
+   - größere Platz-Felder mit Punktestand
+   - Ansage als gestrichelte Kartenfelder, die sich pro Stich mit einer Kartenrückseite füllen
+   - deutlicher Geber
+   - Austeilen vom Geber aus
+   - Stich bleibt länger liegen, plus „Letzter Stich“
+   - größere Trumpfkarte
+   - deutliche Anzeige, wann der Computer spielt
+9. **Spielarchiv** auf jedem Gerät: Punkteblock jeder beendeten Partie, Stiche Runde für Runde nachschauen.
+10. **Looks pro Spieler** im Spiel umschaltbar:
+    - Tisch: „Holz & Filz“ oder „Magisch bei Kerzenlicht“
+    - Karten: „Passend zur Ausgabe“, Klassik, Porzellan (20), Silber (25), Perlmutt (30), Obsidian (Extreme),
+      Figuren, Edeldruck
+11. **Computer-Stufe „Stark“** zusätzlich zu „Normal“.
+12. **Android-APK** (WebView-Hülle, lädt die Seite; Spiel-Updates brauchen keine neue APK).
+
+## Nicht-Ziele
+- Keine Original-Kartenbilder, Logos oder Schachtel-Motive von Amigo. Alle Designs sind eigene Entwürfe.
+  Die Ausgabe-Designs nehmen die Jubiläums-Materialien auf (20 = Porzellan, 25 = Silber, 30 = Perle).
+- Kein Wizard Junior, kein Würfelspiel.
+- Kein Server, kein Konto, kein geräteübergreifendes Archiv.
+- Keine eigene Auswahl einzelner Sonderkarten (später leicht nachrüstbar).
+
+## Rahmen (unverändert gültig)
+- Gastgeberlos: Zustand = f(Seed, Konfiguration, Aktionsprotokoll), MQTT über mehrere öffentliche Broker.
+- Engine rein und deterministisch, nur Ganzzahl-Mathematik, eigener PRNG.
+- Alle Geräte einer Partie brauchen dieselbe Engine-Version. Neue Version: `zst-2.0.0`.
+- Deutsch, Handy zuerst, GitHub Pages, Tests mit `node --test` und Playwright.
+
+## Ansätze
+**Regeln.**
+- *Gewählt:* eine Wizard-Engine mit Konfiguration (Ausgabe, Ansage-Regel, Variante, Wolke-Zeitpunkt).
+  Wizard Extreme wird ein eigenes Engine-Modul mit derselben Schnittstelle (`createGame`, `legal`,
+  `slotFor`, `applyAction`, Ereignisse, `history`).
+- *Verworfen:*
+  - eine Engine-Kopie pro Ausgabe (dreifacher Code, Regelfehler wandern auseinander)
+  - eine allgemeine Stichspiel-Regelsprache (viel Aufwand für zwei Spiele)
+
+**Zugzeit.**
+- *Gewählt:* Zeitüberschreitung wird als Teil des Zuges verbucht. Im Modus „Computer spielt“ sendet ein
+  Gerät den Computerzug für den Platz, zuerst das eigene Gerät, sonst das steuernde. Es nutzt dabei den
+  Slot des Platzes, und bei Gleichstand gewinnt wie bisher die Aktion des eigenen Geräts. Im Modus
+  „Punktabzug“ zählt das eigene Gerät die abgelaufenen Zeitfenster und hängt sie als `late` an seinen Zug.
+- *Verworfen:* Strafen als eigene Einträge im Aktionsprotokoll. Sie würden die vorab vergebenen Slots in
+  gleichzeitigen Phasen (Jongleur, verdeckte Ansage) verschieben und das Protokoll blockieren.
+
+**Karten-Designs.**
+- *Gewählt:* ein SVG-Generator mit gemeinsamem Kartenaufbau und Design-Parametern (Papier, Rahmen, Ecken,
+  Farbsymbole, Motive, Rückseite). Ergebnis wird pro Design und Karte zwischengespeichert.
+- *Verworfen:* fertige Bilddateien (7 Designs × 77 Karten, große Downloads, unscharf beim Zoomen).
+
+**Archiv.**
+- *Gewählt:* lokal im Browser-Speicher jedes Geräts (Seed, Konfiguration, Protokoll, Punkteblock).
+- *Verworfen:* Cloud-Archiv (bräuchte Server oder Konto).
+
+## Spielaufbau im Warteraum (Spielleiter bearbeitet, alle sehen es)
+- Einstellungen liegen als gehaltene Nachricht `cfg` im Raum. Die Sitzordnung liegt als `seat`
+  (Liste der IDs). Der Start übernimmt beides in die Start-Nachricht.
+- Felder:
+  - **Spiel:** Wizard | Wizard Extreme. Extreme nur bei 3–5 Personen.
+  - **Ausgabe:** Klassik | 20 Jahre | 25 Jahre | 30 Jahre (Standard: 30).
+  - **Ansagen:** Reihum mit ±1 ab Runde [1…max] | Reihum frei | Verdeckt (alle gleichzeitig) |
+    Geheim (Aufdecken am Rundenende). Standard: ±1 ab Runde 1.
+  - **Variante** (nur Klassik): Normal | Hellsehen | Einfarbig (3–4 Personen) | Wizard Maximus.
+  - **Wolke** (nur wenn im Spiel): sofort nach dem Stich | am Rundenende.
+  - **Zugzeit:** aus | 15 | 30 | 45 | 60 | 90 | 120 s. Dazu: Computer spielt | Punktabzug [5…50, Standard 10].
+  - **Extreme:** Rundenzahl Standard (3 → 6, 4 → 4, 5 → 5) oder 8/10 bei 4–5 Personen. Grundwert des
+    Schwarzen Magiers 4 oder 5.
+  - **Computer hinzufügen:** Normal | Stark.
+- **Sitzordnung:** Liste mit ↑/↓ und „Zufällig“. Erklärtext: „Im Uhrzeigersinn, wie ihr am Tisch sitzt“.
+- **Versionsprüfung:** Haben nicht alle dieselbe Version, erscheint ein Hinweis mit Namen und „Neu laden“,
+  und Starten ist gesperrt.
+
+## Regeln Wizard (Engine)
+- **Kartensatz je Ausgabe:** 60 Grundkarten, dazu die Sonderkarten der Ausgabe.
+- **Rundenzahl:**
+  - 60 / Personen (Sonderkarten ändern sie nicht)
+  - Maximus: 5 Runden
+  - Einfarbig: 12 Runden
+- **Kein Trumpf**, wenn nach dem Geben keine Karte übrig ist (Klassik, letzte Runde).
+- **±1:** Der Letzte der Runde (Geber) darf ab Runde X nicht so ansagen, dass die Summe gleich der Kartenzahl
+  ist. Bei verdeckt/geheim gibt es kein ±1.
+- **Verdeckt/geheim:**
+  - Alle sagen gleichzeitig an, jeder Platz hat seinen vorab vergebenen Slot (wie beim Jongleur).
+  - Die Oberfläche zeigt fremde Ansagen erst, wenn alle angesagt haben (verdeckt) bzw. am Rundenende (geheim).
+- **Hellsehen:** Nur Runde 1. Die eigene Karte bleibt verdeckt, die der anderen sind sichtbar. Man spielt
+  die eigene Karte blind.
+- **Einfarbig** (3–4 Personen):
+  - Jeder Platz hat einen eigenen Stapel: 13 Karten seiner Farbe + 1 Zauberer + 1 Narr. Bei 3 Personen
+    bleibt eine Farbe draußen.
+  - Runde r: jeder zieht r+3 Karten aus seinem gemischten Stapel.
+  - Kein Trumpf, kein Bedienen.
+  - Stichgewinn: erster Zauberer, sonst höchster Wert (bei Gleichstand die zuerst gespielte), sonst erster Narr.
+- **Maximus:** Jede Runde werden alle 60 Karten gegeben. Trumpf je Runde: Blau, Rot, Grün, Gelb, keiner.
+- **Wolke „sofort“:**
+  - Direkt nach dem Stich wählt der Gewinner +1/−1 (−1 nur bei Ansage > 0). Alle sehen die neue Ansage.
+  - Liegt eine Bombe im Stich, gibt es keine Änderung.
+  - Reihenfolge nach dem Stich: Wolke, Jongleur, Hexe.
+- **Hexe:** Man legt genau eine Handkarte hinein und nimmt eine andere Karte als die gelegte und als die
+  Hexe. Ohne Handkarten entfällt der Tausch.
+- **Zwei Drachen** (Vampir kopiert Drache): Der zuerst gespielte gewinnt, wie bisher.
+- **Punktabzug durch Zugzeit:**
+  - Aktionen dürfen `late` (0…99) tragen. Abzug = `late` × eingestellte Punkte.
+  - Er wird in der Rundenwertung als eigene Spalte geführt (`pen`) und vom Rundenergebnis abgezogen.
+- **Version:** Eine gespeicherte Partie einer älteren Engine-Version wird nicht fortgesetzt. Es erscheint
+  „Diese Partie lief mit einer älteren Version“, und es geht zurück in den Warteraum.
+
+## Regeln Wizard Extreme (eigenes Modul)
+- **Spieler:** 3–5.
+- **Karten:**
+  - 5 Farben: Gelb, Blau, Lila, Grün, Rot. Rot ist immer Trumpf.
+  - Werte 1…K: K = 9 bei 3, 12 bei 4, 15 bei 5 Personen.
+  - Jeder bekommt 15 Karten, alle werden gegeben.
+- **Runden:** 3 → 6, 4 → 4, 5 → 5. Wahlweise 8/10 bei 4–5 Personen, dann ab der Hälfte Grundwert 5.
+- **Ablauf:** Geber wechselt im Uhrzeigersinn. Links vom Geber beginnt die Vorhersage und spielt den ersten
+  Stich aus.
+- **Vorrat:** Rot 5, Gelb/Blau/Lila/Grün je 3, Weiß 4, Schwarz 6.
+- **Vorhersage** (reihum, offen): Entweder Chips nehmen (beliebige Mischung, 0 erlaubt, ein Chip pro
+  vorhergesagtem Stich der Farbe) oder den Schwarzen Magier (nur einer pro Runde).
+  - Ist eine Farbe im Vorrat leer, nimmt man den Chip einem Mitspieler nach Wahl. Der bekommt dafür einen
+    weißen Chip aus dem Vorrat.
+  - Ist kein weißer Chip mehr da, ist die Farbe nicht mehr erhältlich (eigene Festlegung, die Anleitung
+    schweigt).
+- **Stich:**
+  - Farbe bedienen, wenn möglich, sonst beliebig.
+  - Es gewinnt die höchste rote Karte, sonst die höchste der ausgespielten Farbe.
+- **Chip-Rückgabe** sofort nach dem Stich:
+  - Zurückgegeben wird ein Chip der ausgespielten Farbe, bei Rot ein roter. Wurde eine andere Farbe mit Rot
+    gestochen, rot oder die ausgespielte Farbe.
+  - Weiß zählt für jeden Stich. Gibt es mehrere Möglichkeiten, wählt der Gewinner.
+  - Hat er keinen passenden Chip, nimmt er Schwarz (höchstens 6 pro Runde, danach nichts).
+  - Der Schwarze Magier gibt nie etwas zurück.
+- **Rundenwertung** (Strafpunkte):
+  - Farbchip 2, Schwarz 3, Weiß 4.
+  - Schwarzer Magier: Grundwert minus Anzahl der schwarzen Chips der anderen, mindestens 0.
+- **Ende:** Wenigste Strafpunkte gewinnt. Bei Gleichstand gewinnen alle Gleichplatzierten.
+
+## Zugzeit (Ablauf im Netz)
+- Die Uhr läuft pro wartendem Platz ab dem Moment, in dem ein Gerät sieht, dass der Platz dran ist.
+  In gleichzeitigen Phasen hat jeder wartende Platz seine eigene Uhr.
+- **„Computer spielt“:**
+  - Bei Ablauf sendet das eigene Gerät (wenn offen) den Computerzug mit `auto: true` in seinen Slot.
+  - Ist der Spieler offline oder im Hintergrund, macht das das steuernde Gerät.
+  - Hinweis: „Zeit abgelaufen – Computer spielt für Name“.
+- **„Punktabzug“:**
+  - Das eigene Gerät zählt die abgelaufenen Fenster und schickt sie als `late` mit dem Zug.
+  - Andere Geräte zeigen die laufenden Verstöße an.
+  - Ist der Spieler offline oder im Hintergrund, spielt bei Ablauf der Computer für ihn (mit `late: 1`).
+  - Nach 3 Verstößen in Folge spielt ebenfalls der Computer, damit das Spiel nicht hängen bleibt
+    (eigene Festlegung).
+- Computer-Plätze und vertretene Plätze haben keine Uhr.
+- Bei Wizard Extreme gibt es Strafpunkte statt Abzug (Standard 2 pro Verstoß).
+
+## Spieltisch
+- **Platz-Feld** (größer, gut lesbar): Avatar, Name, Punktestand (laufender Zug-Abzug klein daneben),
+  Badges „Geber“ und „Computer“ bzw. „Computer für Name“.
+- **Ansage als Kartenfelder:**
+  - Ansage N = N gestrichelte Felder. Jeder Stich füllt eines mit einer Kartenrückseite.
+  - Mehr Stiche als angesagt: Rückseite mit rotem Rand außerhalb der Felder.
+  - Ansage 0 zeigt „0“.
+  - Kleine Zahl „2/4“ daneben. Ab 11 Feldern werden sie schmaler, ab 15 gibt es eine Leiste.
+  - Verdeckt: „hat angesagt“. Geheim: nur gemachte Stiche.
+- **Geber:**
+  - Messing-Plakette „Geber“ am Platz.
+  - Beim Austeilen liegt der Stapel beim Geber. Die Karten fliegen einzeln reihum ab links vom Geber
+    (gesamt ≤ 2,6 s). Danach wandert der Stapel in die Mitte, und die Trumpfkarte wird aufgedeckt.
+- **Trumpfkarte:** etwa 1,4× Kartengröße mit Beschriftung.
+- **Stich:**
+  - Er bleibt 2,2 s liegen (mit Bombe 2,6 s), Gewinnerkarte hervorgehoben, Text „Name gewinnt“.
+  - Dann wandern die Karten verdeckt zum Gewinner.
+  - Knopf „Letzter Stich“ zeigt den vorigen Stich mit Namen.
+- **Extreme:** Statt Kartenfeldern zeigt der Platz seine Chips als farbige Marken (zurückgegebene
+  verschwinden, schwarze kommen dazu). Der Schwarze Magier steht als Figur am Platz. Der Vorrat liegt in
+  der Mitte.
+- **Weniger Bewegung:** Bei „reduzierte Bewegung“ entfallen Flüge; stattdessen wird kurz eingeblendet.
+
+## Spielarchiv
+- Beim Spielende speichert jedes Gerät: ID, Datum, Konfiguration, Namen, Computer-Plätze, eigener Platz,
+  Seed, Protokoll, Engine-Version, Punkteblock-Zeilen, Endstand, Sieger.
+- Es werden höchstens 100 Partien behalten; bei Speichermangel fallen die ältesten weg. Das Spiel stürzt
+  dabei nie ab.
+- Startbildschirm → „Spielarchiv“:
+  - Liste (neueste oben)
+  - Detail mit Punkteblock und Rangliste
+  - je Runde „Stiche ansehen“: Karten pro Stich, Gewinner markiert, per Nachspielen der Engine; nur bei
+    gleicher Engine-Version, sonst nur der Punkteblock
+  - Einzelne Partie löschen
+
+## Looks
+- **Tisch „Magisch bei Kerzenlicht“:**
+  - dunkles Holz, tiefer Samt, warme Kerzenlicht-Kegel mit leichtem Flackern, Vignette
+  - Sonderkarten leuchten beim Ausspielen, Funken bei Zauberer und Drache
+  - Ohne Bewegung, wenn reduziert gewünscht
+- **Karten-Designs** (alle Karten inkl. Extreme-Farben 1–15 und Rückseite):
+  - Klassik: helles Papier, klare Symbole
+  - Porzellan: weißer Grund, kobaltblaue Ornamente, glasierte Farbsymbole
+  - Silber: gravierter Silberrahmen, emaillierte Farbsymbole
+  - Perlmutt: schimmernder Grund, Edelstein-Symbole
+  - Obsidian: dunkler Grund, leuchtende Farben, helle Zahlen
+  - Figuren: Tarot-artige Bildkarten, Wappentier je Farbe, Szenen für jede Sonderkarte
+  - Edeldruck: Baumwollpapier-Struktur, Goldprägung, Glanz auf Sonderkarten
+- „Passend zur Ausgabe“: Klassik → Klassik, 20 → Porzellan, 25 → Silber, 30 → Perlmutt, Extreme → Obsidian.
+- **Auswahl:** pro Spieler unter Menü → „Aussehen“, gespeichert auf dem Gerät.
+- **Lesbarkeit:** Eckzahlen bleiben in allen Designs groß. Farben sind auch an der Form erkennbar.
+
+## Computer-Spieler
+- **Normal:** bisherige Heuristik, ergänzt um Varianten (Hellsehen, Einfarbig, Maximus, verdeckt) und Extreme.
+- **Stark** (Wizard): vor jeder Entscheidung einige hundert mögliche Verteilungen der unbekannten Karten,
+  passend zu allem Bekannten (gespielte Karten, nicht bedienbare Farben). Jede wird mit „Normal“ für alle zu
+  Ende gespielt, dann wird die Ansage/Karte mit dem besten Erwartungswert gewählt.
+  - Deterministisch (Seed aus dem Zustand).
+  - Unter 150 ms pro Zug auf dem Handy, sonst weniger Stichproben.
+  - Sieht nie fremde Hände.
+- **Vertretungen** für abwesende Spieler spielen „Stark“ (eigene Festlegung).
+- In Wizard Extreme gibt es nur „Normal“. Die Auswahl „Stark“ ist dort ausgeblendet.
+
+## Auslieferung (Reihenfolge, jedes Paket geht nach grünen Tests live)
+0. APK (sobald der Bauweg entschieden ist)
+1. Spieltisch & Bedienung (Abschnitt Spieltisch, Sitzordnung, Versionsprüfung)
+2. Regeln, Ausgaben, Varianten, Zugzeit, Archiv
+3. Looks (Kerzenlicht + 7 Karten-Designs)
+4. Wizard Extreme
+5. Computer „Stark“
+
+## Dem Bauenden überlassen
+Konkrete Farbwerte und Formen der Designs, Animationskurven, genaue Bot-Gewichte, Layout-Feinheiten der
+Panels, Speicherformat-Details des Archivs, Texte der Regelseite (eigene Worte).
