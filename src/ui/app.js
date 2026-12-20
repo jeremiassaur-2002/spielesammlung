@@ -2,6 +2,7 @@
 import { RoomClient } from '../room.js';
 import { ENGINE_VERSION } from '../engine.js';
 import { cardInfo, cardName, SUIT_NAMES } from '../cards.js';
+import { chipsHTML } from './xview.js';
 import { randomId } from '../net.js';
 import { moved, shuffled, versionMismatch } from '../seating.js';
 import { normalizeCfg, cfgChips, EDITIONS } from '../config.js';
@@ -39,6 +40,7 @@ function currentCfg() {
 }
 const ruleFor = (c) => {
   const i = cardInfo(c);
+  if (currentCfg().game === 'extreme') return SUIT_NAMES[i.suit] + ' ' + i.value + (i.suit === 'r' ? ': Rot ist immer Trumpf. Die höchste rote Karte gewinnt den Stich.' : ': Die höchste Karte der angespielten Farbe gewinnt, wenn keine rote Karte im Stich liegt. Du musst die angespielte Farbe bedienen, wenn du kannst.');
   if (i.type === 'num') return SUIT_NAMES[i.suit] + ' ' + i.value + ': Die höchste Karte der angespielten Farbe gewinnt, Trumpf schlägt alle anderen Farben. Du musst die angespielte Farbe bedienen, wenn du sie hast; Sonderkarten darfst du trotzdem immer spielen.';
   if (i.type === 'wiz') return 'Zauberer: Der erste Zauberer im Stich gewinnt, nur der Drache ist stärker. Darf immer gespielt werden.';
   if (i.type === 'narr') return 'Narr: Verliert fast immer. Liegen nur Narren (oder Fee und Hexe) im Stich, gewinnt der erste Narr. Darf immer gespielt werden.';
@@ -210,12 +212,12 @@ function archiveGame() {
 }
 
 const fmtDate = (ts) => { const d = new Date(ts); const p = (x) => String(x).padStart(2, '0'); return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()}, ${p(d.getHours())}:${p(d.getMinutes())}`; };
-const cfgTitle = (c) => { const n = normalizeCfg(c); return EDITIONS[n.edition].name + (n.variant !== 'normal' ? ', ' + { hellsehen: 'Hellsehen', einfarbig: 'Einfarbig', maximus: 'Wizard Maximus' }[n.variant] : ''); };
+const cfgTitle = (c) => { const n = normalizeCfg(c); if (n.game === 'extreme') return 'Wizard Extreme'; return EDITIONS[n.edition].name + (n.variant !== 'normal' ? ', ' + { hellsehen: 'Hellsehen', einfarbig: 'Einfarbig', maximus: 'Wizard Maximus' }[n.variant] : ''); };
 
 function openArchive() {
   const list = archiveList();
   const rows = list.map((e) => {
-    const order = e.totals.map((t, i) => ({ t, i })).sort((a, b) => b.t - a.t);
+    const order = e.totals.map((t, i) => ({ t, i })).sort((a, b) => (normalizeCfg(e.cfg).game === 'extreme' ? a.t - b.t : b.t - a.t));
     const place = e.mySeat === null || e.mySeat === undefined ? null : order.findIndex((x) => x.i === e.mySeat) + 1;
     const win = e.winners.map((i) => e.roster[i].name).join(' und ');
     return `<button type="button" class="arow" data-id="${esc(e.id)}"><span class="ad">${fmtDate(e.ts)}</span><b>${esc(cfgTitle(e.cfg))}</b><span>${esc(e.roster.map((p) => p.name).join(', '))}</span><span class="aw">Sieg: ${esc(win)}${place ? ` · du: Platz ${place}` : ''}</span></button>`;
@@ -228,7 +230,8 @@ function openArchive() {
 function openArchiveEntry(id) {
   const e = archiveList().find((x) => x.id === id);
   if (!e) { openArchive(); return; }
-  const order = e.totals.map((t, i) => ({ t, i })).sort((a, b) => b.t - a.t);
+  const xg = normalizeCfg(e.cfg).game === 'extreme';
+  const order = e.totals.map((t, i) => ({ t, i })).sort((a, b) => (xg ? a.t - b.t : b.t - a.t));
   const podium = order.map((x, k) => `<div><span class="pl">${k + 1}.</span><span>${esc(e.roster[x.i].name)}${x.i === e.mySeat ? ' (du)' : ''}</span><b>${x.t}</b></div>`).join('');
   const canReplay = !!(e.log && e.log.length);
   const rounds = e.history.map((h) => `<button type="button" data-round="${h.round}">${h.round}</button>`).join('');
@@ -259,7 +262,9 @@ function openArchiveRound(id, round) {
   const body = !rounds
     ? '<p>Diese Partie lief mit einer anderen Version. Die einzelnen Stiche lassen sich nicht mehr anzeigen, der Punkteblock schon.</p>'
     : (r ? r.tricks.map((t, k) => `<div class="atrick"><span class="no">${k + 1}</span><div class="acards">${t.plays.map((p) => `<div class="ac ${!t.bomb && p.seat === t.winner ? 'w' : ''}">${cardEl(p.card)}<span>${esc(name(p.seat))}</span></div>`).join('')}</div></div>`).join('') : '<p>Keine Stiche gefunden.</p>');
-  const summary = h ? `<p class="hint">Ansagen: ${e.roster.map((p, i) => esc(name(i)) + ' ' + h.bids[i] + '/' + h.tricks[i]).join(', ')}</p>` : '';
+  const summary = !h ? '' : h.points
+    ? `<p class="hint">Stiche und Strafpunkte: ${e.roster.map((p, i) => esc(name(i)) + ' ' + h.won[i] + ' (+' + h.points[i] + ')').join(', ')}${h.magician !== null && h.magician !== undefined ? '. Magier: ' + esc(name(h.magician)) : ''}</p>`
+    : `<p class="hint">Ansagen: ${e.roster.map((p, i) => esc(name(i)) + ' ' + h.bids[i] + '/' + h.tricks[i]).join(', ')}</p>`;
   openSheet(`<h3>Runde ${round}</h3>${summary}<div class="alist">${body}</div><div class="choice"><button type="button" id="rPrev" ${round <= 1 ? 'disabled' : ''}>Vorige Runde</button><button type="button" id="rNext" ${round >= e.history.length ? 'disabled' : ''}>Nächste Runde</button><button type="button" class="wide" id="rBack">Zurück zur Partie</button></div>`, (sh) => {
     sh.querySelector('#rPrev').addEventListener('click', () => openArchiveRound(id, round - 1));
     sh.querySelector('#rNext').addEventListener('click', () => openArchiveRound(id, round + 1));
@@ -433,7 +438,7 @@ function openMenu() {
 }
 
 function padTable(st) {
-  return padHTML(st.players.map((p) => p.name), st.history, st.numRounds, st.phase !== 'over' ? { round: st.round, bids: st.bids, tricks: st.tricks } : null);
+  return padHTML(st.players.map((p) => p.name), st.history, st.numRounds, st.phase !== 'over' ? (st.kind === 'extreme' ? { round: st.round, won: st.won } : { round: st.round, bids: st.bids, tricks: st.tricks }) : null);
 }
 
 // Punkteblock als Tabelle: je Runde Summe, darunter Ansage/Stiche und Rundenpunkte.
@@ -444,12 +449,15 @@ function padHTML(names, history, numRounds, cur) {
     const h = history[r - 1];
     const now = !h && cur && r === cur.round;
     rows += `<tr class="${now ? 'now' : ''}"><td>${r}</td>${names.map((_, i) => {
+      if (h && h.points) return `<td class="pad">${h.totals[i]}<small>${h.won[i]} St. · <span class="${h.points[i] ? 'minus' : 'plus'}">+${h.points[i]}</span>${h.magician === i ? ' · Magier' : ''}</small></td>`;
       if (h) return `<td class="pad">${h.totals[i]}<small>${h.bids[i]}/${h.tricks[i]} · <span class="${h.delta[i] > 0 ? 'plus' : 'minus'}">${h.delta[i] > 0 ? '+' : ''}${h.delta[i]}</span>${h.pen && h.pen[i] && h.penPts ? ` · Zeit −${h.pen[i] * h.penPts}` : ''}</small></td>`;
+      if (now && cur.won) return `<td><small>${cur.won[i]} St.</small></td>`;
       if (now) return `<td><small>${cur.bids[i] === null ? '–' : cur.bids[i]}/${cur.tricks[i]}</small></td>`;
       return '<td></td>';
     }).join('')}</tr>`;
   }
-  return `<div class="scroll"><table class="pad"><thead><tr><th>R</th>${head}</tr></thead><tbody>${rows}</tbody></table></div><p class="hint">Unter jeder Summe: Ansage/Stiche und die Punkte der Runde.</p>`;
+  const x = history.some((h) => h && h.points) || (cur && cur.won);
+  return `<div class="scroll"><table class="pad"><thead><tr><th>R</th>${head}</tr></thead><tbody>${rows}</tbody></table></div><p class="hint">${x ? 'Unter jeder Summe: gewonnene Stiche und die Strafpunkte der Runde. Weniger ist besser.' : 'Unter jeder Summe: Ansage/Stiche und die Punkte der Runde.'}</p>`;
 }
 
 function openPad() {
@@ -461,6 +469,13 @@ function openPad() {
 function roundSummary(st) {
   const h = st.history[st.history.length - 1];
   if (!h) return;
+  if (h.points) {
+    const pen = h.penPts && h.pen && h.pen.some((x) => x > 0);
+    const rows = st.players.map((p, i) => `<tr><td>${esc(p.name)}</td><td>${h.won[i]}</td><td class="xleft">${h.magician === i ? chipsHTML(h.chips[i], { magician: true }) + '<small>' + h.base + ' − schwarze der anderen</small>' : (Object.values(h.chips[i]).some((x) => x) ? chipsHTML(h.chips[i]) : '–')}</td>${pen ? `<td>${h.pen[i] ? '+' + h.pen[i] * h.penPts : ''}</td>` : ''}<td class="${h.points[i] ? 'minus' : 'plus'}">+${h.points[i]}</td><td><b>${h.totals[i]}</b></td></tr>`).join('');
+    openSheet(`<h3>Runde ${h.round} vorbei</h3><p class="hint">Strafpunkte: übrige Farbchips 2, Schwarz 3, Weiß 4. Weniger ist besser.</p><table class="xsum"><thead><tr><th>Spieler</th><th>Stiche</th><th>Übrig</th>${pen ? '<th>Zeit</th>' : ''}<th>Runde</th><th>Gesamt</th></tr></thead><tbody>${rows}</tbody></table>
+      <button type="button" class="btn" data-close>Weiter</button>`);
+    return;
+  }
   const pen = h.penPts && h.pen && h.pen.some((x) => x > 0);
   const rows = st.players.map((p, i) => `<tr><td>${esc(p.name)}</td><td>${h.bidsBefore[i] !== h.bids[i] ? h.bidsBefore[i] + '→' : ''}${h.bids[i]}</td><td>${h.tricks[i]}</td>${pen ? `<td class="${h.pen[i] ? 'minus' : ''}">${h.pen[i] ? '−' + h.pen[i] * h.penPts : ''}</td>` : ''}<td class="${h.delta[i] > 0 ? 'plus' : 'minus'}">${h.delta[i] > 0 ? '+' : ''}${h.delta[i]}</td><td><b>${h.totals[i]}</b></td></tr>`).join('');
   openSheet(`<h3>Runde ${h.round} vorbei</h3><table><thead><tr><th>Spieler</th><th>Ansage</th><th>Stiche</th>${pen ? '<th>Zeit</th>' : ''}<th>Punkte</th><th>Gesamt</th></tr></thead><tbody>${rows}</tbody></table>
@@ -468,10 +483,11 @@ function roundSummary(st) {
 }
 
 function gameOver(st) {
-  const order = st.players.map((p, i) => ({ p, i, s: st.scores[i] })).sort((a, b) => b.s - a.s);
+  const xg = st.kind === 'extreme';
+  const order = st.players.map((p, i) => ({ p, i, s: st.scores[i] })).sort((a, b) => (xg ? a.s - b.s : b.s - a.s));
   const podium = order.map((x, k) => `<div><span class="pl">${k + 1}.</span><span>${esc(x.p.name)}${x.i === table.me ? ' (du)' : ''}</span><b>${x.s}</b></div>`).join('');
   const admin = room && room.isAdmin;
-  openSheet(`<h3>Spiel vorbei</h3><p>${esc(order[0].p.name)} gewinnt mit ${order[0].s} Punkten.</p><div class="podium">${podium}</div>
+  openSheet(`<h3>Spiel vorbei</h3><p>${esc(order.filter((x) => x.s === order[0].s).map((x) => x.p.name).join(' und '))} ${order[1] && order[1].s === order[0].s ? 'gewinnen' : 'gewinnt'} mit ${order[0].s} ${xg ? 'Strafpunkten' : 'Punkten'}.</p><div class="podium">${podium}</div>
     <div class="choice">${admin ? '<button type="button" id="againBtn">Nochmal spielen</button>' : ''}<button type="button" id="padBtn">Punkteblock</button><button type="button" class="wide" id="homeBtn">Zum Start</button></div>
     <p class="hint">${admin ? '' : 'Eine neue Partie startet, wer den Raum leitet. '}Die Partie liegt jetzt im Spielarchiv auf diesem Gerät.</p>`, (sh) => {
     const again = sh.querySelector('#againBtn');

@@ -90,8 +90,28 @@ const BID_TEXT = {
 };
 
 // Regeltext als HTML. cardEl liefert eine Kartengrafik (aus table.js), damit hier kein DOM-Code nötig ist.
+function xRulesHTML(c) {
+  const t = c.timer;
+  return `<div class="rules"><h3>Wizard Extreme</h3><p class="hint">3–5 Personen, ${c.xLong ? 'lange Partie' : 'normale Länge'}, Schwarzer Magier ${c.xBase}</p>
+    <p>Ziel: am Ende die wenigsten Strafpunkte. Du sagst vorher, wie viele Stiche du machst und in welcher Farbe.</p>
+    <h4>Karten und Runden</h4><ul><li>Fünf Farben: Gelb, Blau, Lila, Grün und Rot. Rot ist immer Trumpf.</li>
+    <li>Zu dritt Werte 1–9, zu viert 1–12, zu fünft 1–15. Jeder bekommt 15 Karten, alle Karten werden gegeben.</li>
+    <li>Runden: zu dritt 6, zu viert 4, zu fünft 5${c.xLong ? '; lange Partie zu viert 8 und zu fünft 10, ab der Hälfte zählt der Magier 5' : ''}.</li></ul>
+    <h4>Vorhersage</h4><ul><li>Reihum ab links vom Geber nimmt jeder Chips aus dem Vorrat: einen Chip pro Stich, den er in dieser Farbe machen will. Keine Chips zu nehmen ist erlaubt.</li>
+    <li>Vorrat: Rot 5, Gelb, Blau, Lila und Grün je 3, dazu 4 weiße und 6 schwarze Chips.</li>
+    <li>Ist eine Farbe leer, nimmst du den Chip einem Mitspieler weg. Er bekommt dafür einen weißen Chip. Sind keine weißen mehr da, ist die Farbe nicht mehr erhältlich.</li>
+    <li>Statt Chips kann einer den Schwarzen Magier nehmen. Er sagt nichts vorher, bekommt für Stiche keine Strafchips und versucht, den anderen ungewollte Stiche zuzuschieben.</li></ul>
+    <h4>Stiche</h4><ul><li>Wer links vom Geber sitzt, spielt aus, danach der Gewinner des letzten Stichs. Die angespielte Farbe musst du bedienen, wenn du kannst.</li>
+    <li>Den Stich gewinnt die höchste rote Karte, sonst die höchste der angespielten Farbe.</li>
+    <li>Der Gewinner gibt einen passenden Chip zurück: die angespielte Farbe; hat er mit Rot gestochen, Rot oder die angespielte Farbe; Weiß passt immer. Hat er keinen passenden Chip, nimmt er einen schwarzen (höchstens 6 pro Runde).</li></ul>
+    <h4>Strafpunkte am Rundenende</h4><p>Jeder übrige Farbchip 2, schwarzer 3, weißer 4. Der Magier bekommt seinen Grundwert minus die schwarzen Chips der anderen, mindestens 0.</p>
+    ${t.sec ? `<h4>Zugzeit</h4><p>Für jeden Zug hast du ${t.sec} Sekunden. ${t.mode === 'auto' ? 'Danach spielt der Computer diesen Zug für dich.' : `Danach gibt es ${t.pen} Strafpunkte dazu und die Zeit beginnt von vorn. Nach 3 Überschreitungen in einem Zug spielt der Computer.`}</p>` : ''}
+    <p class="hint">Tipp: Halte eine Karte gedrückt, um ihre Regel zu sehen.</p></div>`;
+}
+
 export function rulesHTML(cfg, cardEl) {
   const c = normalizeCfg(cfg);
+  if (c.game === 'extreme') return xRulesHTML(c);
   const specials = EDITION_SPECIALS[c.edition];
   const rounds = [3, 4, 5, 6].map((n) => `${n} Spielern ${numRoundsFor(c, n)}`);
   let h = `<div class="rules"><h3>So wird gespielt</h3><p class="hint">${esc(EDITIONS[c.edition].name)}${c.variant !== 'normal' ? ', Variante ' + { hellsehen: 'Hellsehen', einfarbig: 'Einfarbig', maximus: 'Wizard Maximus' }[c.variant] : ''}</p>

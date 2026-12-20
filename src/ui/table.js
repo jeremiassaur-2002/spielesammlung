@@ -1,6 +1,7 @@
 // Spieltisch: Darstellung, Animationen, Eingaben.
 import { legal, slotFor, applyAction, botAction, isExtreme } from '../game.js';
-import { cardInfo, cardName, SUIT_NAMES, SUITS } from '../cards.js';
+import { cardInfo, cardName, SUIT_NAMES, SUITS, X_SUITS } from '../cards.js';
+import { chipsHTML, supplyHTML, predictPanelHTML, returnPanelHTML, addChip, removeChip, draftAction, xEventText, EMPTY_DRAFT } from './xview.js';
 import { cardSVG, backSVG, SUIT_COLOR, suitGlyph } from './cardart.js';
 import { sparkKind, sparkParticles, isSpecialCard } from './effects.js';
 import { sfx } from './sound.js';
@@ -34,14 +35,14 @@ export function slotsHTML(m, cls = '') {
 const HIGH = ['DRA', 'Z1', 'Z2', 'Z3', 'Z4', 'GES', 'VAM', 'WOL', 'JON'];
 const LOW = ['N1', 'N2', 'N3', 'N4', 'FEE', 'HEX', 'BOM'];
 
-function sortHand(hand, trump) {
+function sortHand(hand, trump, order = SUITS) {
   const rank = (c) => {
     const h = HIGH.indexOf(c);
     if (h >= 0) return h;
     const l = LOW.indexOf(c);
     if (l >= 0) return 900 + l;
     const i = cardInfo(c);
-    const si = i.suit === trump ? -1 : SUITS.indexOf(i.suit);
+    const si = i.suit === trump ? -1 : order.indexOf(i.suit);
     return 100 + (si + 1) * 20 + i.value;
   };
   return hand.slice().sort((a, b) => rank(a) - rank(b));
@@ -160,7 +161,7 @@ export class Table {
     this.render(st, { noControls: this.queue.length > 0 });
     if (types.has('gameOver')) this.ui.gameOver(st);
     if (animate) {
-      const ms = types.has('trump') || types.has('werwolf') || types.has('vreveal') || types.has('hexe') || types.has('pass') ? 650 : types.has('bid') ? 220 : 120;
+      const ms = types.has('trump') || types.has('werwolf') || types.has('vreveal') || types.has('hexe') || types.has('pass') ? 650 : types.has('bid') || types.has('predict') || types.has('return') ? 220 : 120;
       await sleep(ms);
     }
   }
@@ -169,6 +170,15 @@ export class Table {
   // zeigen die Plätze noch die alte Runde (aus dem Punkteblock), nicht schon die neu gegebene.
   trickView(st, lt, roundEnded) {
     const dec = (arr) => arr.map((t, i) => (!lt.bomb && i === lt.winner ? Math.max(0, t - 1) : t));
+    if (isExtreme(st)) {
+      if (!roundEnded) return { ...st, won: dec(st.won) };
+      const h = st.history[st.history.length - 1];
+      if (!h) return st;
+      return {
+        ...st, round: h.round, dealer: h.dealer, phase: 'play', won: dec(h.won), chips: h.chips, magician: h.magician,
+        scores: h.totals.map((t, i) => t - h.points[i]), hands: st.hands.map(() => []), trick: { leader: lt.plays[0].seat, plays: lt.plays },
+      };
+    }
     if (!roundEnded) return { ...st, tricks: dec(st.tricks) };
     const h = st.history[st.history.length - 1];
     if (!h) return st;
@@ -195,6 +205,14 @@ export class Table {
 
   eventToast(e, st) {
     const nm = (s) => this.name(s);
+    if (isExtreme(st)) {
+      if (e.e === 'play') { sfx.card(); return; }
+      if (e.e === 'predict') sfx.chip();
+      if (e.e === 'late') { if (st.opts.timer.mode === 'penalty') this.ui.toast((e.seat === this.me ? 'Du hattest' : nm(e.seat) + ' hatte') + ' zu lange: +' + e.n * st.opts.timer.pen + ' Strafpunkte.'); return; }
+      const t = xEventText(e, st, this.me, nm);
+      if (t) this.ui.toast(t, e.e === 'predict' ? 3400 : 2800);
+      return;
+    }
     switch (e.e) {
       case 'werwolf': sfx.magic(); this.ui.toast(e.seat === this.me ? 'Du hast den Werwolf: Er tauscht mit der Trumpfkarte. Bestimme Trumpf.' : nm(e.seat) + ' hat den Werwolf und tauscht ihn gegen die Trumpfkarte.'); break;
       case 'trump': this.ui.toast((e.seat === this.me ? 'Du wählst' : nm(e.seat) + ' wählt') + (e.suit ? ' Trumpf: ' + SUIT_NAMES[e.suit] : ' kein Trumpf')); break;
@@ -280,7 +298,8 @@ export class Table {
     const conn = this.room.pool ? this.room.pool.connectedCount() : 0;
     this.el.round.innerHTML = `<span class="conn-dot ${conn ? '' : 'bad'}" title="${conn ? 'verbunden' : 'keine Verbindung'}"></span> Runde <b>${st.round}</b>/${st.numRounds}`;
     let t;
-    if (st.phase === 'trump' || st.phase === 'vtrump') t = '<span>Trumpf wird gewählt …</span>';
+    if (isExtreme(st)) t = glyphSVG('r') + '<span>Trumpf: <b>Rot</b> (immer)</span>';
+    else if (st.phase === 'trump' || st.phase === 'vtrump') t = '<span>Trumpf wird gewählt …</span>';
     else if (st.trumpSuit) t = glyphSVG(st.trumpSuit) + '<span>Trumpf: <b>' + SUIT_NAMES[st.trumpSuit] + '</b></span>';
     else t = '<span>Kein Trumpf</span>';
     this.el.trump.innerHTML = t;
@@ -295,6 +314,8 @@ export class Table {
     const top = Math.min(Math.max(first.y + bh / 2 + 4, h * (portrait ? 0.44 : 0.5)), h * (portrait ? 0.62 : 0.6));
     this.el.deck.style.left = Math.max(8, w * 0.03) + 'px';
     this.el.deck.style.top = top + 'px';
+    this.el.deck.classList.toggle('x', isExtreme(st));
+    if (isExtreme(st)) { this.el.deck.innerHTML = supplyHTML(st.supply, st.magician === null && st.phase === 'predict'); return; }
     let farb = '';
     if (tc && st.trumpSuit && !(cardInfo(tc).type === 'num' && cardInfo(tc).suit === st.trumpSuit)) farb = `<div class="farb" style="background:${SUIT_COLOR[st.trumpSuit]}" title="Trumpffarbe">${glyphSVG(st.trumpSuit, 18).replace(SUIT_COLOR[st.trumpSuit], '#fff')}</div>`;
     const cap = st.phase === 'trump' || st.phase === 'vtrump' ? 'Trumpf wird gewählt' : st.trumpSuit ? 'Trumpf: ' + SUIT_NAMES[st.trumpSuit] : 'Kein Trumpf';
@@ -332,6 +353,7 @@ export class Table {
       if (seat === this.me) return;
       const pos = this.seatPos(seat, st);
       const info = this.seatInfo(st, seat);
+      if (isExtreme(st)) { html += this.xSeatHTML(st, seat, pos, info, lay, turnSeats); return; }
       const m = slotModel(st.bids[seat], st.tricks[seat], this.bidOpts(st, seat));
       const cards = st.hands[seat].length;
       const dealer = seat === st.dealer;
@@ -347,11 +369,28 @@ export class Table {
     this.el.seats.innerHTML = html;
   }
 
-  // Laufender Zeitabzug dieser Runde (nur bei Punktabzug).
+  // Laufender Zeitabzug dieser Runde (nur bei Punktabzug; bei Extreme Strafpunkte dazu).
   penText(st, seat) {
     const t = st.opts.timer;
     const x = st.pen && st.pen[seat];
-    return t && t.mode === 'penalty' && x ? `<span class="pen" title="Zeitabzug">−${x * t.pen}</span>` : '';
+    if (!(t && t.mode === 'penalty' && x)) return '';
+    return isExtreme(st) ? `<span class="pen" title="Strafpunkte für Zugzeit">+${x * t.pen}</span>` : `<span class="pen" title="Zeitabzug">−${x * t.pen}</span>`;
+  }
+
+  // Extreme: Platz mit Strafpunkten, gewonnenen Stichen und Chips statt Ansage-Feldern.
+  xSeatHTML(st, seat, pos, info, lay, turnSeats) {
+    const p = st.players[seat];
+    const cards = st.hands[seat].length;
+    const dealer = seat === st.dealer;
+    const mag = st.magician === seat;
+    const waiting = st.phase === 'predict' && !st.predicted[seat];
+    const won = st.won[seat];
+    return `<div class="seat x ${lay.portrait ? 'v' : 'h'} ${turnSeats.has(seat) ? 'turn' : ''} ${dealer ? 'dealer' : ''} ${info.robo ? 'robo' : ''}" data-seat="${seat}" style="left:${pos.x}px;top:${pos.y}px">
+        ${dealer ? '<div class="plaque" title="Geber">Geber</div>' : ''}
+        <div class="avatar ${info.online || info.robo ? '' : 'off'}" style="background:${SEAT_COLORS[seat % 6]}">${esc(initials(p.name))}${info.robo ? `<span class="robo" title="Computer">${ROBO}</span>` : ''}${cards ? `<span class="cnt" title="${cards} Karten">${cards}</span>` : ''}</div>
+        <div class="nm">${esc(p.name)}</div>
+        <div class="sc"><b title="Strafpunkte">${st.scores[seat]}</b>${this.penText(st, seat)}<span class="bl">${waiting ? (turnSeats.has(seat) ? 'überlegt …' : 'noch offen') : won + ' Stich' + (won === 1 ? '' : 'e')}</span></div>
+        ${chipsHTML(st.chips[seat], { magician: mag })}<div class="tbar" data-tbar="${seat}" hidden><i></i></div>${info.sub ? `<div class="ribbon ${info.robo ? 'rb' : 'gone'}">${info.sub}</div>` : ''}</div>`;
   }
 
   // Wechsel einer Computer-Vertretung als Hinweis melden.
@@ -372,6 +411,7 @@ export class Table {
   // Plätze, deren Stichzahl seit dem letzten Zeichnen gestiegen ist (für die kurze Animation).
   freshTricks(st) {
     const out = new Set();
+    if (!st.tricks) return out;
     const prev = this.prevTricks;
     if (prev && prev.round === st.round && prev.gameId === this.gameId) st.tricks.forEach((t, i) => { if (t > prev.t[i]) out.add(i); });
     this.prevTricks = { round: st.round, gameId: this.gameId, t: st.tricks.slice() };
@@ -394,6 +434,7 @@ export class Table {
     const L = legal(st);
     const myTurn = L.multi ? L.multi.includes(me) : L.seat === me;
     const info = this.seatInfo(st, me);
+    if (isExtreme(st)) { this.xMyBar(st, me, myTurn, info); return; }
     const m = slotModel(st.bids[me], st.tricks[me]);
     const fresh = this.prevMine && this.prevMine.round === st.round && st.tricks[me] > this.prevMine.t;
     this.prevMine = { round: st.round, t: st.tricks[me] };
@@ -402,6 +443,17 @@ export class Table {
       <div class="avatar" style="background:${SEAT_COLORS[me % 6]}">${esc(initials(st.players[me].name))}${info.robo ? `<span class="robo" title="Computer">${ROBO}</span>` : ''}</div>
       <div class="mine"><div class="sc"><b class="${st.scores[me] < 0 ? 'neg' : ''}">${num(st.scores[me])}</b><span class="pk">Punkte</span>${this.penText(st, me)}<span class="bl ${m.over ? 'over' : m.kind !== 'none' && m.empty === 0 && m.kind !== 'hidden' ? 'hit' : ''}">${bl}</span></div>
       ${slotsHTML(m, 'big' + (fresh ? ' pop' : ''))}</div>
+      ${me === st.dealer ? '<div class="plaque" title="Du gibst">Geber</div>' : ''}
+      ${info.robo ? '<div class="robotag">Computer spielt für dich</div>' : ''}<div class="tbar mine" data-tbar="${me}" hidden><i></i></div></div>`;
+  }
+
+  xMyBar(st, me, myTurn, info) {
+    const won = st.won[me];
+    const open = st.phase === 'predict' && !st.predicted[me];
+    this.el.mybar.innerHTML = `<div class="pill x ${myTurn ? 'turn' : ''} ${info.robo ? 'robo' : ''}">
+      <div class="avatar" style="background:${SEAT_COLORS[me % 6]}">${esc(initials(st.players[me].name))}${info.robo ? `<span class="robo" title="Computer">${ROBO}</span>` : ''}</div>
+      <div class="mine"><div class="sc"><b title="Strafpunkte">${st.scores[me]}</b><span class="pk">Strafpunkte</span>${this.penText(st, me)}<span class="bl">${open ? 'Vorhersage offen' : 'Stiche ' + won}</span></div>
+      ${chipsHTML(st.chips[me], { magician: st.magician === me, big: true })}</div>
       ${me === st.dealer ? '<div class="plaque" title="Du gibst">Geber</div>' : ''}
       ${info.robo ? '<div class="robotag">Computer spielt für dich</div>' : ''}<div class="tbar mine" data-tbar="${me}" hidden><i></i></div></div>`;
   }
@@ -424,14 +476,14 @@ export class Table {
     if (this.room.act(a)) {
       this.clock = null;
       this.submitted.add(this.gameId + ':' + d.slot);
-      this.sel = null; this.ask = null; this.passSel = null; this.hexeGive = null;
+      this.sel = null; this.ask = null; this.passSel = null; this.hexeGive = null; this.xdraft = null;
       this.render(this.shown, { quiet: true });
     }
   }
 
   renderHand(st, interactive, hide) {
     const me = this.me;
-    const hand = me === null || hide ? [] : sortHand(st.hands[me], st.trumpSuit);
+    const hand = me === null || hide ? [] : isExtreme(st) ? sortHand(st.hands[me], 'r', X_SUITS) : sortHand(st.hands[me], st.trumpSuit);
     const dec = interactive ? this.myDecision(st) : null;
     const legalSet = dec && dec.kind === 'play' ? new Set(dec.L.plays) : null;
     if (this.sel && !hand.includes(this.sel)) this.sel = null;
@@ -495,12 +547,13 @@ export class Table {
     if (dec.kind === 'play') {
       if (!dec.L.plays.includes(card)) {
         const lead = dec.L.plays.find((c) => cardInfo(c).type === 'num');
-        this.ui.toast(lead ? 'Du musst ' + SUIT_NAMES[cardInfo(lead).suit] + ' bedienen oder eine Sonderkarte spielen.' : 'Diese Karte geht gerade nicht.');
+        if (isExtreme(st)) this.ui.toast(lead ? 'Du musst ' + SUIT_NAMES[cardInfo(lead).suit] + ' bedienen.' : 'Diese Karte geht gerade nicht.');
+        else this.ui.toast(lead ? 'Du musst ' + SUIT_NAMES[cardInfo(lead).suit] + ' bedienen oder eine Sonderkarte spielen.' : 'Diese Karte geht gerade nicht.');
         return;
       }
       if (this.sel !== card) { this.sel = card; this.renderHand(st, true); this.renderStatus(st, true); return; }
       this.fromRect = el.getBoundingClientRect();
-      const need = dec.L.needs[card];
+      const need = dec.L.needs && dec.L.needs[card];
       if (need) { this.ask = { card, need }; this.renderPanel(st, true); return; }
       this.send({ t: 'play', seat: this.me, card });
     } else if (dec.kind === 'pass') {
@@ -519,6 +572,7 @@ export class Table {
     const dec = interactive ? this.myDecision(st) : null;
     if (!dec) { P.hidden = true; P.innerHTML = ''; this.ask = null; return; }
     const me = this.me;
+    if (isExtreme(st)) { this.xPanel(st, dec, P); return; }
     let html = '';
     const tcName = st.trumpCard ? cardName(st.trumpCard) : '';
     switch (dec.kind) {
@@ -600,6 +654,31 @@ export class Table {
     on('[data-cancel]', () => { this.ask = null; this.sel = null; this.renderHand(st, true); this.renderPanel(st, true); });
   }
 
+  // Extreme: Vorhersage (Chips wählen, nehmen, Magier) und Rückgabe-Wahl.
+  xPanel(st, dec, P) {
+    const me = this.me;
+    if (dec.kind === 'predict') {
+      const draft = this.xdraft && this.xdraft.key === this.gameId + ':' + dec.slot ? this.xdraft.d : EMPTY_DRAFT;
+      const set = (d) => { this.xdraft = { key: this.gameId + ':' + dec.slot, d }; this.xPanel(st, dec, P); };
+      P.innerHTML = predictPanelHTML(st, me, draft, dec.L, (i) => (i === me ? 'Du' : st.players[i].name));
+      P.hidden = false;
+      const on = (sel, fn) => P.querySelectorAll(sel).forEach((b) => b.addEventListener('click', () => fn(b)));
+      on('[data-xplus]', (b) => set(addChip(dec.L, st, me, draft, b.dataset.xplus)));
+      on('[data-xminus]', (b) => set(removeChip(draft, b.dataset.xminus)));
+      on('[data-xfrom]', (b) => { const [c, v] = b.dataset.xfrom.split(':'); set(addChip(dec.L, st, me, draft, c, Number(v))); });
+      on('[data-xmage]', () => this.send({ t: 'predict', seat: me, magician: true }));
+      on('[data-xsend]', () => this.send(draftAction(me, draft)));
+      return;
+    }
+    if (dec.kind === 'return') {
+      P.innerHTML = returnPanelHTML(dec.L.options);
+      P.hidden = false;
+      P.querySelectorAll('[data-xret]').forEach((b) => b.addEventListener('click', () => this.send({ t: 'return', seat: me, chip: b.dataset.xret })));
+      return;
+    }
+    P.hidden = true; P.innerHTML = '';
+  }
+
   renderStatus(st, interactive) {
     const L = legal(st);
     const me = this.me;
@@ -608,18 +687,21 @@ export class Table {
     let tkBtn = '';
     if (st.phase === 'over') txt = 'Spiel vorbei';
     else if (dec) {
-      if (dec.kind === 'play') txt = this.sel ? 'Nochmal tippen zum Ausspielen' : (st.trick.plays.length ? 'Du bist dran' : 'Du spielst aus');
+      if (dec.kind === 'predict') txt = 'Du sagst vorher';
+      else if (dec.kind === 'play') txt = this.sel ? 'Nochmal tippen zum Ausspielen' : (st.trick.plays.length ? 'Du bist dran' : 'Du spielst aus');
     } else {
       const waiting = L.multi ? L.multi.filter((s) => s !== me) : L.seat === null || L.seat === me ? [] : [L.seat];
       const names = waiting.map((s) => st.players[s].name);
       const one = names[0] ? esc(names[0]) : '';
       switch (st.phase) {
-        case 'bid': txt = L.multi ? (names.length ? 'Warte auf ' + names.map(esc).join(', ') + ' …' : '') : one + ' sagt an …'; break;
+        case 'bid': txt = L.multi ? (names.length ? 'Warte auf ' + names.map(esc).join(', ') + ' …' : '') : one ? one + ' sagt an …' : ''; break;
         case 'trump': txt = one + ' bestimmt Trumpf …'; break;
         case 'vtrump': case 'vcopy': txt = one + ' entscheidet über den Vampir …'; break;
         case 'pass': txt = names.length ? 'Warte auf ' + names.map(esc).join(', ') + ' …' : ''; break;
         case 'hexe': txt = one + ' tauscht mit der Hexe …'; break;
         case 'wolke': txt = one + ' ändert die Ansage …'; break;
+        case 'predict': txt = one ? one + ' sagt vorher …' : ''; break;
+        case 'return': txt = one ? one + ' gibt einen Chip zurück …' : ''; break;
         default: txt = one ? one + ' ist dran' : ''; break;
       }
       const tk = this.room.takeover;
@@ -775,11 +857,39 @@ export class Table {
     this.el.center.innerHTML = '';
   }
 
+  // Extreme: alle Karten werden gegeben, es gibt keinen Stapel; die Karten fliegen vom Geber reihum.
+  async animateDealX(st, fr) {
+    const n = st.players.length;
+    const src = this.rectOfSeat(st.dealer) || { x: fr.left + fr.width / 2, y: fr.top + fr.height * 0.45 };
+    const each = st.hands.reduce((m, h) => Math.max(m, h.length), 0);
+    const seq = dealSequence(st.dealer, n, each);
+    const step = Math.min(110, 2200 / seq.length);
+    const w = parseFloat(getComputedStyle(this.el.felt).getPropertyValue('--dw')) || 40;
+    sfx.deal(Math.min(seq.length, 18));
+    const handR = this.el.hand.getBoundingClientRect();
+    await Promise.all(seq.map((seat, i) => {
+      const t = seat === this.me ? { x: handR.left + handR.width / 2 + ((i % 5) - 2) * 14, y: handR.top + handR.height / 2 } : (this.rectOfSeat(seat) || { x: fr.left + fr.width / 2, y: fr.top + 60 });
+      const el = document.createElement('div');
+      el.className = 'card';
+      el.style.width = w + 'px';
+      el.style.opacity = '0';
+      el.innerHTML = backSVG();
+      this.el.fly.appendChild(el);
+      const rot = ((i * 37) % 30) - 15;
+      return el.animate([
+        { transform: `translate(${src.x - fr.left - w / 2}px, ${src.y - fr.top - w * 0.7}px)`, opacity: 1 },
+        { transform: `translate(${t.x - fr.left - w / 2}px, ${t.y - fr.top - w * 0.7}px) rotate(${rot}deg) scale(.8)`, opacity: 0.15 },
+      ], { duration: 340, delay: i * step, easing: 'cubic-bezier(.25,.7,.3,1)', fill: 'forwards' }).finished.catch(() => {}).then(() => el.remove());
+    }));
+  }
+
   async animateDeal(st) {
     const deckEl = this.el.deck;
     if (!deckEl.animate || calm()) return;
     const fr = this.el.fly.getBoundingClientRect();
-    const d0 = deckEl.querySelector('.stack').getBoundingClientRect();
+    const stackEl = deckEl.querySelector('.stack');
+    if (!stackEl) { await this.animateDealX(st, fr); return; }
+    const d0 = stackEl.getBoundingClientRect();
     const seatC = this.rectOfSeat(st.dealer) || { x: d0.left + d0.width / 2, y: d0.top + d0.height / 2 };
     // Stapel liegt vor dem Geber (etwas zur Tischmitte hin), nicht auf seinem Feld
     const mid = { x: fr.left + fr.width / 2, y: fr.top + fr.height * 0.45 };
