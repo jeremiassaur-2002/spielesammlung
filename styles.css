@@ -385,3 +385,58 @@ h4.sub { margin: 14px 0 4px; font-family: Cinzel, Georgia, serif; font-size: 15p
   .seat .avatar { width: 34px; height: 34px; font-size: 14px; }
   .topbar { height: 40px; }
 }
+
+/* ---------- Tisch „Magisch bei Kerzenlicht“ (body.theme-kerze) ---------- */
+body.theme-kerze {
+  --felt-deep: #120a1c; --brass: #e0b050; --brass-hi: #f5cf7c; --cream: #f6e8d4; --muted: #cbb7d2;
+  background:
+    radial-gradient(70% 45% at 12% 0%, rgba(255,179,92,.12), transparent 70%),
+    repeating-linear-gradient(92deg, rgba(255,255,255,.02) 0 1px, transparent 1px 9px),
+    linear-gradient(165deg, #2b1a10, #1a1009 55%, #0c0704);
+}
+body.theme-kerze #start, body.theme-kerze #lobby {
+  background:
+    radial-gradient(55% 32% at 8% 4%, rgba(255,179,92,.26), transparent 72%),
+    radial-gradient(45% 28% at 96% 100%, rgba(255,179,92,.16), transparent 72%),
+    radial-gradient(140% 120% at 50% 40%, #3b2055 0%, #2a1638 45%, #120a1c 100%);
+}
+body.theme-kerze .felt {
+  background:
+    radial-gradient(80% 50% at 50% 44%, rgba(255,196,130,.09), transparent 72%),
+    radial-gradient(140% 110% at 50% 45%, #3b2055 0%, #2a1638 46%, #120a1c 100%);
+  box-shadow: inset 0 0 0 2px rgba(0,0,0,.5), inset 0 0 110px rgba(0,0,0,.78), 0 0 0 5px #1a1009, 0 0 0 7px rgba(224,176,80,.6), 0 0 0 9px #0c0704, 0 8px 30px rgba(0,0,0,.75);
+}
+/* Kerzenschein aus zwei Ecken, flackert leise */
+body.theme-kerze .felt::before, body.theme-kerze #start::before, body.theme-kerze #lobby::before {
+  inset: 0; z-index: 0; mix-blend-mode: screen; transform-origin: 8% 6%;
+  background:
+    radial-gradient(42% 30% at 4% 3%, rgba(255,186,100,.34), rgba(255,140,60,.1) 48%, transparent 72%),
+    radial-gradient(40% 28% at 97% 98%, rgba(255,186,100,.22), rgba(255,140,60,.07) 48%, transparent 72%);
+  animation: candle 3.8s ease-in-out infinite;
+}
+body.theme-kerze #start::before, body.theme-kerze #lobby::before { position: fixed; }
+@keyframes candle {
+  0%, 100% { opacity: .92; transform: scale(1); }
+  18% { opacity: .78; transform: scale(.985); }
+  34% { opacity: 1; transform: scale(1.012); }
+  52% { opacity: .84; }
+  71% { opacity: .97; transform: scale(.995); }
+  86% { opacity: .8; }
+}
+body.theme-kerze .start-form input, body.theme-kerze .join-row input, body.theme-kerze .players .mv { background: rgba(22,8,30,.5); border-color: rgba(224,176,80,.55); }
+body.theme-kerze .btn.ghost { background: rgba(22,8,30,.42); }
+body.theme-kerze .players li { background: rgba(22,8,30,.46); border-color: rgba(224,176,80,.28); }
+body.theme-kerze .rules-chips span, body.theme-kerze .trump-chip, body.theme-kerze .iconbtn { background: rgba(10,2,16,.34); }
+body.theme-kerze .seat { background: rgba(24,9,32,.6); border-color: rgba(224,176,80,.32); }
+body.theme-kerze .mybar .pill { background: rgba(24,9,32,.68); border-color: rgba(224,176,80,.4); }
+body.theme-kerze .seat.turn, body.theme-kerze .mybar .pill.turn { border-color: #ffd28a; box-shadow: 0 0 0 2px #ffd28a, 0 0 24px 6px rgba(255,179,92,.5); }
+body.theme-kerze .card { filter: drop-shadow(0 0 1px rgba(255,210,150,.5)) drop-shadow(0 2px 4px rgba(0,0,0,.6)); }
+/* Sonderkarten im Stich leuchten im Kerzenschein */
+body.theme-kerze .center .slot.sp:not(.win) .card { filter: drop-shadow(0 0 3px rgba(255,214,140,.95)) drop-shadow(0 0 12px rgba(255,170,80,.75)); }
+.sparks { position: absolute; z-index: 7; width: 0; height: 0; pointer-events: none; }
+.sparks i {
+  position: absolute; left: 0; top: 0; width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+  border-radius: 50%; background: radial-gradient(circle, #fff 0 30%, var(--c) 60%); box-shadow: 0 0 8px 2px var(--c); opacity: 0;
+  animation: spark 1.1s cubic-bezier(.15,.7,.3,1) var(--d) forwards;
+}
+@keyframes spark { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 55% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.3); } }

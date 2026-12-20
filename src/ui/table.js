@@ -3,6 +3,7 @@ import { legal, slotFor, applyAction } from '../engine.js';
 import { botAction } from '../bot.js';
 import { cardInfo, cardName, SUIT_NAMES, SUITS } from '../cards.js';
 import { cardSVG, backSVG, SUIT_COLOR, suitGlyph } from './cardart.js';
+import { sparkKind, sparkParticles, isSpecialCard } from './effects.js';
 import { sfx } from './sound.js';
 import { slotModel, placeSeats, placeSlots, dealSequence } from './seatview.js';
 
@@ -383,7 +384,7 @@ export class Table {
     for (const p of plays) {
       const pos = this.slotPos(p.seat, st);
       const lbl = effLabel(p);
-      html += `<div class="slot ${o.winner === p.seat ? 'win' : ''} ${o.bomb ? 'bombed' : ''}" data-seat="${p.seat}" style="left:${pos.x}px;top:${pos.y}px">${cardEl(p.card)}${lbl ? `<span class="lbl">${esc(lbl)}</span>` : ''}</div>`;
+      html += `<div class="slot ${o.winner === p.seat ? 'win' : ''} ${o.bomb ? 'bombed' : ''} ${isSpecialCard(p.card) ? 'sp' : ''}" data-seat="${p.seat}" style="left:${pos.x}px;top:${pos.y}px">${cardEl(p.card)}${lbl ? `<span class="lbl">${esc(lbl)}</span>` : ''}</div>`;
     }
     this.el.center.innerHTML = html;
   }
@@ -731,6 +732,22 @@ export class Table {
     const dx = from.x - (to.left + to.width / 2);
     const dy = from.y - (to.top + to.height / 2);
     await slot.animate([{ transform: `translate(${dx}px, ${dy}px) scale(.55) rotate(-12deg)`, opacity: 0.5 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.2,.8,.3,1)' }).finished.catch(() => {});
+    this.sparkle(seat);
+  }
+
+  // Funken bei Zauberer und Drache – nur im Kerzenlicht und ohne reduzierte Bewegung.
+  sparkle(seat) {
+    if (calm() || !document.body.classList.contains('theme-kerze')) return;
+    const slot = this.el.center.querySelector(`.slot[data-seat="${seat}"]`);
+    const card = slot && slot.querySelector('.card');
+    const kind = card && sparkKind(card.dataset.card);
+    if (!kind) return;
+    const box = document.createElement('div');
+    box.className = 'sparks';
+    box.style.left = slot.style.left; box.style.top = slot.style.top;
+    box.innerHTML = sparkParticles(kind).map((p) => `<i style="--dx:${p.dx}px;--dy:${p.dy}px;--d:${p.delay}ms;--s:${p.size}px;--c:${p.color}"></i>`).join('');
+    this.el.felt.appendChild(box);
+    setTimeout(() => box.remove(), 1300);
   }
 
   // Stichkarten drehen sich um und wandern verdeckt in die Ansage-Zeile des Gewinners.
