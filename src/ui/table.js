@@ -3,10 +3,11 @@ import { legal, slotFor, applyAction } from '../engine.js';
 import { cardInfo, cardName, SUIT_NAMES, SUITS } from '../cards.js';
 import { cardSVG, backSVG, SUIT_COLOR, suitGlyph } from './cardart.js';
 import { sfx } from './sound.js';
-import { slotModel, placeSeats, placeSlots } from './seatview.js';
+import { slotModel, placeSeats, placeSlots, dealSequence } from './seatview.js';
 
 export const SEAT_COLORS = ['#b8322a', '#2b5da8', '#2e7d4f', '#9a6a12', '#6b3fa0', '#1f7a7a'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const num = (x) => (x < 0 ? '−' + Math.abs(x) : String(x));
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const initials = (name) => (String(name || '?').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2) || '?').toUpperCase();
@@ -83,6 +84,11 @@ export class Table {
       this.reset();
       this.gameId = g.gameId;
       this.shown = g.state;
+      if (g.state.actionCount === 0 && g.state.events.some((e) => e.e === 'deal')) {
+        this.queue = [g.state];
+        this.pump();
+        return;
+      }
       this.render(this.shown, {});
       return;
     }
@@ -234,10 +240,19 @@ export class Table {
 
   renderDeck(st) {
     const tc = st.trumpCard;
+    const lay = this.layout(st);
+    const { w, h, portrait } = this.geom();
+    const first = lay.seats[0];
+    const bh = portrait ? 124 : 66;
+    const top = Math.min(Math.max(first.y + bh / 2 + 4, h * (portrait ? 0.44 : 0.5)), h * (portrait ? 0.62 : 0.6));
+    this.el.deck.style.left = Math.max(8, w * 0.03) + 'px';
+    this.el.deck.style.top = top + 'px';
     let farb = '';
     if (tc && st.trumpSuit && !(cardInfo(tc).type === 'num' && cardInfo(tc).suit === st.trumpSuit)) farb = `<div class="farb" style="background:${SUIT_COLOR[st.trumpSuit]}" title="Trumpffarbe">${glyphSVG(st.trumpSuit, 18).replace(SUIT_COLOR[st.trumpSuit], '#fff')}</div>`;
-    this.el.deck.innerHTML = `<div class="stack">${[0, 1, 2].map((i) => `<div class="card" style="top:${-i * 2}px;left:${-i * 1.5}px">${backSVG()}</div>`).join('')}</div>`
-      + (tc ? `<div class="tcard">${cardEl(tc)}</div>` : '') + farb;
+    const cap = st.phase === 'trump' || st.phase === 'vtrump' ? 'Trumpf wird gewählt' : st.trumpSuit ? 'Trumpf: ' + SUIT_NAMES[st.trumpSuit] : 'Kein Trumpf';
+    const left = st.deck.length;
+    this.el.deck.innerHTML = `<div class="stack" title="${left} Karten übrig">${(left ? [0, 1, 2] : []).map((i) => `<div class="card" style="top:${-i * 2}px;left:${-i * 1.5}px">${backSVG()}</div>`).join('')}</div>`
+      + (tc ? `<div class="tcard">${cardEl(tc)}${farb}</div>` : '<div class="tcard none"></div>') + `<div class="tcap">${cap}</div>`;
   }
 
   seatInfo(st, seat) {
@@ -516,7 +531,7 @@ export class Table {
     else if (dec) {
       if (dec.kind === 'play') txt = this.sel ? 'Nochmal tippen zum Ausspielen' : (st.trick.plays.length ? 'Du bist dran' : 'Du spielst aus');
     } else {
-      const waiting = st.phase === 'pass' ? L.passSeats.filter((s) => s !== me) : L.seat === null ? [] : [L.seat];
+      const waiting = st.phase === 'pass' ? L.passSeats.filter((s) => s !== me) : L.seat === null || L.seat === me ? [] : [L.seat];
       const names = waiting.map((s) => st.players[s].name);
       const one = names[0] ? esc(names[0]) : '';
       switch (st.phase) {
@@ -591,29 +606,53 @@ export class Table {
   }
 
   async animateDeal(st) {
-    const deck = this.el.deck.querySelector('.stack');
-    if (!deck || !deck.animate) return;
-    const d = deck.getBoundingClientRect();
+    const deckEl = this.el.deck;
+    if (!deckEl.animate || calm()) return;
     const fr = this.el.fly.getBoundingClientRect();
+    const d0 = deckEl.querySelector('.stack').getBoundingClientRect();
+    const seatC = this.rectOfSeat(st.dealer) || { x: d0.left + d0.width / 2, y: d0.top + d0.height / 2 };
+    // Stapel liegt vor dem Geber (etwas zur Tischmitte hin), nicht auf seinem Feld
+    const mid = { x: fr.left + fr.width / 2, y: fr.top + fr.height * 0.45 };
+    const src = { x: seatC.x + (mid.x - seatC.x) * 0.34, y: seatC.y + (mid.y - seatC.y) * 0.34 };
     const n = st.players.length;
-    const total = Math.min(st.round * n, 18);
-    sfx.deal(total);
-    const w = d.width;
-    const jobs = [];
-    for (let i = 0; i < total; i++) {
-      const seat = (st.dealer + 1 + i) % n;
-      const t = this.rectOfSeat(seat) || { x: fr.left + fr.width / 2, y: fr.bottom - 60 };
+    const each = st.hands.reduce((m, h) => Math.max(m, h.length), 0) || st.round;
+    const seq = dealSequence(st.dealer, n, each);
+    const step = Math.min(110, 2200 / seq.length);
+    const w = d0.width;
+    const dx = src.x - (d0.left + w / 2);
+    const dy = src.y - (d0.top + d0.height / 2);
+    const tcard = deckEl.querySelector('.tcard');
+    const cap = deckEl.querySelector('.tcap');
+    if (tcard) tcard.style.visibility = 'hidden';
+    if (cap) cap.style.visibility = 'hidden';
+    // Stapel wandert zum Geber
+    await deckEl.animate([{ transform: 'none' }, { transform: `translate(${dx}px, ${dy}px) scale(1.15)` }], { duration: 320, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {});
+    sfx.deal(Math.min(seq.length, 18));
+    const handR = this.el.hand.getBoundingClientRect();
+    const jobs = seq.map((seat, i) => {
+      const t = seat === this.me ? { x: handR.left + handR.width / 2 + ((i % 5) - 2) * 14, y: handR.top + handR.height / 2 } : (this.rectOfSeat(seat) || { x: fr.left + fr.width / 2, y: fr.top + 60 });
       const el = document.createElement('div');
       el.className = 'card';
       el.style.width = w + 'px';
+      el.style.opacity = '0';
       el.innerHTML = backSVG();
-      el.style.transform = `translate(${d.left - fr.left}px, ${d.top - fr.top}px)`;
       this.el.fly.appendChild(el);
-      jobs.push(el.animate([
-        { transform: `translate(${d.left - fr.left}px, ${d.top - fr.top}px) rotate(0deg)`, opacity: 1 },
-        { transform: `translate(${t.x - fr.left - w / 2}px, ${t.y - fr.top - w * 0.7}px) rotate(${(i % 2 ? 1 : -1) * 20}deg)`, opacity: 0.2 },
-      ], { duration: 320, delay: i * 45, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {}).then(() => el.remove()));
-    }
+      const x0 = src.x - fr.left - w / 2; const y0 = src.y - fr.top - w * 0.7;
+      const x1 = t.x - fr.left - w / 2; const y1 = t.y - fr.top - w * 0.7;
+      const rot = ((i * 37) % 30) - 15;
+      return el.animate([
+        { transform: `translate(${x0}px, ${y0}px) rotate(0deg)`, opacity: 1 },
+        { transform: `translate(${x1}px, ${y1}px) rotate(${rot}deg) scale(.8)`, opacity: 0.15 },
+      ], { duration: 340, delay: i * step, easing: 'cubic-bezier(.25,.7,.3,1)', fill: 'forwards' }).finished.catch(() => {}).then(() => el.remove());
+    });
     await Promise.all(jobs);
+    // Stapel zurück, Trumpfkarte aufdecken
+    await deckEl.animate([{ transform: `translate(${dx}px, ${dy}px) scale(1.15)` }, { transform: 'none' }], { duration: 300, easing: 'ease-in-out', fill: 'forwards' }).finished.catch(() => {});
+    deckEl.getAnimations().forEach((a) => a.cancel());
+    if (cap) cap.style.visibility = '';
+    if (tcard) {
+      tcard.style.visibility = '';
+      await tcard.animate([{ transform: 'rotateY(90deg) scale(1.2)' }, { transform: 'rotateY(0deg) scale(1)' }], { duration: 380, easing: 'ease-out' }).finished.catch(() => {});
+    }
   }
 }

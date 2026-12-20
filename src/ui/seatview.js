@@ -48,7 +48,7 @@ export function placeSeats(n, portrait, W, H, bw, bh) {
 export function placeSlots(n, portrait, W, H, cw = 48, ch = 67, bw = portrait ? 84 : 132, bh = portrait ? 124 : 66) {
   const seats = placeSeats(n, portrait, W, H, bw, bh).map((p) => ({ x: p.x - bw / 2, y: p.y - bh / 2, w: bw, h: bh }));
   const cx = W / 2;
-  const cy = portrait ? H * 0.45 : H * 0.46;
+  const cy = portrait ? H * 0.485 : H * 0.46;
   const rx = portrait ? Math.min(W * 0.24, cw * 1.7) : Math.min(W * 0.26, cw * 4.2);
   const ry = portrait ? Math.min(H * 0.13, ch * 1.3) : Math.min(H * 0.2, ch * 1.05);
   const pts = [{ x: cx, y: cy + ry * (portrait ? 1 : 0.62) }];
