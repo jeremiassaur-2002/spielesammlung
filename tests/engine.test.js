@@ -426,3 +426,34 @@ test('Ansagen ohne ±1: der Geber darf alles', () => {
   s = act(s, { t: 'bid', seat: 0, n: 0 });
   assert.equal(s.phase, 'play');
 });
+
+test('verdeckte Ansage: alle gleichzeitig, jeder Platz hat einen eigenen Slot, kein ±1-Verbot', () => {
+  const hands = [['b1'], ['b2'], ['b3'], ['b4']];
+  let s = fixed(4, hands, ['g7', ...rest(...hands, 'g7')], { dealer: 0, opts: { bid: 'hidden' } });
+  const L = legal(s);
+  assert.equal(L.phase, 'bid');
+  assert.deepEqual(L.multi, [1, 2, 3, 0]);
+  assert.equal(L.bid.forbidden, null);
+  const base = s.actionCount;
+  assert.deepEqual([1, 2, 3, 0].map((x) => slotFor(s, x)), [base, base + 1, base + 2, base + 3]);
+  s = act(s, { t: 'bid', seat: 1, n: 0 });
+  assert.deepEqual(legal(s).multi, [2, 3, 0]);
+  assert.equal(slotFor(s, 0), base + 3, 'Slot bleibt gleich, auch wenn andere schon angesagt haben');
+  s = act(s, { t: 'bid', seat: 2, n: 0 });
+  s = act(s, { t: 'bid', seat: 3, n: 0 });
+  assert.equal(legal(s).bid.forbidden, null, 'auch der Letzte darf die Summe treffen');
+  s = act(s, { t: 'bid', seat: 0, n: 1 });
+  assert.equal(s.phase, 'play');
+  assert.ok(s.events.some((e) => e.e === 'bidsOpen'));
+});
+
+test('geheime Ansage nutzt dieselben gleichzeitigen Slots; Jongleur-Phase meldet ebenfalls multi', () => {
+  const hands = [['b1'], ['b2'], ['b3']];
+  const s = fixed(3, hands, ['g7', ...rest(...hands, 'g7')], { dealer: 1, opts: { bid: 'secret' } });
+  assert.deepEqual(legal(s).multi, [2, 0, 1]);
+  let j = fixed(3, [['JON', 'b5'], ['g2', 'b6'], ['g3', 'b7']], ['y5', ...rest('JON', 'b5', 'g2', 'b6', 'g3', 'b7', 'y5')], { dealer: 2 });
+  j = bidAll(j, [1, 0, 0]);
+  j = playRound(j, [[0, 'JON', { suit: 'g' }], [1, 'g2'], [2, 'g3']]);
+  assert.equal(legal(j).phase, 'pass');
+  assert.deepEqual(legal(j).multi, legal(j).passSeats);
+});

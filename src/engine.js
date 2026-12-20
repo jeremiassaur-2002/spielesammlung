@@ -92,6 +92,17 @@ function setup(s, hands, deck) {
   beginBidding(s);
 }
 
+// Verdeckte/geheime Ansage: alle sagen gleichzeitig an (jeder Platz hat einen eigenen Slot).
+const simultaneousBid = (s) => s.phase === 'bid' && (s.opts.bid === 'hidden' || s.opts.bid === 'secret');
+
+// Plätze, die noch ansagen, in Ansage-Reihenfolge (vom aktuellen Platz bis zum Geber).
+function bidOrder(s) {
+  const n = s.players.length;
+  const out = [];
+  for (let k = s.turn, i = 0; i < n; i++, k = (k + 1) % n) { out.push(k); if (k === s.dealer) break; }
+  return out;
+}
+
 function beginBidding(s) {
   s.phase = 'bid'; s.turn = (s.dealer + 1) % s.players.length; s.pending = null;
 }
@@ -188,6 +199,7 @@ export function legal(s) {
         const f = max - s.bids.reduce((a, b) => a + (b ?? 0), 0);
         if (f >= 0 && f <= max) forbidden = f;
       }
+      if (simultaneousBid(s)) return { phase: 'bid', seat: s.turn, multi: bidOrder(s), bid: { max, forbidden: null } };
       return { phase: 'bid', seat: s.turn, bid: { max, forbidden } };
     }
     case 'play': {
@@ -200,7 +212,7 @@ export function legal(s) {
     case 'vcopy': return { phase: 'vcopy', seat: s.turn, need: s.pending.need };
     case 'pass': {
       const p = s.pending;
-      return { phase: 'pass', seat: p.order[p.idx], passSeats: p.order.slice(p.idx) };
+      return { phase: 'pass', seat: p.order[p.idx], passSeats: p.order.slice(p.idx), multi: p.order.slice(p.idx) };
     }
     case 'hexe': {
       const h = s.pending.hexQueue[0];
@@ -220,6 +232,10 @@ export function slotFor(s, seat) {
     const p = s.pending;
     const i = p.order.indexOf(seat, p.idx);
     return i < 0 ? null : s.actionCount + (i - p.idx);
+  }
+  if (simultaneousBid(s)) {
+    const i = bidOrder(s).indexOf(seat);
+    return i < 0 ? null : s.actionCount + i;
   }
   return legal(s).seat === seat ? s.actionCount : null;
 }
@@ -244,7 +260,10 @@ export function applyAction(s0, a) {
       if (!Number.isInteger(a.n) || a.n < 0 || a.n > L.bid.max || a.n === L.bid.forbidden) throw new RuleError('Ansage nicht erlaubt');
       s.bids[a.seat] = a.n;
       s.events.push({ e: 'bid', seat: a.seat, n: a.n });
-      if (s.bids.every((b) => b !== null)) beginPlay(s); else s.turn = (a.seat + 1) % n;
+      if (s.bids.every((b) => b !== null)) {
+        if (simultaneousBid(s)) s.events.push({ e: 'bidsOpen', bids: s.bids.slice() });
+        beginPlay(s);
+      } else s.turn = (a.seat + 1) % n;
       break;
     }
     case 'play': {
