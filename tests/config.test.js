@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_CFG, normalizeCfg, cfgProblems, cfgChips, numRoundsFor } from '../src/config.js';
-import { deckFor } from '../src/cards.js';
+import { deckFor, xDeck, xMaxValue, cardInfo, cardName, X_SUITS } from '../src/cards.js';
+import { cfgFormHTML, applyCfgInput } from '../src/ui/settings.js';
 
 test('normalizeCfg: Standard ist 30 Jahre, ±1 ab Runde 1, Wolke sofort, ohne Zugzeit', () => {
   assert.deepEqual(normalizeCfg(), DEFAULT_CFG);
-  assert.deepEqual(DEFAULT_CFG, { game: 'wizard', edition: 'j30', bid: 'pm1', pm1From: 1, variant: 'normal', wolke: 'trick', timer: { sec: 0, mode: 'auto', pen: 10 } });
+  assert.deepEqual(DEFAULT_CFG, { game: 'wizard', edition: 'j30', bid: 'pm1', pm1From: 1, variant: 'normal', wolke: 'trick', xLong: false, xBase: 4, timer: { sec: 0, mode: 'auto', pen: 10 } });
 });
 
 test('normalizeCfg: Wolke-Standard je Ausgabe, ohne Wolke immer Rundenende', () => {
@@ -68,4 +69,74 @@ test('deckFor: Kartenzahl und Sonderkarten je Ausgabe', () => {
   assert.ok(!deckFor('j20').includes('GES') && deckFor('j25').includes('GES'));
   assert.ok(!deckFor('j25').includes('VAM') && deckFor('j30').includes('HEX'));
   assert.equal(new Set(deckFor('j30')).size, 69);
+});
+
+test('Extreme: Kartensätze 45/60/75 in fünf Farben, Werte bis K', () => {
+  assert.deepEqual(X_SUITS, ['y', 'b', 'p', 'g', 'r']);
+  for (const [n, k] of [[3, 9], [4, 12], [5, 15]]) {
+    const d = xDeck(n);
+    assert.equal(xMaxValue(n), k);
+    assert.equal(d.length, 5 * k);
+    assert.equal(new Set(d).size, d.length);
+    assert.ok(d.includes('p' + k) && d.includes('y1') && !d.includes('r' + (k + 1)));
+  }
+  assert.deepEqual(cardInfo('p12'), { id: 'p12', type: 'num', suit: 'p', value: 12 });
+  assert.equal(cardName('p7'), 'Lila 7');
+});
+
+test('normalizeCfg: Extreme mit Standardwerten, Strafpunkte 1…10 (Standard 2), lange Partie erst ab 4 Personen', () => {
+  const c = normalizeCfg({ game: 'extreme' });
+  assert.equal(c.game, 'extreme');
+  assert.equal(c.xLong, false);
+  assert.equal(c.xBase, 4);
+  assert.equal(c.timer.pen, 2);
+  assert.equal(normalizeCfg({ game: 'extreme', timer: { sec: 30, mode: 'penalty', pen: 50 } }).timer.pen, 10);
+  assert.equal(normalizeCfg({ game: 'extreme', timer: { pen: 0 } }).timer.pen, 1);
+  assert.equal(normalizeCfg({ game: 'extreme', xBase: 5 }).xBase, 5);
+  assert.equal(normalizeCfg({ game: 'extreme', xBase: 7 }).xBase, 4);
+  assert.equal(normalizeCfg({ game: 'extreme', xLong: true }, 3).xLong, false);
+  assert.equal(normalizeCfg({ game: 'extreme', xLong: true }, 4).xLong, true);
+  assert.equal(normalizeCfg({ game: 'quatsch' }).game, 'wizard');
+  assert.equal(normalizeCfg({ timer: { pen: 3 } }).timer.pen, 5);
+});
+
+test('numRoundsFor: Extreme 6/4/5 Runden, lange Partie 8/10', () => {
+  const x = normalizeCfg({ game: 'extreme' });
+  assert.deepEqual([3, 4, 5].map((n) => numRoundsFor(x, n)), [6, 4, 5]);
+  const l = normalizeCfg({ game: 'extreme', xLong: true });
+  assert.deepEqual([4, 5].map((n) => numRoundsFor(l, n)), [8, 10]);
+  assert.equal(numRoundsFor(l, 3), 6);
+});
+
+test('cfgProblems: Extreme nur mit 3 bis 5 Personen', () => {
+  const x = normalizeCfg({ game: 'extreme' });
+  assert.deepEqual(cfgProblems(x, 4), []);
+  assert.ok(cfgProblems(x, 6).some((p) => /3 bis 5/.test(p)));
+});
+
+test('cfgChips: Extreme in Worten', () => {
+  const ch = cfgChips(normalizeCfg({ game: 'extreme', xBase: 5, timer: { sec: 30, mode: 'penalty', pen: 3 } }));
+  assert.ok(ch.includes('Wizard Extreme'));
+  assert.ok(ch.some((t) => /Magier/.test(t) && /5/.test(t)));
+  assert.ok(ch.some((t) => /\+3 Strafpunkte/.test(t)));
+  assert.ok(ch.includes('3–5 Spieler'));
+  assert.ok(!ch.some((t) => /Sonderkarten|±1/.test(t)));
+});
+
+test('Einstellungen: Spielwahl, bei Extreme Länge und Magier statt Ausgabe, Strafpunkte in Einerschritten', () => {
+  const w = cfgFormHTML(normalizeCfg());
+  assert.ok(/data-k="game" data-v="extreme"/.test(w) && /Ausgabe/.test(w));
+  let x = applyCfgInput(normalizeCfg({ timer: { sec: 30, mode: 'penalty', pen: 20 } }), 'game', 'extreme');
+  assert.equal(x.game, 'extreme');
+  assert.equal(x.timer.pen, 2);
+  const h = cfgFormHTML(x);
+  assert.ok(!/<h4>Ausgabe/.test(h) && !/<h4>Ansagen/.test(h));
+  assert.ok(/data-k="xLong"/.test(h) && /data-k="xBase" data-v="5"/.test(h) && /Strafpunkte/.test(h));
+  x = applyCfgInput(x, 'timer.pen', '+1');
+  assert.equal(x.timer.pen, 3);
+  x = applyCfgInput(x, 'xLong', 'true');
+  assert.equal(x.xLong, true);
+  x = applyCfgInput(x, 'xBase', '5');
+  assert.equal(x.xBase, 5);
+  assert.equal(applyCfgInput(x, 'game', 'wizard').timer.pen, 10);
 });

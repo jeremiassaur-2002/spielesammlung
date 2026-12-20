@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cardSVG, backSVG, resolveSkin, SKIN_IDS, skinDefsHTML, skinPrefix } from '../src/ui/cardart.js';
-import { deckFor } from '../src/cards.js';
+import { deckFor, xDeck } from '../src/cards.js';
 
 test('resolveSkin: „Passend zur Ausgabe“ wählt das Design der Ausgabe, sonst die Wahl', () => {
   assert.equal(resolveSkin('auto', { edition: 'klassik' }), 'klassik');
@@ -24,7 +24,7 @@ for (const skin of SKIN_IDS) {
     const pre = skinPrefix(skin);
     const defIds = new Set([...defs.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
     for (const id of defIds) assert.ok(id.startsWith(pre), `${id} ohne Kürzel ${pre}`);
-    for (const id of [...deckFor('j30'), 'BACK']) {
+    for (const id of [...new Set([...deckFor('j30'), ...xDeck(5)]), 'BACK']) {
       const svg = id === 'BACK' ? backSVG(skin) : cardSVG(id, skin);
       assert.ok(svg.startsWith('<svg') && svg.trimEnd().endsWith('</svg>'), id + ' ist kein SVG');
       assert.ok(!/undefined|NaN/.test(svg), id + ' enthält undefined/NaN');

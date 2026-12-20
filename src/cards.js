@@ -1,6 +1,10 @@
 // Kartendefinitionen. IDs: b/r/g/y + 1..13, Z1–Z4 (Zauberer), N1–N4 (Narren), Sonderkarten mit 3 Buchstaben.
 export const SUITS = ['b', 'r', 'g', 'y'];
-export const SUIT_NAMES = { b: 'Blau', r: 'Rot', g: 'Grün', y: 'Gelb' };
+export const SUIT_NAMES = { b: 'Blau', r: 'Rot', g: 'Grün', y: 'Gelb', p: 'Lila' };
+// Wizard Extreme: fünf Farben (Rot ist immer Trumpf), Werte 1…K je nach Personenzahl.
+export const X_SUITS = ['y', 'b', 'p', 'g', 'r'];
+export const xMaxValue = (n) => ({ 3: 9, 4: 12, 5: 15 }[n] || 15);
+export const xDeck = (n) => X_SUITS.flatMap((s) => Array.from({ length: xMaxValue(n) }, (_, i) => s + (i + 1)));
 export const SPECIALS = ['DRA', 'FEE', 'WER', 'JON', 'BOM', 'WOL', 'GES', 'VAM', 'HEX'];
 export const SPECIAL_NAMES = {
   DRA: 'Drache', FEE: 'Fee', WER: 'Werwolf', JON: 'Jongleur', BOM: 'Bombe',
@@ -27,7 +31,7 @@ export function deckFor(edition) {
 
 export function cardInfo(id) {
   const c = id[0];
-  if (SUITS.includes(c) && id.length <= 3 && /^\d+$/.test(id.slice(1))) {
+  if ((SUITS.includes(c) || c === 'p') && id.length <= 3 && /^\d+$/.test(id.slice(1))) {
     return { id, type: 'num', suit: c, value: Number(id.slice(1)) };
   }
   if (c === 'Z' && id.length === 2) return { id, type: 'wiz' };

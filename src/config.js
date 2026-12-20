@@ -12,9 +12,11 @@ export const VARIANTS = ['normal', 'hellsehen', 'einfarbig', 'maximus'];
 export const TIMER_STEPS = [0, 15, 30, 45, 60, 90, 120];
 
 export const DEFAULT_CFG = Object.freeze({
-  game: 'wizard', edition: 'j30', bid: 'pm1', pm1From: 1, variant: 'normal', wolke: 'trick',
+  game: 'wizard', edition: 'j30', bid: 'pm1', pm1From: 1, variant: 'normal', wolke: 'trick', xLong: false, xBase: 4,
   timer: Object.freeze({ sec: 0, mode: 'auto', pen: 10 }),
 });
+// Wizard Extreme: Runden je Personenzahl (lange Partie doppelt, nur 4–5 Personen).
+const X_ROUNDS = { 3: 6, 4: 4, 5: 5 };
 
 const int = (x, lo, hi, d) => {
   const v = Number(x);
@@ -25,6 +27,7 @@ const int = (x, lo, hi, d) => {
 export function hasSpecial(cfg, id) { return (EDITION_SPECIALS[cfg.edition] || []).includes(id); }
 
 export function numRoundsFor(cfg, n) {
+  if (cfg.game === 'extreme') return (X_ROUNDS[n] || 5) * (cfg.xLong && n >= 4 ? 2 : 1);
   if (cfg.variant === 'maximus') return 5;
   if (cfg.variant === 'einfarbig') return 12;
   return Math.floor(60 / n);
@@ -37,13 +40,16 @@ export function normalizeCfg(raw, n) {
   const variant = edition === 'klassik' && VARIANTS.includes(r.variant) ? r.variant : 'normal';
   const withWolke = (EDITION_SPECIALS[edition] || []).includes('WOL');
   const wolke = !withWolke ? 'end' : r.wolke === 'trick' || r.wolke === 'end' ? r.wolke : edition === 'j30' ? 'trick' : 'end';
+  const game = r.game === 'extreme' ? 'extreme' : 'wizard';
   const t = r.timer && typeof r.timer === 'object' ? r.timer : {};
   const timer = {
     sec: TIMER_STEPS.includes(t.sec) ? t.sec : 0,
     mode: t.mode === 'penalty' ? 'penalty' : 'auto',
-    pen: Math.max(5, Math.min(50, Math.round(int(t.pen, 0, 1000, 10) / 5) * 5)),
+    // Wizard: Abzug 5…50 in Fünfern; Extreme: Strafpunkte 1…10.
+    pen: game === 'extreme' ? int(t.pen, 1, 10, 2) : Math.max(5, Math.min(50, Math.round(int(t.pen, 0, 1000, 10) / 5) * 5)),
   };
-  const cfg = { game: 'wizard', edition, bid, pm1From: int(r.pm1From, 1, 20, 1), variant, wolke, timer };
+  const xLong = !!r.xLong && !(n && n < 4);
+  const cfg = { game, edition, bid, pm1From: int(r.pm1From, 1, 20, 1), variant, wolke, xLong, xBase: r.xBase === 5 ? 5 : 4, timer };
   if (n) cfg.pm1From = Math.min(cfg.pm1From, numRoundsFor(cfg, n));
   return cfg;
 }
@@ -51,12 +57,22 @@ export function normalizeCfg(raw, n) {
 // Gründe, warum mit dieser Einstellung und Personenzahl nicht gestartet werden kann.
 export function cfgProblems(cfg, n) {
   const out = [];
+  if (cfg.game === 'extreme') {
+    if (n < 3 || n > 5) out.push('Wizard Extreme geht nur mit 3 bis 5 Personen.');
+    return out;
+  }
   if (n < 3 || n > 6) out.push('Es braucht 3 bis 6 Spieler.');
   if (cfg.variant === 'einfarbig' && (n < 3 || n > 4)) out.push('Einfarbig geht nur mit 3 oder 4 Personen.');
   return out;
 }
 
 export function cfgChips(cfg) {
+  if (cfg.game === 'extreme') {
+    const out = ['Wizard Extreme', cfg.xLong ? 'Lange Partie' : 'Normale Länge', `Schwarzer Magier: ${cfg.xBase}`];
+    if (cfg.timer.sec) out.push(cfg.timer.mode === 'auto' ? `${cfg.timer.sec} s Zugzeit, dann Computer` : `${cfg.timer.sec} s Zugzeit, +${cfg.timer.pen} Strafpunkte je Überschreitung`);
+    out.push('3–5 Spieler');
+    return out;
+  }
   const k = (EDITION_SPECIALS[cfg.edition] || []).length;
   const out = [cfg.edition === 'klassik' ? 'Klassik ohne Sonderkarten' : `${EDITIONS[cfg.edition].name}: ${k} Sonderkarten`];
   if (cfg.variant === 'hellsehen') out.push('Hellsehen');

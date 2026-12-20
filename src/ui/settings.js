@@ -10,6 +10,8 @@ export function cfgFormHTML(c) {
   const sp = (e) => EDITION_SPECIALS[e].length;
   const hasWolke = EDITION_SPECIALS[c.edition].includes('WOL');
   let h = '<h3>Regeln einstellen</h3><div class="cfg">';
+  h += `<section><h4>Spiel</h4><div class="seg two">${opt('game', 'wizard', c.game, 'Wizard', '3–6 Personen')}${opt('game', 'extreme', c.game, 'Wizard Extreme', '3–5 Personen, mit Chips')}</div></section>`;
+  if (c.game === 'extreme') return h + xFormHTML(c) + timerHTML(c) + CLOSE;
   h += `<section><h4>Ausgabe</h4><div class="seg four">${['klassik', 'j20', 'j25', 'j30'].map((e) => opt('edition', e, c.edition, EDITIONS[e].name, e === 'klassik' ? 'ohne Sonderkarten' : sp(e) + ' Sonderkarten')).join('')}</div></section>`;
   h += '<section><h4>Ansagen</h4><div class="opts">';
   h += opt('bid', 'pm1', c.bid, 'Reihum mit ±1-Regel', 'Die Summe aller Ansagen darf nicht genau aufgehen. Der Geber sagt zuletzt an und wird eingeschränkt.');
@@ -27,13 +29,25 @@ export function cfgFormHTML(c) {
     h += '</div></section>';
   }
   if (hasWolke) h += `<section><h4>Wolke</h4><div class="seg two">${opt('wolke', 'trick', c.wolke, 'Sofort nach dem Stich')}${opt('wolke', 'end', c.wolke, 'Am Rundenende')}</div></section>`;
-  h += `<section><h4>Zugzeit</h4><div class="seg seven">${TIMER_STEPS.map((s) => opt('timer.sec', s, c.timer.sec, s ? s + ' s' : 'Aus')).join('')}</div>`;
+  return h + timerHTML(c) + CLOSE;
+}
+
+const CLOSE = '</div><div class="choice"><button type="button" data-close>Abbrechen</button><button type="button" id="cfgSave">Übernehmen</button></div>';
+
+function xFormHTML(c) {
+  return `<section><h4>Länge</h4><div class="seg two">${opt('xLong', false, c.xLong, 'Normal', '3 → 6, 4 → 4, 5 → 5 Runden')}${opt('xLong', true, c.xLong, 'Lang', 'nur 4–5 Personen: 8 bzw. 10 Runden')}</div></section>`
+    + `<section><h4>Schwarzer Magier</h4><div class="seg two">${opt('xBase', 4, c.xBase, 'Grundwert 4')}${opt('xBase', 5, c.xBase, 'Grundwert 5')}</div><p class="hint">Wer den Magier nimmt, will keinen Stich machen. Am Rundenende: Grundwert minus die schwarzen Chips der anderen.</p></section>`;
+}
+
+function timerHTML(c) {
+  const x = c.game === 'extreme';
+  const step = x ? 1 : 5;
+  let h = `<section><h4>Zugzeit</h4><div class="seg seven">${TIMER_STEPS.map((s) => opt('timer.sec', s, c.timer.sec, s ? s + ' s' : 'Aus')).join('')}</div>`;
   if (c.timer.sec) {
-    h += `<div class="seg two">${opt('timer.mode', 'auto', c.timer.mode, 'Dann spielt der Computer')}${opt('timer.mode', 'penalty', c.timer.mode, 'Punktabzug')}</div>`;
-    if (c.timer.mode === 'penalty') h += `<div class="stepper"><button type="button" data-k="timer.pen" data-v="-5" aria-label="weniger">−</button><span><b>${c.timer.pen}</b> Punkte je Überschreitung</span><button type="button" data-k="timer.pen" data-v="+5" aria-label="mehr">+</button></div><p class="hint">Nach 3 Überschreitungen in einem Zug spielt der Computer.</p>`;
+    h += `<div class="seg two">${opt('timer.mode', 'auto', c.timer.mode, 'Dann spielt der Computer')}${opt('timer.mode', 'penalty', c.timer.mode, x ? 'Strafpunkte' : 'Punktabzug')}</div>`;
+    if (c.timer.mode === 'penalty') h += `<div class="stepper"><button type="button" data-k="timer.pen" data-v="-${step}" aria-label="weniger">−</button><span><b>${c.timer.pen}</b> ${x ? 'Strafpunkte' : 'Punkte'} je Überschreitung</span><button type="button" data-k="timer.pen" data-v="+${step}" aria-label="mehr">+</button></div><p class="hint">Nach 3 Überschreitungen in einem Zug spielt der Computer.</p>`;
   }
-  h += '</section></div><div class="choice"><button type="button" data-close>Abbrechen</button><button type="button" id="cfgSave">Übernehmen</button></div>';
-  return h;
+  return h + '</section>';
 }
 
 // Ein Klick im Formular: neue (normalisierte) Konfiguration.
@@ -44,6 +58,9 @@ export function applyCfgInput(c, k, v) {
   else if (k === 'timer.pen') d.timer.pen = d.timer.pen + Number(v);
   else if (k === 'pm1From') d.pm1From = Number(v);
   else if (k === 'edition') { d.edition = v; delete d.wolke; }
+  else if (k === 'game') { d.game = v; d.timer.pen = v === 'extreme' ? 2 : 10; }
+  else if (k === 'xLong') d.xLong = v === true || v === 'true';
+  else if (k === 'xBase') d.xBase = Number(v);
   else d[k] = v;
   return normalizeCfg(d);
 }
