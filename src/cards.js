@@ -7,11 +7,23 @@ export const SPECIAL_NAMES = {
   WOL: 'Wolke', GES: 'Gestaltenwandler', VAM: 'Vampir', HEX: 'Hexe',
 };
 
-export const DECK = [
+export const BASE_DECK = [
   ...SUITS.flatMap((s) => Array.from({ length: 13 }, (_, i) => s + (i + 1))),
   'Z1', 'Z2', 'Z3', 'Z4', 'N1', 'N2', 'N3', 'N4',
-  ...SPECIALS,
 ];
+export const DECK = [...BASE_DECK, ...SPECIALS];
+
+// Sonderkarten je Ausgabe (Klassik ohne, 20 Jahre 6, 25 Jahre 7, 30 Jahre 9).
+export const EDITION_SPECIALS = {
+  klassik: [],
+  j20: ['DRA', 'FEE', 'WER', 'JON', 'BOM', 'WOL'],
+  j25: ['DRA', 'FEE', 'WER', 'JON', 'BOM', 'WOL', 'GES'],
+  j30: SPECIALS,
+};
+
+export function deckFor(edition) {
+  return [...BASE_DECK, ...(EDITION_SPECIALS[edition] || SPECIALS)];
+}
 
 export function cardInfo(id) {
   const c = id[0];
