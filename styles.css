@@ -134,6 +134,8 @@ input { font: inherit; }
 .players .x { background: none; border: 1px solid rgba(255,255,255,.25); border-radius: 8px; width: 34px; height: 34px; padding: 0; cursor: pointer; color: var(--cream); font-size: 15px; }
 .lobby-note { color: var(--muted); min-height: 1.4em; }
 .lobby-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rules-box { width: 100%; display: grid; justify-items: center; gap: 8px; margin: 18px 0 0; }
+.rules-box .rules-chips { margin: 0; }
 .rules-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 18px 0 0; }
 .rules-chips span { font-size: 13px; padding: 4px 10px; border-radius: 99px; background: rgba(0,0,0,.25); color: var(--muted); }
 
@@ -202,6 +204,16 @@ input { font: inherit; }
 .seat .sc .bl { font-size: 12px; color: var(--muted); }
 .seat .sc .bl.hit, .mybar .sc .bl.hit { color: #9fe0b5; }
 .seat .sc .bl.over, .mybar .sc .bl.over { color: #ffb4a8; }
+.seat .pen, .mybar .pen { font-size: 12px; font-weight: 700; color: #ffb4a8; }
+.tbar { position: absolute; left: 8px; right: 8px; bottom: 3px; height: 4px; border-radius: 99px; background: rgba(0,0,0,.45); overflow: hidden; }
+.tbar[hidden] { display: none; }
+.tbar i { display: block; height: 100%; width: 100%; border-radius: inherit; background: linear-gradient(90deg, #9fe0b5, #ecd38c); transition: width .25s linear; }
+.tbar.low i { background: linear-gradient(90deg, #e0705f, #ffb4a8); }
+.mybar .tbar.mine { left: 14px; right: 14px; bottom: 2px; height: 5px; }
+.avatar.has-fore { width: 30px !important; height: 42px !important; border-radius: 4px; box-shadow: none; background: transparent !important; }
+.avatar .forehead { position: absolute; inset: 0; z-index: 1; }
+.avatar .forehead .card { width: 30px; filter: drop-shadow(0 2px 4px rgba(0,0,0,.6)); }
+.hand .card.blind { cursor: pointer; }
 .plaque {
   position: absolute; left: 50%; top: -11px; transform: translateX(-50%); z-index: 2;
   padding: 1px 9px; border-radius: 6px; font: 700 10.5px/16px Cinzel, Georgia, serif; letter-spacing: .06em; color: #2a1d08;
@@ -331,6 +343,23 @@ input { font: inherit; }
 .lt .who span { font-size: 13px; color: #6a5a42; }
 .lt .who em { font-style: normal; font-size: 13px; font-weight: 700; color: #2f7d4b; }
 .lt.w { background: linear-gradient(90deg, #f3dd96, #f6edd6); box-shadow: inset 0 0 0 2px #c9a44c; }
+.cfg { display: grid; gap: 14px; margin: 8px 0 6px; }
+.cfg h4 { margin: 0 0 6px; font-family: Cinzel, Georgia, serif; font-size: 14px; color: #3a2a12; }
+.cfg .seg { display: grid; gap: 6px; }
+.cfg .seg.four { grid-template-columns: repeat(4, 1fr); }
+.cfg .seg.two { grid-template-columns: 1fr 1fr; margin-top: 6px; }
+.cfg .seg.seven { grid-template-columns: repeat(7, 1fr); }
+.cfg .opts { display: grid; gap: 6px; }
+.cfg button { display: grid; gap: 1px; text-align: left; min-height: 44px; padding: 7px 10px; border-radius: 10px; border: 1px solid #d3c08f; background: #fffaf0; color: #2a1d08; cursor: pointer; font-size: 15px; }
+.cfg .seg button { text-align: center; padding: 6px 4px; }
+.cfg .seg.seven button { font-size: 13px; padding: 6px 2px; }
+.cfg button small { font-size: 12px; color: #6a5a42; line-height: 1.25; }
+.cfg button.on { background: linear-gradient(#fff1bf, #f0d991); border-color: #a8832f; box-shadow: inset 0 0 0 1px #a8832f; }
+.cfg button:focus-visible { outline: 3px solid #7a5a1c; outline-offset: 1px; }
+.cfg .inline { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #4a3f33; padding: 0 4px; }
+.cfg select { font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid #b89a52; background: #fff; }
+.cfg .stepper { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; margin-top: 6px; text-align: center; font-size: 14px; color: #4a3f33; }
+.cfg .stepper button { text-align: center; font-size: 20px; padding: 0; }
 .cardinfo { display: grid; grid-template-columns: 110px 1fr; gap: 14px; align-items: center; }
 .cardinfo .card { width: 110px; }
 

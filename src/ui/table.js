@@ -1,5 +1,6 @@
 // Spieltisch: Darstellung, Animationen, Eingaben.
 import { legal, slotFor, applyAction } from '../engine.js';
+import { botAction } from '../bot.js';
 import { cardInfo, cardName, SUIT_NAMES, SUITS } from '../cards.js';
 import { cardSVG, backSVG, SUIT_COLOR, suitGlyph } from './cardart.js';
 import { sfx } from './sound.js';
@@ -67,6 +68,7 @@ export class Table {
   }
 
   reset() {
+    this.clock = null;
     this.shown = null; this.queue = []; this.running = false; this.gameId = null;
     this.sel = null; this.submitted = new Set(); this.hexeGive = null; this.passSel = null; this.ask = null; this.fromRect = null;
     this.notified = null; this.tapHintShown = false;
@@ -191,16 +193,22 @@ export class Table {
       case 'trump': this.ui.toast((e.seat === this.me ? 'Du wählst' : nm(e.seat) + ' wählt') + (e.suit ? ' Trumpf: ' + SUIT_NAMES[e.suit] : ' kein Trumpf')); break;
       case 'vreveal': sfx.magic(); this.ui.toast('Vampir auf Werwolf: neue Trumpfkarte ' + (e.card ? cardName(e.card) : '–')); break;
       case 'vcopy': this.ui.toast('Der Vampir wird zu ' + cardName(e.card)); break;
+      case 'deal': if (st.blind && st.round === 1) this.ui.toast('Hellsehen: Du siehst die Karten der anderen, aber nicht deine eigene.', 4200); break;
       case 'play':
         if (e.copy) this.ui.toast(nm(e.seat) + (e.seat === this.me ? ' spielst' : ' spielt') + ' den Vampir: Er kopiert ' + cardName(e.copy));
         else sfx.card();
         break;
       case 'hexe': sfx.magic(); this.ui.toast(e.give === e.take ? nm(e.seat) + ' tauscht mit der Hexe nichts.' : nm(e.seat) + ' legt ' + cardName(e.give) + ' in den Stich und nimmt ' + cardName(e.take) + '.'); break;
       case 'pass': sfx.deal(st.players.length); this.ui.toast('Jongleur: Jeder hat eine Karte nach links gegeben.'); break;
-      case 'wolke': this.ui.toast('Wolke: ' + nm(e.seat) + ' ändert die Ansage auf ' + e.bid + '.'); break;
+      case 'wolke':
+        if (st.opts.bid === 'secret' && e.seat !== this.me) this.ui.toast('Wolke: ' + nm(e.seat) + ' ändert die Ansage um ' + (e.d > 0 ? '+1' : '−1') + '.');
+        else this.ui.toast('Wolke: ' + nm(e.seat) + (e.seat === this.me ? ' änderst' : ' ändert') + ' die Ansage auf ' + e.bid + '.');
+        break;
+      case 'bidsOpen': if (st.opts.bid === 'hidden') this.ui.toast('Alle haben angesagt: ' + st.players.map((p, i) => (i === this.me ? 'du' : p.name) + ' ' + e.bids[i]).join(', ') + '.', 4200); break;
+      case 'late': if (st.opts.timer.mode === 'penalty') this.ui.toast((e.seat === this.me ? 'Du hattest' : nm(e.seat) + ' hatte') + ' zu lange: −' + e.n * st.opts.timer.pen + ' Punkte.'); break;
       case 'bid': sfx.chip(); break;
       case 'trick':
-        if (e.wolke) this.ui.toast('Wolke im Stich: ' + nm(e.winner) + ' ändert am Rundenende die Ansage um 1.');
+        if (e.wolke) this.ui.toast('Wolke im Stich: ' + nm(e.winner) + (e.wolkeNow ? ' ändert jetzt die Ansage um 1.' : ' ändert am Rundenende die Ansage um 1.'));
         if (e.jongleur) this.ui.toast('Jongleur: Jeder gibt gleich eine Karte nach links.');
         break;
       default: break;
@@ -258,6 +266,7 @@ export class Table {
     this.renderPanel(st, interactive);
     this.renderStatus(st, interactive);
     if (interactive) this.notifyTurn(st);
+    this.clockSetup(st, interactive);
   }
 
   renderTop(st) {
@@ -287,6 +296,14 @@ export class Table {
       + (tc ? `<div class="tcard">${cardEl(tc)}${farb}</div>` : '<div class="tcard none"></div>') + `<div class="tcap">${cap}</div>`;
   }
 
+  // Sieht man die Ansage dieses Platzes? Verdeckt: erst wenn alle angesagt haben; geheim: erst am Rundenende.
+  bidOpts(st, seat) {
+    if (seat === this.me || st.phase === 'over') return {};
+    if (st.opts.bid === 'hidden' && st.phase === 'bid') return { hidden: true };
+    if (st.opts.bid === 'secret') return st.phase === 'bid' ? { hidden: true } : { secret: true };
+    return {};
+  }
+
   seatInfo(st, seat) {
     const p = st.players[seat];
     const tk = this.room.takeover;
@@ -299,7 +316,7 @@ export class Table {
 
   renderSeats(st) {
     const L = legal(st);
-    const turnSeats = new Set(st.phase === 'pass' ? L.passSeats : L.seat === null ? [] : [L.seat]);
+    const turnSeats = new Set(L.multi ? L.multi : L.seat === null ? [] : [L.seat]);
     const lay = this.layout(st);
     this.noteTakeovers(st);
     const fresh = this.freshTricks(st);
@@ -308,17 +325,26 @@ export class Table {
       if (seat === this.me) return;
       const pos = this.seatPos(seat, st);
       const info = this.seatInfo(st, seat);
-      const m = slotModel(st.bids[seat], st.tricks[seat]);
+      const m = slotModel(st.bids[seat], st.tricks[seat], this.bidOpts(st, seat));
       const cards = st.hands[seat].length;
       const dealer = seat === st.dealer;
+      const fore = st.blind && cards ? `<div class="forehead" title="Karte von ${esc(p.name)}">${cardEl(st.hands[seat][0])}</div>` : '';
+      const penTxt = this.penText(st, seat);
       html += `<div class="seat ${lay.portrait ? 'v' : 'h'} ${turnSeats.has(seat) ? 'turn' : ''} ${dealer ? 'dealer' : ''} ${info.robo ? 'robo' : ''}" data-seat="${seat}" style="left:${pos.x}px;top:${pos.y}px">
         ${dealer ? '<div class="plaque" title="Geber">Geber</div>' : ''}
-        <div class="avatar ${info.online || info.robo ? '' : 'off'}" style="background:${SEAT_COLORS[seat % 6]}">${esc(initials(p.name))}${info.robo ? `<span class="robo" title="Computer">${ROBO}</span>` : ''}${cards ? `<span class="cnt" title="${cards} Karten">${cards}</span>` : ''}</div>
+        <div class="avatar ${info.online || info.robo ? '' : 'off'} ${fore ? 'has-fore' : ''}" style="background:${SEAT_COLORS[seat % 6]}">${fore ? '' : esc(initials(p.name))}${info.robo ? `<span class="robo" title="Computer">${ROBO}</span>` : ''}${cards ? `<span class="cnt" title="${cards} Karten">${cards}</span>` : ''}${fore}</div>
         <div class="nm">${esc(p.name)}</div>
-        <div class="sc"><b class="${st.scores[seat] < 0 ? 'neg' : ''}">${num(st.scores[seat])}</b><span class="bl ${m.kind === 'slots' || m.kind === 'bar' || m.kind === 'zero' ? (m.over ? 'over' : m.empty === 0 ? 'hit' : '') : ''}">${m.kind === 'none' ? (st.phase === 'bid' && turnSeats.has(seat) ? '…' : '') : m.label}</span></div>
-        ${slotsHTML(m, fresh.has(seat) ? 'pop' : '')}${info.sub ? `<div class="ribbon ${info.robo ? 'rb' : 'gone'}">${info.sub}</div>` : ''}</div>`;
+        <div class="sc"><b class="${st.scores[seat] < 0 ? 'neg' : ''}">${num(st.scores[seat])}</b>${penTxt}<span class="bl ${m.kind === 'slots' || m.kind === 'bar' || m.kind === 'zero' ? (m.over ? 'over' : m.empty === 0 ? 'hit' : '') : ''}">${m.kind === 'none' ? (st.phase === 'bid' && turnSeats.has(seat) ? '…' : '') : m.kind === 'secret' ? m.filled + ' Stich' + (m.filled === 1 ? '' : 'e') : m.label}</span></div>
+        ${slotsHTML(m, fresh.has(seat) ? 'pop' : '')}<div class="tbar" data-tbar="${seat}" hidden><i></i></div>${info.sub ? `<div class="ribbon ${info.robo ? 'rb' : 'gone'}">${info.sub}</div>` : ''}</div>`;
     });
     this.el.seats.innerHTML = html;
+  }
+
+  // Laufender Zeitabzug dieser Runde (nur bei Punktabzug).
+  penText(st, seat) {
+    const t = st.opts.timer;
+    const x = st.pen && st.pen[seat];
+    return t && t.mode === 'penalty' && x ? `<span class="pen" title="Zeitabzug">−${x * t.pen}</span>` : '';
   }
 
   // Wechsel einer Computer-Vertretung als Hinweis melden.
@@ -359,7 +385,7 @@ export class Table {
     const me = this.me;
     if (me === null) { this.el.mybar.innerHTML = ''; return; }
     const L = legal(st);
-    const myTurn = st.phase === 'pass' ? L.passSeats.includes(me) : L.seat === me;
+    const myTurn = L.multi ? L.multi.includes(me) : L.seat === me;
     const info = this.seatInfo(st, me);
     const m = slotModel(st.bids[me], st.tricks[me]);
     const fresh = this.prevMine && this.prevMine.round === st.round && st.tricks[me] > this.prevMine.t;
@@ -367,10 +393,10 @@ export class Table {
     const bl = m.kind === 'none' ? 'Ansage offen' : 'Stiche ' + m.label;
     this.el.mybar.innerHTML = `<div class="pill ${myTurn ? 'turn' : ''} ${info.robo ? 'robo' : ''}">
       <div class="avatar" style="background:${SEAT_COLORS[me % 6]}">${esc(initials(st.players[me].name))}${info.robo ? `<span class="robo" title="Computer">${ROBO}</span>` : ''}</div>
-      <div class="mine"><div class="sc"><b class="${st.scores[me] < 0 ? 'neg' : ''}">${num(st.scores[me])}</b><span class="pk">Punkte</span><span class="bl ${m.over ? 'over' : m.kind !== 'none' && m.empty === 0 && m.kind !== 'hidden' ? 'hit' : ''}">${bl}</span></div>
+      <div class="mine"><div class="sc"><b class="${st.scores[me] < 0 ? 'neg' : ''}">${num(st.scores[me])}</b><span class="pk">Punkte</span>${this.penText(st, me)}<span class="bl ${m.over ? 'over' : m.kind !== 'none' && m.empty === 0 && m.kind !== 'hidden' ? 'hit' : ''}">${bl}</span></div>
       ${slotsHTML(m, 'big' + (fresh ? ' pop' : ''))}</div>
       ${me === st.dealer ? '<div class="plaque" title="Du gibst">Geber</div>' : ''}
-      ${info.robo ? '<div class="robotag">Computer spielt für dich</div>' : ''}</div>`;
+      ${info.robo ? '<div class="robotag">Computer spielt für dich</div>' : ''}<div class="tbar mine" data-tbar="${me}" hidden><i></i></div></div>`;
   }
 
   myDecision(st) {
@@ -379,14 +405,17 @@ export class Table {
     const L = legal(st);
     const slot = slotFor(st, me);
     if (slot === null || this.submitted.has(this.gameId + ':' + slot)) return null;
-    if (st.phase !== 'pass' && L.seat !== me) return null;
+    if (L.multi ? !L.multi.includes(me) : L.seat !== me) return null;
     return { L, slot, kind: L.phase };
   }
 
   send(a) {
     const d = this.myDecision(this.shown);
     if (!d) return;
+    const t = this.timerCfg(this.shown);
+    if (t && t.mode === 'penalty' && this.clock && this.clock.key === this.gameId + ':' + d.slot && this.clock.late) a = { ...a, late: this.clock.late };
     if (this.room.act(a)) {
+      this.clock = null;
       this.submitted.add(this.gameId + ':' + d.slot);
       this.sel = null; this.ask = null; this.passSel = null; this.hexeGive = null;
       this.render(this.shown, { quiet: true });
@@ -400,7 +429,9 @@ export class Table {
     const legalSet = dec && dec.kind === 'play' ? new Set(dec.L.plays) : null;
     if (this.sel && !hand.includes(this.sel)) this.sel = null;
     const mark = (c) => (dec && dec.kind === 'pass' && this.passSel === c) || (dec && dec.kind === 'hexe' && this.hexeGive === c) || this.sel === c;
-    this.el.hand.innerHTML = hand.map((c) => `<button type="button" class="card ${legalSet && !legalSet.has(c) ? 'dim' : ''} ${mark(c) ? 'sel' : ''}" data-card="${c}" aria-label="${esc(cardName(c))}">${cardSVG(c)}</button>`).join('');
+    this.el.hand.innerHTML = hand.map((c) => (st.blind
+      ? `<button type="button" class="card blind ${mark(c) ? 'sel' : ''}" data-card="${c}" aria-label="Deine verdeckte Karte">${backSVG()}</button>`
+      : `<button type="button" class="card ${legalSet && !legalSet.has(c) ? 'dim' : ''} ${mark(c) ? 'sel' : ''}" data-card="${c}" aria-label="${esc(cardName(c))}">${cardSVG(c)}</button>`)).join('');
     this.layoutHand();
     for (const b of this.el.hand.querySelectorAll('button.card')) this.bindCard(b);
   }
@@ -442,7 +473,7 @@ export class Table {
   bindCard(b) {
     let timer = null; let long = false;
     const card = b.dataset.card;
-    b.addEventListener('pointerdown', () => { long = false; timer = setTimeout(() => { long = true; this.ui.cardInfo(card); }, 480); });
+    b.addEventListener('pointerdown', () => { long = false; if (b.classList.contains('blind')) return; timer = setTimeout(() => { long = true; this.ui.cardInfo(card); }, 480); });
     const cancel = () => clearTimeout(timer);
     b.addEventListener('pointerleave', cancel);
     b.addEventListener('pointercancel', cancel);
@@ -486,8 +517,14 @@ export class Table {
     switch (dec.kind) {
       case 'bid': {
         const { max, forbidden } = dec.L.bid;
+        const k = st.handSize;
+        const sim = st.opts.bid === 'hidden' || st.opts.bid === 'secret';
         const sum = st.bids.reduce((a, b) => a + (b ?? 0), 0);
-        html = `<h3>Deine Ansage</h3><p>Wie viele Stiche machst du? Runde ${st.round}: ${st.round} Karte${st.round > 1 ? 'n' : ''}. Bisher angesagt: ${sum}.</p>
+        const info = sim
+          ? (st.opts.bid === 'hidden' ? 'Alle sagen gleichzeitig an. Die anderen sehen deine Ansage, sobald alle angesagt haben.' : 'Alle sagen gleichzeitig an. Die Ansagen bleiben bis zum Ende der Runde geheim.')
+          : 'Bisher angesagt: ' + sum + '.';
+        html = `<h3>Deine Ansage</h3><p>Wie viele Stiche machst du? Runde ${st.round}: ${k} Karte${k === 1 ? '' : 'n'}. ${info}</p>
+          ${st.blind ? '<p class="hint">Hellsehen: Deine eigene Karte siehst du nicht, die der anderen schon.</p>' : ''}
           <div class="nums">${Array.from({ length: max + 1 }, (_, n) => `<button type="button" data-bid="${n}" ${n === forbidden ? 'disabled' : ''}>${n}</button>`).join('')}</div>
           ${forbidden !== null ? `<p class="hint">±1-Regel: ${forbidden} geht nicht, sonst ginge die Summe genau auf.</p>` : ''}`;
         break;
@@ -512,15 +549,19 @@ export class Table {
         break;
       }
       case 'hexe': {
-        if (!this.hexeGive) { html = `<h3>Hexe</h3><p>Tippe die Handkarte an, die du in den Stich legst.</p><div class="choice"><button type="button" class="wide" data-hexskip>Nichts tauschen</button></div>`; break; }
+        if (!this.hexeGive) { html = '<h3>Hexe</h3><p>Tippe die Handkarte an, die du in den Stich legst. Danach nimmst du dir eine andere Karte aus dem Stich.</p>'; break; }
         html = `<h3>Hexe</h3><p>Du legst ${esc(cardName(this.hexeGive))} hinein. Welche Karte nimmst du dir aus dem Stich?</p>
           <div class="pick">${dec.L.take.map((c) => `<button type="button" data-take="${c}" aria-label="${esc(cardName(c))}">${cardEl(c)}</button>`).join('')}</div>
-          <div class="choice"><button type="button" data-hexback>Andere Karte</button><button type="button" data-hexskip>Nichts tauschen</button></div>`;
+          <div class="choice"><button type="button" class="wide" data-hexback>Andere Handkarte wählen</button></div>`;
         break;
       }
       case 'wolke': {
         const b = st.bids[me];
-        html = `<h3>Wolke</h3><p>Du musst deine Ansage um 1 ändern. Du hast ${st.tricks[me]} Stich${st.tricks[me] === 1 ? '' : 'e'} gemacht.</p><div class="choice">${dec.L.wolke.map((d) => `<button type="button" data-wolke="${d}">Ansage auf ${b + d}${b + d === st.tricks[me] ? ' ✓' : ''}</button>`).join('')}</div>`;
+        const now = !!(st.pending && st.pending.wolkeQueue);
+        const left = st.hands[me].length;
+        html = now
+          ? `<h3>Wolke</h3><p>Du hast den Stich mit der Wolke gewonnen und musst deine Ansage jetzt um 1 ändern. Bisher ${st.tricks[me]} Stich${st.tricks[me] === 1 ? '' : 'e'}, noch ${left} Karte${left === 1 ? '' : 'n'} auf der Hand.</p><div class="choice">${dec.L.wolke.map((d) => `<button type="button" data-wolke="${d}">Ansage auf ${b + d}</button>`).join('')}</div>`
+          : `<h3>Wolke</h3><p>Du musst deine Ansage um 1 ändern. Du hast ${st.tricks[me]} Stich${st.tricks[me] === 1 ? '' : 'e'} gemacht.</p><div class="choice">${dec.L.wolke.map((d) => `<button type="button" data-wolke="${d}">Ansage auf ${b + d}${b + d === st.tricks[me] ? ' ✓' : ''}</button>`).join('')}</div>`;
         break;
       }
       case 'play':
@@ -546,7 +587,6 @@ export class Table {
     on('[data-pass]', () => this.passSel && this.send({ t: 'pass', seat: me, card: this.passSel }));
     on('[data-take]', (b) => this.send({ t: 'hexe', seat: me, give: this.hexeGive, take: b.dataset.take }));
     on('[data-hexback]', () => { this.hexeGive = null; this.renderHand(st, true); this.renderPanel(st, true); });
-    on('[data-hexskip]', () => { const give = this.hexeGive || st.hands[me][0]; this.send({ t: 'hexe', seat: me, give, take: give }); });
     on('[data-wolke]', (b) => this.send({ t: 'wolke', seat: me, d: Number(b.dataset.wolke) }));
     on('[data-psuit]', (b) => this.send({ t: 'play', seat: me, card: this.ask.card, suit: b.dataset.psuit }));
     on('[data-pmode]', (b) => this.send({ t: 'play', seat: me, card: this.ask.card, mode: b.dataset.pmode }));
@@ -563,11 +603,11 @@ export class Table {
     else if (dec) {
       if (dec.kind === 'play') txt = this.sel ? 'Nochmal tippen zum Ausspielen' : (st.trick.plays.length ? 'Du bist dran' : 'Du spielst aus');
     } else {
-      const waiting = st.phase === 'pass' ? L.passSeats.filter((s) => s !== me) : L.seat === null || L.seat === me ? [] : [L.seat];
+      const waiting = L.multi ? L.multi.filter((s) => s !== me) : L.seat === null || L.seat === me ? [] : [L.seat];
       const names = waiting.map((s) => st.players[s].name);
       const one = names[0] ? esc(names[0]) : '';
       switch (st.phase) {
-        case 'bid': txt = one + ' sagt an …'; break;
+        case 'bid': txt = L.multi ? (names.length ? 'Warte auf ' + names.map(esc).join(', ') + ' …' : '') : one + ' sagt an …'; break;
         case 'trump': txt = one + ' bestimmt Trumpf …'; break;
         case 'vtrump': case 'vcopy': txt = one + ' entscheidet über den Vampir …'; break;
         case 'pass': txt = names.length ? 'Warte auf ' + names.map(esc).join(', ') + ' …' : ''; break;
@@ -597,6 +637,69 @@ export class Table {
     this.notified = key;
     sfx.turn();
     if (navigator.vibrate) { try { navigator.vibrate(25); } catch { /* egal */ } }
+  }
+
+  // ---------- Zugzeit ----------
+  timerCfg(st) { const t = st && st.opts && st.opts.timer; return t && t.sec ? t : null; }
+
+  // Startet die eigene Uhr, sobald ich wirklich handeln kann (nach den Animationen).
+  clockSetup(st, interactive) {
+    if (!this.timerCfg(st) || st.phase === 'over') { this.clock = null; return; }
+    if (!this.tickTimer) this.tickTimer = setInterval(() => this.tick(), 250);
+    if (!interactive) return;
+    const dec = this.myDecision(st);
+    const tk = this.room.takeover;
+    if (!dec || (this.me !== null && tk[this.me])) { this.clock = null; return; }
+    const key = this.gameId + ':' + dec.slot;
+    if (!this.clock || this.clock.key !== key) this.clock = { key, start: performance.now(), late: 0 };
+  }
+
+  tick() {
+    const st = this.shown;
+    const t = this.timerCfg(st);
+    if (!t || !this.room || !this.room.game || st.phase === 'over') { this.bars({}); return; }
+    const total = t.sec * 1000 * (this.timerScale || 1);
+    const shown = {};
+    if (this.clock && !this.running && !this.queue.length) {
+      const dec = this.myDecision(st);
+      if (!dec || this.clock.key !== this.gameId + ':' + dec.slot) this.clock = null;
+      else {
+        const el = performance.now() - this.clock.start;
+        if (el >= total) this.expire(st, t);
+        else shown[this.me] = 1 - el / total;
+      }
+    }
+    const tk = this.room.takeover;
+    for (const p of this.room.pendingTurns ? this.room.pendingTurns() : []) {
+      if (p.seat === this.me || st.players[p.seat].bot || tk[p.seat]) continue;
+      shown[p.seat] = Math.max(0, Math.min(1, 1 - (Date.now() - p.since) / total));
+    }
+    this.bars(shown);
+  }
+
+  bars(map) {
+    for (const el of this.el.felt.querySelectorAll('[data-tbar]')) {
+      const f = map[Number(el.dataset.tbar)];
+      el.hidden = f === undefined;
+      if (f !== undefined) { el.firstElementChild.style.width = (f * 100).toFixed(1) + '%'; el.classList.toggle('low', f < 0.25); }
+    }
+  }
+
+  // Zeit abgelaufen: Computer spielt, oder Punktabzug und neue Runde der Uhr (nach 3 Mal spielt der Computer).
+  expire(st, t) {
+    if (t.mode === 'penalty') {
+      this.clock.late++;
+      this.clock.start = performance.now();
+      sfx.turn();
+      if (this.clock.late < 3) { this.ui.toast('Zeit abgelaufen: −' + t.pen + ' Punkte. Die Zeit läuft neu.'); return; }
+      this.ui.toast('Zum dritten Mal zu lange: Der Computer spielt diesen Zug.');
+    } else {
+      this.ui.toast('Zeit abgelaufen: Der Computer spielt diesen Zug für dich.');
+    }
+    let a;
+    try { a = botAction(st, this.me); } catch { return; }
+    this.sel = null; this.ask = null; this.passSel = null; this.hexeGive = null;
+    this.send({ ...a, auto: true });
   }
 
   // ---------- Animationen ----------

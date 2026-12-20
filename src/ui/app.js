@@ -4,6 +4,8 @@ import { ENGINE_VERSION } from '../engine.js';
 import { cardInfo, cardName, SUIT_NAMES } from '../cards.js';
 import { randomId } from '../net.js';
 import { moved, shuffled, versionMismatch } from '../seating.js';
+import { normalizeCfg, cfgChips, DEFAULT_CFG } from '../config.js';
+import { cfgFormHTML, applyCfgInput, rulesHTML, specialText } from './settings.js';
 import { cardSVG } from './cardart.js';
 import { setSound, soundOn, unlockAudio, sfx } from './sound.js';
 import { Table, SEAT_COLORS, esc, initials, cardEl, effLabel } from './table.js';
@@ -27,23 +29,18 @@ setSound(store.get('sound', true));
 let room = null;
 const table = new Table({ toast, roundSummary, gameOver, cardInfo: showCardInfo, lastTrick: openLastTrick });
 
-const RULE_TEXT = {
-  wiz: 'Zauberer: Der erste Zauberer im Stich gewinnt, nur der Drache ist stärker. Darf immer gespielt werden.',
-  narr: 'Narr: Verliert fast immer. Liegen nur Narren (oder Fee und Hexe) im Stich, gewinnt der erste Narr. Darf immer gespielt werden.',
-  DRA: 'Drache: Höchste Karte im Spiel, schlägt sogar jeden Zauberer. Nur wenn die Fee im selben Stich liegt, gewinnt die Fee.',
-  FEE: 'Fee: Noch niedriger als ein Narr. Liegt aber der Drache im selben Stich, gewinnt die Fee.',
-  WER: 'Werwolf: Wer ihn bekommt, tauscht ihn vor den Ansagen gegen die Trumpfkarte und bestimmt Trumpf oder „kein Trumpf“.',
-  JON: 'Jongleur: Zählt 7½ in einer Farbe, die du beim Ausspielen wählst. Nach dem Stich gibt jeder eine Karte nach links (nicht im letzten Stich der Runde).',
-  BOM: 'Bombe: Den Stich bekommt niemand, er zählt für keine Ansage. Wer ihn sonst bekommen hätte, spielt als Nächstes aus.',
-  WOL: 'Wolke: Zählt 9¾ in einer Farbe, die du beim Ausspielen wählst. Wer den Stich gewinnt, muss am Rundenende seine Ansage um 1 nach oben oder unten ändern. Liegt eine Bombe im Stich, passiert nichts.',
-  GES: 'Gestaltenwandler: Du sagst beim Ausspielen, ob er als Zauberer oder als Narr zählt.',
-  VAM: 'Vampir: Wird zu einer Kopie der Trumpfkarte, mit allen ihren Effekten. Liegt dort der Werwolf, wird sofort eine neue Trumpfkarte aufgedeckt, die ab diesem Stich gilt.',
-  HEX: 'Hexe: Niedrigste Karte. Nach dem Stich legst du eine Handkarte in den Stich und nimmst dir eine beliebige Karte daraus.',
-};
+// Konfiguration, die gerade gilt: laufende Partie, sonst Warteraum, sonst Standard.
+function currentCfg() {
+  if (table.shown && table.shown.opts) return table.shown.opts;
+  if (room) return room.cfg;
+  return normalizeCfg(store.get('cfg', null));
+}
 const ruleFor = (c) => {
   const i = cardInfo(c);
   if (i.type === 'num') return SUIT_NAMES[i.suit] + ' ' + i.value + ': Die höchste Karte der angespielten Farbe gewinnt, Trumpf schlägt alle anderen Farben. Du musst die angespielte Farbe bedienen, wenn du sie hast; Sonderkarten darfst du trotzdem immer spielen.';
-  return RULE_TEXT[i.type === 'wiz' ? 'wiz' : i.type === 'narr' ? 'narr' : c];
+  if (i.type === 'wiz') return 'Zauberer: Der erste Zauberer im Stich gewinnt, nur der Drache ist stärker. Darf immer gespielt werden.';
+  if (i.type === 'narr') return 'Narr: Verliert fast immer. Liegen nur Narren (oder Fee und Hexe) im Stich, gewinnt der erste Narr. Darf immer gespielt werden.';
+  return specialText(c, currentCfg());
 };
 
 // ---------- kleine Helfer ----------
@@ -68,12 +65,14 @@ function toast(text, ms = 2800) {
   setTimeout(() => el.remove(), ms);
 }
 
-function openSheet(html, bind) {
+function openSheet(html, bind, o = {}) {
   const sh = $('#sheet');
+  const top = sh.scrollTop;
   sh.innerHTML = html;
   $('#overlay').hidden = false;
   sh.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', closeSheet));
   if (bind) bind(sh);
+  if (o.keepScroll) { sh.scrollTop = top; return; }
   const f = sh.querySelector('button');
   if (f) f.focus({ preventScroll: true });
 }
@@ -136,8 +135,11 @@ async function enterRoom(code) {
   const saved = store.get('room');
   const joinTs = saved && saved.code === code ? saved.joinTs : Date.now();
   store.set('room', { code, joinTs });
-  const opts = { code, deviceId, name: store.get('name', 'Gast'), mqttLib: window.mqtt, joinTs };
+  const opts = { code, deviceId, name: store.get('name', 'Gast'), mqttLib: window.mqtt, joinTs, cfg: store.get('cfg', null) };
   if (testBroker) { opts.brokers = [testBroker]; opts.botDelay = [250, 500]; }
+  // ?ts=0.1 (nur zum Testen): Zugzeit verkürzt
+  const ts = Number(params.get('ts'));
+  if (ts > 0 && ts < 1) { opts.timerScale = ts; opts.timerGraceMs = 300; table.timerScale = ts; }
   room = new RoomClient(opts);
   table.attach(room);
   room.on('update', onUpdate);
@@ -147,9 +149,15 @@ async function enterRoom(code) {
   try { await room.connect(); } catch (e) { $('#lobbyNote').textContent = 'Verbindung fehlgeschlagen: ' + e.message; }
 }
 
+let versionShown = null;
 function onUpdate() {
   if (!room) return;
-  if (room.error === 'version') { versionSheet(); return; }
+  if (room.error === 'version') {
+    const key = room.startMsg && room.startMsg.gameId;
+    if (versionShown !== key) { versionShown = key; versionSheet(); }
+    if (room.versionOlder) { if (!active('lobby')) show('lobby'); renderLobby(); }
+    return;
+  }
   const g = room.game;
   if (g && g.mySeat !== null) {
     if (!active('table')) { closeSheet(); show('table'); }
@@ -217,6 +225,8 @@ function renderLobby() {
   $('#addBotBtn').hidden = !admin || lob.length >= 6;
   $('#startBtn').hidden = !admin;
   $('#startBtn').disabled = count < 3 || stale.length > 0;
+  $('#ruleChips').innerHTML = cfgChips(room.cfg).map((t) => `<span>${esc(t)}</span>`).join('');
+  $('#cfgBtn').hidden = !admin;
   $('.lobby-actions').style.gridTemplateColumns = admin && lob.length < 6 ? '1fr 1fr' : '1fr';
 }
 $('#shuffleBtn').addEventListener('click', () => {
@@ -227,7 +237,26 @@ $('#shuffleBtn').addEventListener('click', () => {
 });
 $('#reloadLobbyBtn').addEventListener('click', () => location.reload());
 $('#addBotBtn').addEventListener('click', () => room && room.addBot());
-$('#startBtn').addEventListener('click', () => { unlockAudio(); if (room && !room.startGame()) toast('Es braucht 3 bis 6 Spieler, die gerade da sind.'); });
+$('#startBtn').addEventListener('click', () => { unlockAudio(); if (room && !room.startGame()) toast(room.startProblem || 'Es braucht 3 bis 6 Spieler, die gerade da sind.'); });
+$('#cfgBtn').addEventListener('click', openCfg);
+
+function openCfg() {
+  if (!room || !room.isAdmin) return;
+  let draft = normalizeCfg(room.cfg);
+  let first = true;
+  const render = () => openSheet(cfgFormHTML(draft), (sh) => {
+    sh.querySelectorAll('button[data-k]').forEach((b) => b.addEventListener('click', () => { draft = applyCfgInput(draft, b.dataset.k, b.dataset.v); render(); }));
+    sh.querySelectorAll('select[data-k]').forEach((el) => el.addEventListener('change', () => { draft = applyCfgInput(draft, el.dataset.k, el.value); render(); }));
+    sh.querySelector('#cfgSave').addEventListener('click', () => {
+      store.set('cfg', draft);
+      if (room) room.setCfg(draft);
+      closeSheet();
+      toast('Regeln übernommen');
+    });
+  }, { keepScroll: !first });
+  render();
+  first = false;
+}
 $('#leaveLobbyBtn').addEventListener('click', confirmLeave);
 $('#inviteBtn').addEventListener('click', invite);
 
@@ -303,8 +332,9 @@ function openPad() {
 function roundSummary(st) {
   const h = st.history[st.history.length - 1];
   if (!h) return;
-  const rows = st.players.map((p, i) => `<tr><td>${esc(p.name)}</td><td>${h.bidsBefore[i] !== h.bids[i] ? h.bidsBefore[i] + '→' : ''}${h.bids[i]}</td><td>${h.tricks[i]}</td><td class="${h.delta[i] > 0 ? 'plus' : 'minus'}">${h.delta[i] > 0 ? '+' : ''}${h.delta[i]}</td><td><b>${h.totals[i]}</b></td></tr>`).join('');
-  openSheet(`<h3>Runde ${h.round} vorbei</h3><table><thead><tr><th>Spieler</th><th>Ansage</th><th>Stiche</th><th>Punkte</th><th>Gesamt</th></tr></thead><tbody>${rows}</tbody></table>
+  const pen = h.penPts && h.pen && h.pen.some((x) => x > 0);
+  const rows = st.players.map((p, i) => `<tr><td>${esc(p.name)}</td><td>${h.bidsBefore[i] !== h.bids[i] ? h.bidsBefore[i] + '→' : ''}${h.bids[i]}</td><td>${h.tricks[i]}</td>${pen ? `<td class="${h.pen[i] ? 'minus' : ''}">${h.pen[i] ? '−' + h.pen[i] * h.penPts : ''}</td>` : ''}<td class="${h.delta[i] > 0 ? 'plus' : 'minus'}">${h.delta[i] > 0 ? '+' : ''}${h.delta[i]}</td><td><b>${h.totals[i]}</b></td></tr>`).join('');
+  openSheet(`<h3>Runde ${h.round} vorbei</h3><table><thead><tr><th>Spieler</th><th>Ansage</th><th>Stiche</th>${pen ? '<th>Zeit</th>' : ''}<th>Punkte</th><th>Gesamt</th></tr></thead><tbody>${rows}</tbody></table>
     <button type="button" class="btn" data-close>Weiter</button>`);
 }
 
@@ -339,24 +369,14 @@ function showCardInfo(card) {
 }
 
 function openRules() {
-  const sp = ['DRA', 'FEE', 'WER', 'JON', 'BOM', 'WOL', 'GES', 'VAM', 'HEX'].map((c) => `<div class="sp">${cardEl(c)}<p>${esc(RULE_TEXT[c])}</p></div>`).join('');
-  openSheet(`<div class="rules"><h3>So wird gespielt</h3>
-    <p>Ziel: In jeder Runde genau so viele Stiche machen, wie du vorher ansagst.</p>
-    <h4>Ablauf einer Runde</h4>
-    <ul><li>Runde 1: jeder 1 Karte, Runde 2: 2 Karten, und so weiter. Bei 3 Spielern gibt es 20 Runden, bei 4 sind es 15, bei 5 sind es 12, bei 6 sind es 10.</li>
-    <li>Die nächste Karte vom Stapel bestimmt Trumpf. Zauberer, Drache, Werwolf, Jongleur, Wolke, Gestaltenwandler oder Vampir: Der Geber wählt die Farbe. Narr, Fee, Bombe oder Hexe: kein Trumpf.</li>
-    <li>Ansagen reihum, links vom Geber beginnend. ±1-Regel: Die Summe aller Ansagen darf nie genau der Kartenzahl entsprechen; der Geber sagt zuletzt an und wird eingeschränkt.</li>
-    <li>Wer links vom Geber sitzt, spielt aus. Die angespielte Farbe musst du bedienen, wenn du kannst. Zauberer, Narren und alle Sonderkarten darfst du immer spielen.</li></ul>
-    <h4>Wer gewinnt den Stich?</h4>
-    <ul><li>Der erste Zauberer, sonst der höchste Trumpf, sonst die höchste Karte der angespielten Farbe.</li>
-    <li>Wird ein Narr ausgespielt, bestimmt die nächste Zahlenkarte die Farbe. Liegen nur Narren im Stich, gewinnt der erste.</li></ul>
-    <h4>Punkte</h4><p>Richtig angesagt: 20 Punkte plus 10 pro Stich. Daneben: 10 Punkte Abzug pro Stich Abweichung.</p>
-    <h4>Sonderkarten</h4>${sp}
-    <p class="hint">Tipp: Halte eine Karte gedrückt, um ihre Regel zu sehen.</p></div>
-    <button type="button" class="btn" data-close>Schließen</button>`);
+  openSheet(rulesHTML(currentCfg(), cardEl) + '<button type="button" class="btn" data-close>Schließen</button>');
 }
 
 function versionSheet() {
+  if (room && room.versionOlder) {
+    openSheet('<h3>Ältere Partie</h3><p>Diese Partie lief mit einer älteren Version der App und kann nicht fortgesetzt werden. Der Spielleiter kann im Warteraum eine neue Partie starten.</p><button type="button" class="btn" data-close>Zum Warteraum</button>');
+    return;
+  }
   openSheet('<h3>Neue Version</h3><p>Dieses Spiel wurde mit einer neueren Version gestartet. Lade die App neu, dann geht es weiter.</p><button type="button" class="btn" id="reloadBtn">Neu laden</button>', (sh) => {
     sh.querySelector('#reloadBtn').addEventListener('click', () => location.reload());
   });

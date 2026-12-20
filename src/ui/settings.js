@@ -1,0 +1,100 @@
+// Einstellungen (Blatt „Regeln einstellen“) und Regeltexte passend zur Konfiguration.
+import { EDITIONS, TIMER_STEPS, normalizeCfg, numRoundsFor } from '../config.js';
+import { EDITION_SPECIALS } from '../cards.js';
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const opt = (k, v, cur, title, sub = '') => `<button type="button" class="${String(cur) === String(v) ? 'on' : ''}" data-k="${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</button>`;
+
+export function cfgFormHTML(c) {
+  const sp = (e) => EDITION_SPECIALS[e].length;
+  const hasWolke = EDITION_SPECIALS[c.edition].includes('WOL');
+  let h = '<h3>Regeln einstellen</h3><div class="cfg">';
+  h += `<section><h4>Ausgabe</h4><div class="seg four">${['klassik', 'j20', 'j25', 'j30'].map((e) => opt('edition', e, c.edition, EDITIONS[e].name, e === 'klassik' ? 'ohne Sonderkarten' : sp(e) + ' Sonderkarten')).join('')}</div></section>`;
+  h += '<section><h4>Ansagen</h4><div class="opts">';
+  h += opt('bid', 'pm1', c.bid, 'Reihum mit ±1-Regel', 'Die Summe aller Ansagen darf nicht genau aufgehen. Der Geber sagt zuletzt an und wird eingeschränkt.');
+  if (c.bid === 'pm1') h += `<label class="inline">gilt ab Runde <select data-k="pm1From">${Array.from({ length: 20 }, (_, i) => `<option value="${i + 1}" ${c.pm1From === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>`;
+  h += opt('bid', 'free', c.bid, 'Reihum ohne Einschränkung', 'Jeder darf ansagen, was er will.');
+  h += opt('bid', 'hidden', c.bid, 'Verdeckt: alle gleichzeitig', 'Alle wählen gleichzeitig. Aufgedeckt wird, sobald alle angesagt haben.');
+  h += opt('bid', 'secret', c.bid, 'Geheim', 'Alle wählen gleichzeitig. Aufgedeckt wird erst am Ende der Runde.');
+  h += '</div></section>';
+  if (c.edition === 'klassik') {
+    h += '<section><h4>Variante</h4><div class="opts">';
+    h += opt('variant', 'normal', c.variant, 'Normal');
+    h += opt('variant', 'hellsehen', c.variant, 'Hellsehen', 'In Runde 1 siehst du die Karten der anderen, aber nicht deine eigene.');
+    h += opt('variant', 'einfarbig', c.variant, 'Einfarbig', 'Nur 3–4 Personen. Jeder spielt eine eigene Farbe mit Zauberer und Narr, ohne Trumpf, 12 Runden ab 4 Karten.');
+    h += opt('variant', 'maximus', c.variant, 'Wizard Maximus', '5 Runden, jede mit allen 60 Karten. Trumpf: Blau, Rot, Grün, Gelb, dann keiner.');
+    h += '</div></section>';
+  }
+  if (hasWolke) h += `<section><h4>Wolke</h4><div class="seg two">${opt('wolke', 'trick', c.wolke, 'Sofort nach dem Stich')}${opt('wolke', 'end', c.wolke, 'Am Rundenende')}</div></section>`;
+  h += `<section><h4>Zugzeit</h4><div class="seg seven">${TIMER_STEPS.map((s) => opt('timer.sec', s, c.timer.sec, s ? s + ' s' : 'Aus')).join('')}</div>`;
+  if (c.timer.sec) {
+    h += `<div class="seg two">${opt('timer.mode', 'auto', c.timer.mode, 'Dann spielt der Computer')}${opt('timer.mode', 'penalty', c.timer.mode, 'Punktabzug')}</div>`;
+    if (c.timer.mode === 'penalty') h += `<div class="stepper"><button type="button" data-k="timer.pen" data-v="-5" aria-label="weniger">−</button><span><b>${c.timer.pen}</b> Punkte je Überschreitung</span><button type="button" data-k="timer.pen" data-v="+5" aria-label="mehr">+</button></div><p class="hint">Nach 3 Überschreitungen in einem Zug spielt der Computer.</p>`;
+  }
+  h += '</section></div><div class="choice"><button type="button" data-close>Abbrechen</button><button type="button" id="cfgSave">Übernehmen</button></div>';
+  return h;
+}
+
+// Ein Klick im Formular: neue (normalisierte) Konfiguration.
+export function applyCfgInput(c, k, v) {
+  const d = JSON.parse(JSON.stringify(c));
+  if (k === 'timer.sec') d.timer.sec = Number(v);
+  else if (k === 'timer.mode') d.timer.mode = v;
+  else if (k === 'timer.pen') d.timer.pen = d.timer.pen + Number(v);
+  else if (k === 'pm1From') d.pm1From = Number(v);
+  else if (k === 'edition') { d.edition = v; delete d.wolke; }
+  else d[k] = v;
+  return normalizeCfg(d);
+}
+
+export function specialText(id, cfg) {
+  const T = {
+    DRA: 'Drache: Höchste Karte im Spiel, schlägt sogar jeden Zauberer. Nur wenn die Fee im selben Stich liegt, gewinnt die Fee.',
+    FEE: 'Fee: Noch niedriger als ein Narr. Liegt aber der Drache im selben Stich, gewinnt die Fee.',
+    WER: 'Werwolf: Wer ihn bekommt, tauscht ihn vor den Ansagen gegen die Trumpfkarte und bestimmt Trumpf oder „kein Trumpf“.',
+    JON: 'Jongleur: Zählt 7½ in einer Farbe, die du beim Ausspielen wählst. Nach dem Stich gibt jeder eine Karte nach links (nicht im letzten Stich der Runde).',
+    BOM: 'Bombe: Den Stich bekommt niemand, er zählt für keine Ansage. Wer ihn sonst bekommen hätte, spielt als Nächstes aus.',
+    WOL: cfg && cfg.wolke === 'trick'
+      ? 'Wolke: Zählt 9¾ in einer Farbe, die du beim Ausspielen wählst. Wer den Stich gewinnt, ändert sofort seine Ansage um 1 nach oben oder unten. Liegt eine Bombe im Stich, passiert nichts.'
+      : 'Wolke: Zählt 9¾ in einer Farbe, die du beim Ausspielen wählst. Wer den Stich gewinnt, ändert am Rundenende seine Ansage um 1 nach oben oder unten. Liegt eine Bombe im Stich, passiert nichts.',
+    GES: 'Gestaltenwandler: Du sagst beim Ausspielen, ob er als Zauberer oder als Narr zählt.',
+    VAM: 'Vampir: Wird zu einer Kopie der Trumpfkarte, mit allen ihren Effekten. Liegt dort der Werwolf, wird sofort eine neue Trumpfkarte aufgedeckt, die ab diesem Stich gilt.',
+    HEX: 'Hexe: Niedrigste Karte. Nach dem Stich legst du genau eine Handkarte in den Stich und nimmst dir dafür eine andere Karte daraus (nicht die Hexe).',
+  };
+  return T[id];
+}
+
+const BID_TEXT = {
+  pm1: (c) => `Ansagen reihum, links vom Geber beginnend. ±1-Regel${c.pm1From > 1 ? ' ab Runde ' + c.pm1From : ''}: Die Summe aller Ansagen darf nicht genau der Kartenzahl entsprechen; der Geber sagt zuletzt an und wird eingeschränkt.`,
+  free: () => 'Ansagen reihum, links vom Geber beginnend. Jeder darf ansagen, was er will.',
+  hidden: () => 'Alle sagen gleichzeitig an, ohne die anderen zu sehen. Aufgedeckt wird, sobald alle angesagt haben.',
+  secret: () => 'Alle sagen gleichzeitig an. Die Ansagen bleiben geheim und werden erst am Ende der Runde aufgedeckt.',
+};
+
+// Regeltext als HTML. cardEl liefert eine Kartengrafik (aus table.js), damit hier kein DOM-Code nötig ist.
+export function rulesHTML(cfg, cardEl) {
+  const c = normalizeCfg(cfg);
+  const specials = EDITION_SPECIALS[c.edition];
+  const rounds = [3, 4, 5, 6].map((n) => `${n} Spielern ${numRoundsFor(c, n)}`);
+  let h = `<div class="rules"><h3>So wird gespielt</h3><p class="hint">${esc(EDITIONS[c.edition].name)}${c.variant !== 'normal' ? ', Variante ' + { hellsehen: 'Hellsehen', einfarbig: 'Einfarbig', maximus: 'Wizard Maximus' }[c.variant] : ''}</p>
+    <p>Ziel: In jeder Runde genau so viele Stiche machen, wie du vorher ansagst.</p><h4>Ablauf einer Runde</h4><ul>`;
+  if (c.variant === 'maximus') {
+    h += '<li>Es gibt 5 Runden. In jeder Runde werden alle 60 Karten verteilt.</li><li>Trumpf ist fest: Runde 1 Blau, Runde 2 Rot, Runde 3 Grün, Runde 4 Gelb, Runde 5 kein Trumpf.</li>';
+  } else if (c.variant === 'einfarbig') {
+    h += '<li>Nur für 3 oder 4 Personen. Jeder hat einen eigenen Stapel: eine Farbe von 1 bis 13 plus einen Zauberer und einen Narren. Bei 3 Personen bleibt eine Farbe draußen.</li><li>Runde 1: jeder zieht 4 Karten, jede Runde eine mehr, insgesamt 12 Runden.</li><li>Kein Trumpf, kein Bedienen: Jeder darf jede Karte spielen.</li>';
+  } else {
+    h += `<li>Runde 1: jeder 1 Karte, Runde 2: 2 Karten, und so weiter. Bei ${rounds.slice(0, 3).join(', bei ')} und bei ${rounds[3]} Runden.</li>`;
+    h += `<li>Die nächste Karte vom Stapel bestimmt Trumpf. ${specials.length ? 'Zauberer, Drache, Werwolf, Jongleur, Wolke, Gestaltenwandler oder Vampir: Der Geber wählt die Farbe. Narr, Fee, Bombe oder Hexe: kein Trumpf.' : 'Zauberer: Der Geber wählt die Farbe. Narr: kein Trumpf.'} Ist keine Karte mehr übrig, gibt es keinen Trumpf.</li>`;
+    if (c.variant === 'hellsehen') h += '<li>Hellsehen: In Runde 1 hältst du deine Karte „an die Stirn“. Du siehst die Karten der anderen, aber nicht deine eigene, und spielst sie blind.</li>';
+  }
+  h += `<li>${BID_TEXT[c.bid](c)}</li>`;
+  h += c.variant === 'einfarbig'
+    ? '<li>Wer links vom Geber sitzt, spielt aus.</li></ul><h4>Wer gewinnt den Stich?</h4><ul><li>Der erste Zauberer, sonst der höchste Wert, egal welche Farbe. Bei gleichem Wert gewinnt die zuerst gespielte Karte.</li><li>Liegen nur Narren im Stich, gewinnt der erste Narr.</li></ul>'
+    : `<li>Wer links vom Geber sitzt, spielt aus. Die angespielte Farbe musst du bedienen, wenn du kannst. Zauberer, Narren${specials.length ? ' und alle Sonderkarten' : ''} darfst du immer spielen.</li></ul><h4>Wer gewinnt den Stich?</h4><ul><li>Der erste Zauberer, sonst der höchste Trumpf, sonst die höchste Karte der angespielten Farbe.</li><li>Wird ein Narr ausgespielt, bestimmt die nächste Zahlenkarte die Farbe. Liegen nur Narren im Stich, gewinnt der erste.</li></ul>`;
+  h += '<h4>Punkte</h4><p>Richtig angesagt: 20 Punkte plus 10 pro Stich. Daneben: 10 Punkte Abzug pro Stich Abweichung.</p>';
+  if (c.timer.sec) h += `<h4>Zugzeit</h4><p>Für jeden Zug hast du ${c.timer.sec} Sekunden. ${c.timer.mode === 'auto' ? 'Danach spielt der Computer diesen Zug für dich.' : `Danach gibt es ${c.timer.pen} Punkte Abzug und die Zeit beginnt von vorn. Nach 3 Überschreitungen in einem Zug spielt der Computer.`} Wer nicht in der App ist, wird nach Ablauf vom Computer vertreten.</p>`;
+  if (specials.length) h += `<h4>Sonderkarten</h4>${specials.map((id) => `<div class="sp">${cardEl(id)}<p>${esc(specialText(id, c))}</p></div>`).join('')}`;
+  h += '<p class="hint">Tipp: Halte eine Karte gedrückt, um ihre Regel zu sehen.</p></div>';
+  return h;
+}
