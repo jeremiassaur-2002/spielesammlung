@@ -551,3 +551,32 @@ test('Hellsehen: nur Runde 1 wird blind gespielt', () => {
   while (s.round === 1) s = applyAction(s, anyAction(s, 2));
   assert.equal(s.blind, false);
 });
+
+// ---------- Paket 2: Zeitstrafen ----------
+test('Zugzeit mit Punktabzug: late zählt pro Runde, Abzug = late × Punkte', () => {
+  const opts = { bid: 'free', timer: { sec: 30, mode: 'penalty', pen: 10 } };
+  let s = fixed(3, [['b1'], ['b2'], ['b3']], ['g7', ...rest('b1', 'b2', 'b3', 'g7')], { dealer: 0, opts });
+  s = act(s, { t: 'bid', seat: 1, n: 0, late: 1 });
+  assert.deepEqual(s.pen, [0, 1, 0], 'laufender Abzug sichtbar');
+  s = act(s, { t: 'bid', seat: 2, n: 1, auto: true });
+  s = act(s, { t: 'bid', seat: 0, n: 0 });
+  s = act(s, { t: 'play', seat: 1, card: 'b2', late: 2 });
+  s = act(s, { t: 'play', seat: 2, card: 'b3' });
+  s = act(s, { t: 'play', seat: 0, card: 'b1' });
+  const h = s.history[0];
+  assert.deepEqual(h.pen, [0, 3, 0]);
+  assert.equal(h.penPts, 10);
+  assert.deepEqual(h.delta, [20, -10, 30]);
+  assert.deepEqual(s.pen, [0, 0, 0], 'neue Runde ohne Abzug');
+});
+
+test('Zugzeit „Computer spielt“: late wird nicht abgezogen; ungültige late-Werte werden abgelehnt', () => {
+  let s = fixed(3, [['b1'], ['b2'], ['b3']], ['g7', ...rest('b1', 'b2', 'b3', 'g7')], { dealer: 0, opts: { bid: 'free', timer: { sec: 30, mode: 'auto', pen: 10 } } });
+  for (const late of [-1, 1.5, 100, '2']) assert.throws(() => act(s, { t: 'bid', seat: 1, n: 0, late }), /Zeit/);
+  s = act(s, { t: 'bid', seat: 1, n: 0, late: 2 });
+  s = act(s, { t: 'bid', seat: 2, n: 1 });
+  s = act(s, { t: 'bid', seat: 0, n: 0 });
+  s = playRound(s, [[1, 'b2'], [2, 'b3'], [0, 'b1']]);
+  assert.deepEqual(s.history[0].delta, [20, 20, 30]);
+  assert.equal(s.history[0].penPts, 0);
+});

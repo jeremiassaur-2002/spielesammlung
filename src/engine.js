@@ -29,7 +29,7 @@ export function createGame({ seed, players, options = {} }) {
     dealer: (seed >>> 0) % n,
     phase: 'deal',
     hands: [], deck: [], trumpCard: null, trumpSuit: null, aside: [],
-    bids: [], tricks: [], taken: [], voidPile: [], wolkeCount: [],
+    bids: [], tricks: [], taken: [], voidPile: [], wolkeCount: [], pen: [],
     trick: null, done: null, lastTrick: null, turn: null, pending: null,
     history: [], scores: Array(n).fill(0),
     actionCount: 0, events: [],
@@ -93,6 +93,7 @@ function setup(s, hands, deck, o) {
   s.taken = Array.from({ length: n }, () => []);
   s.voidPile = [];
   s.wolkeCount = Array(n).fill(0);
+  s.pen = Array(n).fill(0);
   s.trick = { leader: (s.dealer + 1) % n, plays: [] };
   s.done = null; s.lastTrick = null; s.pending = null; s.bidsAt = null;
   s.events.push({ e: 'deal', round: s.round, dealer: s.dealer, trumpCard: s.trumpCard });
@@ -277,9 +278,14 @@ export function slotFor(s, seat) {
 export function applyAction(s0, a) {
   const L = legal(s0);
   if (!a || L.seat === null || a.seat !== L.seat) throw new RuleError('Nicht am Zug');
+  if (a.late !== undefined && (!Number.isInteger(a.late) || a.late < 0 || a.late > 99)) throw new RuleError('Ungültige Zeitüberschreitung');
   const s = clone(s0);
   s.events = [];
   const n = s.players.length;
+  if (a.late) {
+    s.pen[a.seat] += a.late;
+    s.events.push({ e: 'late', seat: a.seat, n: a.late });
+  }
   switch (a.t) {
     case 'trump': {
       if (L.phase !== 'trump') throw new RuleError('Gerade keine Trumpfwahl');
@@ -462,9 +468,10 @@ function endRound(s) {
 function scoreRound(s) {
   const n = s.players.length;
   const before = s.bidsAt ? s.bidsAt.slice() : s.bids.slice();
-  const delta = s.bids.map((b, i) => (b === s.tricks[i] ? 20 + 10 * b : -10 * Math.abs(b - s.tricks[i])));
+  const penPts = s.opts.timer.mode === 'penalty' ? s.opts.timer.pen : 0;
+  const delta = s.bids.map((b, i) => (b === s.tricks[i] ? 20 + 10 * b : -10 * Math.abs(b - s.tricks[i])) - s.pen[i] * penPts);
   s.scores = s.scores.map((x, i) => x + delta[i]);
-  s.history.push({ round: s.round, dealer: s.dealer, trumpSuit: s.trumpSuit, bids: s.bids.slice(), bidsBefore: before, tricks: s.tricks.slice(), delta, totals: s.scores.slice() });
+  s.history.push({ round: s.round, dealer: s.dealer, trumpSuit: s.trumpSuit, bids: s.bids.slice(), bidsBefore: before, tricks: s.tricks.slice(), pen: s.pen.slice(), penPts, delta, totals: s.scores.slice() });
   s.events.push({ e: 'roundEnd', round: s.round, delta });
   s.pending = null;
   if (s.round >= s.numRounds) { s.phase = 'over'; s.turn = null; s.events.push({ e: 'gameOver' }); return; }
