@@ -74,7 +74,7 @@ function setup(s, hands, deck) {
   s.voidPile = [];
   s.wolkeCount = Array(n).fill(0);
   s.trick = { leader: (s.dealer + 1) % n, plays: [] };
-  s.done = null; s.lastTrick = null; s.pending = null;
+  s.done = null; s.lastTrick = null; s.pending = null; s.bidsAt = null;
   s.events.push({ e: 'deal', round: s.round, dealer: s.dealer, trumpCard: s.trumpCard });
   const holder = s.hands.findIndex((h) => h.includes('WER'));
   if (holder >= 0) {
@@ -108,6 +108,7 @@ function beginBidding(s) {
 }
 
 function beginPlay(s) {
+  s.bidsAt = s.bids.slice();
   s.phase = 'play';
   s.turn = (s.dealer + 1) % s.players.length;
   s.trick = { leader: s.turn, plays: [] };
@@ -219,7 +220,7 @@ export function legal(s) {
       return { phase: 'hexe', seat: h.seat, give: s.hands[h.seat].slice(), take: s.done.cards.filter((c) => c !== h.card) };
     }
     case 'wolke': {
-      const seat = s.pending.queue[0];
+      const seat = s.pending.wolkeQueue ? s.pending.wolkeQueue[0] : s.pending.queue[0];
       return { phase: 'wolke', seat, wolke: s.bids[seat] > 0 ? [1, -1] : [1] };
     }
     default: return { phase: s.phase, seat: null };
@@ -337,13 +338,12 @@ export function applyAction(s0, a) {
     }
     case 'hexe': {
       if (L.phase !== 'hexe' || !L.give.includes(a.give)) throw new RuleError('Diese Karte kannst du nicht hineinlegen');
-      if (a.take !== a.give && !L.take.includes(a.take)) throw new RuleError('Diese Karte kannst du nicht nehmen');
-      if (a.take !== a.give) {
-        remove(s.hands[a.seat], a.give);
-        s.done.cards.push(a.give);
-        remove(s.done.cards, a.take);
-        s.hands[a.seat].push(a.take);
-      }
+      // Genau ein Tausch: eine Handkarte hinein, eine andere Karte (nicht die Hexe) heraus.
+      if (!L.take.includes(a.take)) throw new RuleError('Diese Karte kannst du nicht nehmen');
+      remove(s.hands[a.seat], a.give);
+      s.done.cards.push(a.give);
+      remove(s.done.cards, a.take);
+      s.hands[a.seat].push(a.take);
       s.events.push({ e: 'hexe', seat: a.seat, give: a.give, take: a.take });
       s.pending.hexQueue.shift();
       continueAfterTrick(s);
@@ -353,6 +353,12 @@ export function applyAction(s0, a) {
       if (L.phase !== 'wolke' || !L.wolke.includes(a.d)) throw new RuleError('Ungültige Änderung');
       s.bids[a.seat] += a.d;
       s.events.push({ e: 'wolke', seat: a.seat, d: a.d, bid: s.bids[a.seat] });
+      if (s.pending.wolkeQueue) {
+        // Wolke „sofort nach dem Stich“: danach geht es mit Jongleur/Hexe/nächstem Stich weiter.
+        s.pending.wolkeQueue.shift();
+        continueAfterTrick(s);
+        break;
+      }
       s.pending.queue.shift();
       if (s.pending.queue.length) s.turn = s.pending.queue[0]; else scoreRound(s);
       break;
@@ -380,18 +386,20 @@ function resolveTrick(s) {
   const jon = plays.filter((p) => p.eff.fx === 'jon').length;
   const hexQueue = plays.filter((p) => p.eff.fx === 'hex').map((p) => ({ seat: p.seat, card: p.card }));
   const last = s.hands.every((h) => h.length === 0);
-  if (!bomb) { s.tricks[w]++; if (wolke) s.wolkeCount[w] += wolke; }
+  const wolkeNow = !bomb && wolke > 0 && s.opts.wolke === 'trick';
+  if (!bomb) { s.tricks[w]++; if (wolke && !wolkeNow) s.wolkeCount[w] += wolke; }
   s.done = { cards: plays.map((p) => p.card), winner: bomb ? null : w, next: w, bomb };
   s.lastTrick = { plays: clone(plays), winner: bomb ? null : w, next: w, bomb };
-  s.events.push({ e: 'trick', plays: clone(plays), winner: bomb ? null : w, next: w, bomb, wolke: !bomb && wolke > 0, jongleur: jon > 0 && !last });
+  s.events.push({ e: 'trick', plays: clone(plays), winner: bomb ? null : w, next: w, bomb, wolke: !bomb && wolke > 0, wolkeNow, jongleur: jon > 0 && !last });
   s.trick = { leader: w, plays: [] };
-  s.pending = { jonLeft: last ? 0 : jon, hexQueue };
+  s.pending = { jonLeft: last ? 0 : jon, hexQueue, wolkeQueue: wolkeNow ? Array(wolke).fill(w) : [] };
   continueAfterTrick(s);
 }
 
 function continueAfterTrick(s) {
   const n = s.players.length;
   const p = s.pending;
+  if (p.wolkeQueue && p.wolkeQueue.length) { s.phase = 'wolke'; s.turn = p.wolkeQueue[0]; return; }
   if (p.jonLeft > 0) {
     p.order = Array.from({ length: n }, (_, i) => i);
     p.idx = 0; p.passes = {};
@@ -414,13 +422,13 @@ function endRound(s) {
     const seat = (s.dealer + k) % n;
     for (let j = 0; j < s.wolkeCount[seat]; j++) queue.push(seat);
   }
-  if (queue.length) { s.phase = 'wolke'; s.turn = queue[0]; s.pending = { queue, before: s.bids.slice() }; return; }
+  if (queue.length) { s.phase = 'wolke'; s.turn = queue[0]; s.pending = { queue }; return; }
   scoreRound(s);
 }
 
 function scoreRound(s) {
   const n = s.players.length;
-  const before = s.pending && s.pending.before ? s.pending.before : s.bids.slice();
+  const before = s.bidsAt ? s.bidsAt.slice() : s.bids.slice();
   const delta = s.bids.map((b, i) => (b === s.tricks[i] ? 20 + 10 * b : -10 * Math.abs(b - s.tricks[i])));
   s.scores = s.scores.map((x, i) => x + delta[i]);
   s.history.push({ round: s.round, dealer: s.dealer, trumpSuit: s.trumpSuit, bids: s.bids.slice(), bidsBefore: before, tricks: s.tricks.slice(), delta, totals: s.scores.slice() });

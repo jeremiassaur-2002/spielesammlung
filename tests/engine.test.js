@@ -271,13 +271,15 @@ test('Hexe: after the trick the Hexe player puts a hand card in and takes any tr
   assert.equal(legal(s).seat, 1, 'trick winner leads next');
 });
 
-test('Hexe may skip the swap by taking back the card she put in: hand sizes stay equal', () => {
+test('Hexe: genau ein Tausch – die eigene hineingelegte Karte zurückzunehmen ist nicht erlaubt', () => {
   let s = fixed(3, [['HEX', 'b1', 'b4'], ['Z1', 'b2', 'b5'], ['g3', 'b3', 'b6']], ['y5', ...rest('HEX', 'b1', 'b4', 'Z1', 'b2', 'b5', 'g3', 'b3', 'b6', 'y5')], { dealer: 2 });
   s = bidAll(s, [1, 1, 0]);
   s = playRound(s, [[0, 'HEX'], [1, 'Z1'], [2, 'g3']]);
-  s = act(s, { t: 'hexe', seat: 0, give: 'b1', take: 'b1' });
+  assert.throws(() => act(s, { t: 'hexe', seat: 0, give: 'b1', take: 'b1' }), /nehmen/);
+  assert.throws(() => act(s, { t: 'hexe', seat: 0, give: 'b1', take: 'HEX' }), /nehmen/);
+  s = act(s, { t: 'hexe', seat: 0, give: 'b1', take: 'g3' });
   assert.deepEqual(s.hands.map((h) => h.length), [2, 2, 2]);
-  assert.ok(s.hands[0].includes('b1'));
+  assert.ok(s.hands[0].includes('g3') && !s.hands[0].includes('b1'));
   assert.equal(countCards(s), 69);
 });
 
@@ -456,4 +458,37 @@ test('geheime Ansage nutzt dieselben gleichzeitigen Slots; Jongleur-Phase meldet
   j = playRound(j, [[0, 'JON', { suit: 'g' }], [1, 'g2'], [2, 'g3']]);
   assert.equal(legal(j).phase, 'pass');
   assert.deepEqual(legal(j).multi, legal(j).passSeats);
+});
+
+test('Wolke sofort: der Gewinner ändert seine Ansage direkt nach dem Stich, am Rundenende nichts mehr', () => {
+  let s = fixed(3, [['WOL', 'b5'], ['g2', 'b6'], ['g3', 'b7']], ['y5', ...rest('WOL', 'b5', 'g2', 'b6', 'g3', 'b7', 'y5')], { dealer: 2, opts: { wolke: 'trick' } });
+  s = bidAll(s, [2, 0, 1]);
+  s = playRound(s, [[0, 'WOL', { suit: 'g' }], [1, 'g2'], [2, 'g3']]);
+  let L = legal(s);
+  assert.equal(L.phase, 'wolke');
+  assert.equal(L.seat, 0);
+  assert.deepEqual(L.wolke.slice().sort(), [-1, 1]);
+  s = act(s, { t: 'wolke', seat: 0, d: -1 });
+  assert.equal(s.bids[0], 1, 'neue Ansage gilt sofort');
+  L = legal(s);
+  assert.equal(L.phase, 'play');
+  assert.equal(L.seat, 0, 'der Gewinner spielt aus');
+  s = playRound(s, [[0, 'b5'], [1, 'b6'], [2, 'b7']]);
+  assert.equal(s.history.length, 1, 'Runde ohne weitere Wolke-Phase gewertet');
+  assert.equal(s.history[0].bids[0], 1);
+  assert.equal(s.history[0].bidsBefore[0], 2);
+  assert.equal(s.history[0].delta[0], 30);
+});
+
+test('Wolke sofort: mit Bombe keine Änderung; Wolke vor Jongleur-Weitergabe', () => {
+  let b = fixed(3, [['WOL', 'b1'], ['BOM', 'b2'], ['g3', 'b3']], ['y5', ...rest('WOL', 'b1', 'BOM', 'b2', 'g3', 'b3', 'y5')], { dealer: 2, opts: { wolke: 'trick' } });
+  b = bidAll(b, [1, 0, 0]);
+  b = playRound(b, [[0, 'WOL', { suit: 'g' }], [1, 'BOM'], [2, 'g3']]);
+  assert.equal(legal(b).phase, 'play');
+  let j = fixed(3, [['WOL', 'b5'], ['JON', 'b6'], ['g3', 'b7']], ['y5', ...rest('WOL', 'b5', 'JON', 'b6', 'g3', 'b7', 'y5')], { dealer: 2, opts: { wolke: 'trick' } });
+  j = bidAll(j, [1, 0, 0]);
+  j = playRound(j, [[0, 'WOL', { suit: 'g' }], [1, 'JON', { suit: 'g' }], [2, 'g3']]);
+  assert.equal(legal(j).phase, 'wolke');
+  j = act(j, { t: 'wolke', seat: 0, d: 1 });
+  assert.equal(legal(j).phase, 'pass');
 });

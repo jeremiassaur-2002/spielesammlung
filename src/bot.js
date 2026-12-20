@@ -189,10 +189,10 @@ export function botAction(s, seat) {
       return { t: 'pass', seat, card: sorted[0] };
     }
     case 'hexe': {
+      // Genau ein Tausch: schwächste (bzw. stärkste) Handkarte hinein, beste passende Stichkarte heraus.
       const give = byPower(s, L.give, need > 0 ? 1 : -1)[0];
       const take = byPower(s, L.take, need > 0 ? -1 : 1)[0];
-      const better = need > 0 ? cardPower(s, take) > cardPower(s, give) : cardPower(s, take) < cardPower(s, give);
-      return { t: 'hexe', seat, give, take: take && better ? take : give };
+      return { t: 'hexe', seat, give, take };
     }
     case 'wolke': {
       const opts = L.wolke.slice().sort((a, b) => Math.abs(s.bids[seat] + a - s.tricks[seat]) - Math.abs(s.bids[seat] + b - s.tricks[seat]) || b - a);
