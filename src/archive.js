@@ -1,5 +1,6 @@
 // Spielarchiv: beendete Partien zum Nachschauen (rein; Speichern übernimmt die Oberfläche).
 import { createGame, applyAction, ENGINE_VERSION, REPLAYABLE } from './game.js';
+import { playerEntry } from './levels.js';
 
 export function makeEntry({ gameId, seed, cfg, roster, mySeat, log, state, ts = Date.now() }) {
   const totals = state.scores.slice();
@@ -7,7 +8,7 @@ export function makeEntry({ gameId, seed, cfg, roster, mySeat, log, state, ts = 
   const best = state.kind === 'extreme' ? Math.min(...totals) : Math.max(...totals);
   return {
     id: gameId, ts, v: ENGINE_VERSION, seed, cfg, mySeat,
-    roster: roster.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot })),
+    roster: roster.map(playerEntry),
     log: log.slice(),
     history: state.history.map((h) => ({ ...h })),
     totals,

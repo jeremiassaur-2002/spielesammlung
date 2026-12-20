@@ -3,6 +3,7 @@
 import { SUITS, cardInfo, deckFor, BASE_DECK } from './cards.js';
 import { hash32, makeRng, shuffle } from './rng.js';
 import { normalizeCfg, numRoundsFor } from './config.js';
+import { playerEntry } from './levels.js';
 
 export const ENGINE_VERSION = 'zst-2.2.0';
 
@@ -20,7 +21,7 @@ export function createGame({ seed, players, options = {} }) {
   const s = {
     v: ENGINE_VERSION,
     seed: seed >>> 0,
-    players: players.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot })),
+    players: players.map(playerEntry),
     opts,
     numRounds: numRoundsFor(opts, n),
     handSize: 0,

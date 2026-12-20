@@ -76,3 +76,9 @@ test('Archiv: Wizard-Partien der Version 2.0.0 bleiben nachspielbar, fremde Vers
   assert.ok(tricksOf({ ...e, v: 'zst-2.0.0' }));
   assert.equal(tricksOf({ ...e, v: 'zst-1.0.0' }), null);
 });
+
+test('Archiv-Kader behält die Stufe der Computer', () => {
+  const r = [{ id: 'h', name: 'Ich', bot: false }, { id: 'a', name: 'A', bot: true, lvl: 'experte' }, { id: 'b', name: 'B', bot: true }];
+  const e = makeEntry({ gameId: 'y', seed: 1, cfg: {}, roster: r, mySeat: 0, log: [], state: { scores: [1, 2, 3], history: [] }, ts: 1 });
+  assert.deepEqual(e.roster, [{ id: 'h', name: 'Ich', bot: false }, { id: 'a', name: 'A', bot: true, lvl: 'experte' }, { id: 'b', name: 'B', bot: true, lvl: 'mittel' }]);
+});

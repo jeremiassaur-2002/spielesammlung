@@ -3,6 +3,7 @@
 import { X_SUITS, xDeck, xMaxValue } from './cards.js';
 import { hash32, makeRng, shuffle } from './rng.js';
 import { normalizeCfg, numRoundsFor } from './config.js';
+import { playerEntry } from './levels.js';
 import { ENGINE_VERSION, RuleError } from './engine.js';
 
 export const CHIP_COLORS = X_SUITS;
@@ -57,7 +58,7 @@ export function createGame({ seed, players, options = {} }) {
     v: ENGINE_VERSION,
     kind: 'extreme',
     seed: seed >>> 0,
-    players: players.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot })),
+    players: players.map(playerEntry),
     opts,
     numRounds: numRoundsFor(opts, n),
     maxValue: xMaxValue(n),

@@ -1,5 +1,6 @@
 // Spiel-Einstellungen des Spielleiters (rein, ohne Netz). Engine und Oberfläche nutzen dieselbe Normalisierung.
 import { EDITION_SPECIALS } from './cards.js';
+import { LEVEL_NAMES, normalizeLevel } from './levels.js';
 
 export const EDITIONS = {
   klassik: { name: 'Klassik', short: 'Klassik' },
@@ -12,7 +13,7 @@ export const VARIANTS = ['normal', 'hellsehen', 'einfarbig', 'maximus'];
 export const TIMER_STEPS = [0, 15, 30, 45, 60, 90, 120];
 
 export const DEFAULT_CFG = Object.freeze({
-  game: 'wizard', edition: 'j30', bid: 'pm1', pm1From: 1, variant: 'normal', wolke: 'trick', xLong: false, xBase: 4,
+  game: 'wizard', edition: 'j30', bid: 'pm1', pm1From: 1, variant: 'normal', wolke: 'trick', xLong: false, xBase: 4, standIn: 'mittel',
   timer: Object.freeze({ sec: 0, mode: 'auto', pen: 10 }),
 });
 // Wizard Extreme: Runden je Personenzahl (lange Partie doppelt, nur 4–5 Personen).
@@ -49,7 +50,7 @@ export function normalizeCfg(raw, n) {
     pen: game === 'extreme' ? int(t.pen, 1, 10, 2) : Math.max(5, Math.min(50, Math.round(int(t.pen, 0, 1000, 10) / 5) * 5)),
   };
   const xLong = !!r.xLong && !(n && n < 4);
-  const cfg = { game, edition, bid, pm1From: int(r.pm1From, 1, 20, 1), variant, wolke, xLong, xBase: r.xBase === 5 ? 5 : 4, timer };
+  const cfg = { game, edition, bid, pm1From: int(r.pm1From, 1, 20, 1), variant, wolke, xLong, xBase: r.xBase === 5 ? 5 : 4, standIn: normalizeLevel(r.standIn), timer };
   if (n) cfg.pm1From = Math.min(cfg.pm1From, numRoundsFor(cfg, n));
   return cfg;
 }
@@ -70,6 +71,7 @@ export function cfgChips(cfg) {
   if (cfg.game === 'extreme') {
     const out = ['Wizard Extreme', cfg.xLong ? 'Lange Partie' : 'Normale Länge', `Schwarzer Magier: ${cfg.xBase}`];
     if (cfg.timer.sec) out.push(cfg.timer.mode === 'auto' ? `${cfg.timer.sec} s Zugzeit, dann Computer` : `${cfg.timer.sec} s Zugzeit, +${cfg.timer.pen} Strafpunkte je Überschreitung`);
+    out.push(`Vertretung: ${LEVEL_NAMES[cfg.standIn]}`);
     out.push('3–5 Spieler');
     return out;
   }
@@ -84,6 +86,7 @@ export function cfgChips(cfg) {
   if (cfg.bid === 'secret') out.push('Geheime Ansage');
   if ((EDITION_SPECIALS[cfg.edition] || []).includes('WOL')) out.push(cfg.wolke === 'trick' ? 'Wolke sofort' : 'Wolke am Rundenende');
   if (cfg.timer.sec) out.push(cfg.timer.mode === 'auto' ? `${cfg.timer.sec} s Zugzeit, dann Computer` : `${cfg.timer.sec} s Zugzeit, −${cfg.timer.pen} je Überschreitung`);
+  out.push(`Vertretung: ${LEVEL_NAMES[cfg.standIn]}`);
   out.push(cfg.variant === 'einfarbig' ? '3–4 Spieler' : '3–6 Spieler');
   return out;
 }

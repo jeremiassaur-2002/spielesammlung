@@ -6,7 +6,7 @@ import { cfgFormHTML, applyCfgInput } from '../src/ui/settings.js';
 
 test('normalizeCfg: Standard ist 30 Jahre, ±1 ab Runde 1, Wolke sofort, ohne Zugzeit', () => {
   assert.deepEqual(normalizeCfg(), DEFAULT_CFG);
-  assert.deepEqual(DEFAULT_CFG, { game: 'wizard', edition: 'j30', bid: 'pm1', pm1From: 1, variant: 'normal', wolke: 'trick', xLong: false, xBase: 4, timer: { sec: 0, mode: 'auto', pen: 10 } });
+  assert.deepEqual(DEFAULT_CFG, { game: 'wizard', edition: 'j30', bid: 'pm1', pm1From: 1, variant: 'normal', wolke: 'trick', xLong: false, xBase: 4, standIn: 'mittel', timer: { sec: 0, mode: 'auto', pen: 10 } });
 });
 
 test('normalizeCfg: Wolke-Standard je Ausgabe, ohne Wolke immer Rundenende', () => {
@@ -139,4 +139,14 @@ test('Einstellungen: Spielwahl, bei Extreme Länge und Magier statt Ausgabe, Str
   x = applyCfgInput(x, 'xBase', '5');
   assert.equal(x.xBase, 5);
   assert.equal(applyCfgInput(x, 'game', 'wizard').timer.pen, 10);
+});
+
+test('Vertretung: Stufe des Spielleiters, Standard Mittel, in den Regel-Chips beider Spielarten', () => {
+  assert.equal(normalizeCfg({ standIn: 'experte' }).standIn, 'experte');
+  assert.equal(normalizeCfg({ standIn: 'stark' }).standIn, 'mittel');
+  assert.equal(normalizeCfg({ game: 'extreme', standIn: 'leicht' }).standIn, 'leicht');
+  const w = cfgChips(normalizeCfg({ standIn: 'experte' }));
+  assert.equal(w[w.length - 2], 'Vertretung: Experte');
+  const x = cfgChips(normalizeCfg({ game: 'extreme' }));
+  assert.equal(x[x.length - 2], 'Vertretung: Mittel');
 });
