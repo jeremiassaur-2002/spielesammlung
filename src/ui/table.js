@@ -819,6 +819,8 @@ export class Table {
     const key = this.gameId + ':' + dec.slot;
     if (this.notified === key) return;
     this.notified = key;
+    // Selbst geöffnete Blätter (Menü, Punkteblock …) schließen, damit man den Tisch sieht.
+    if (this.ui.returnToTable) this.ui.returnToTable();
     sfx.turn();
     if (navigator.vibrate) { try { navigator.vibrate(25); } catch { /* egal */ } }
   }

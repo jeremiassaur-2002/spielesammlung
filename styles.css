@@ -137,6 +137,11 @@ input { font: inherit; }
 .lobby-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .rules-box { width: 100%; display: grid; justify-items: center; gap: 8px; margin: 18px 0 0; }
 .rules-box .rules-chips { margin: 0; }
+.tipbox { width: 100%; max-width: 420px; margin: 16px auto 0; padding: 10px 14px 0; border-radius: 12px; background: rgba(0,0,0,.18); border: 1px solid rgba(236,211,140,.18); text-align: left; }
+.tipbox .tiptext { margin: 0; font-size: 15px; line-height: 1.45; color: var(--cream); }
+.tipbox .tiptext::before { content: "Tipp: "; font-weight: 700; color: var(--brass-hi); }
+.tipbox .linkbtn { padding: 8px 0 10px; font-size: 15px; }
+p.tiptext { font-size: 16px; line-height: 1.5; }
 .rules-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 18px 0 0; }
 .rules-chips span { font-size: 13px; padding: 4px 10px; border-radius: 99px; background: rgba(0,0,0,.25); color: var(--muted); }
 

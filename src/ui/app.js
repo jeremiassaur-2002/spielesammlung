@@ -12,6 +12,7 @@ import { makeEntry, addEntry, tricksOf } from '../archive.js';
 import { computeStats, statsHTML } from '../stats.js';
 import { sayFormHTML, sayLogHTML } from './sayview.js';
 import { ranking, rankingHTML } from '../ranking.js';
+import { tipsFor, tipsSheetHTML } from '../tips.js';
 import { cfgFormHTML, applyCfgInput, rulesHTML, specialText } from './settings.js';
 import { cardSVG, setSkin, getSkin, resolveSkin, SKIN_NAMES } from './cardart.js';
 import { normalizeLook, TABLE_CHOICES, CARD_CHOICES, CARD_HINT } from './look.js';
@@ -35,7 +36,7 @@ if (!deviceId) { deviceId = randomId(8); store.set('device', deviceId); }
 setSound(store.get('sound', true));
 
 let room = null;
-const table = new Table({ toast, roundSummary, gameOver, cardInfo: showCardInfo, lastTrick: openLastTrick });
+const table = new Table({ toast, roundSummary, gameOver, cardInfo: showCardInfo, lastTrick: openLastTrick, returnToTable });
 
 // Konfiguration, die gerade gilt: laufende Partie, sonst Warteraum, sonst Standard.
 function currentCfg() {
@@ -74,10 +75,13 @@ function toast(text, ms = 2800) {
   setTimeout(() => el.remove(), ms);
 }
 
+// o.keep: Blatt kommt vom Spiel (Rundenabschluss, Spielende, Version) und bleibt offen, wenn man dran ist.
+let sheetKeep = false;
 function openSheet(html, bind, o = {}) {
   const sh = $('#sheet');
   const top = sh.scrollTop;
   sh.innerHTML = html;
+  sheetKeep = !!o.keep;
   $('#overlay').hidden = false;
   sh.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', closeSheet));
   if (bind) bind(sh);
@@ -86,7 +90,12 @@ function openSheet(html, bind, o = {}) {
   const f = sh.querySelector('button');
   if (f) f.focus({ preventScroll: true });
 }
-function closeSheet() { $('#overlay').hidden = true; $('#sheet').innerHTML = ''; }
+function closeSheet() { $('#overlay').hidden = true; $('#sheet').innerHTML = ''; sheetKeep = false; }
+// Frisch am Zug: ein selbst geöffnetes Blatt schließen, damit der Tisch zu sehen ist.
+function returnToTable() {
+  if ($('#overlay').hidden || sheetKeep) return;
+  closeSheet();
+}
 $('#overlay').addEventListener('click', (e) => { if (e.target.id === 'overlay') closeSheet(); });
 
 function startMsg(t) { $('#startMsg').textContent = t || ''; }
@@ -315,16 +324,22 @@ function sayName(x) {
   return g && g.roster[x.seat] ? g.roster[x.seat].name : '?';
 }
 function sendSay(txt) {
-  if (!room) return;
+  if (!room) return false;
   const r = room.say(txt);
   if (r === 'wait') toast('Kurz warten …', 1400);
   else if (r) closeSheet();
+  return r === true;
 }
+// Angefangener Text bleibt erhalten, auch wenn sich das Blatt schließt (z. B. weil man dran ist).
+let sayDraft = '';
 function openSay() {
   if (!room || !sayOn()) return;
   openSheet(sayFormHTML(sayLog, sayName), (sh) => {
     sh.querySelectorAll('[data-emo]').forEach((b) => b.addEventListener('click', () => sendSay(b.dataset.emo)));
-    sh.querySelector('#sayForm').addEventListener('submit', (e) => { e.preventDefault(); sendSay(sh.querySelector('#sayInput').value); });
+    const inp = sh.querySelector('#sayInput');
+    inp.value = sayDraft;
+    inp.addEventListener('input', () => { sayDraft = inp.value; });
+    sh.querySelector('#sayForm').addEventListener('submit', (e) => { e.preventDefault(); if (sendSay(inp.value)) sayDraft = ''; });
     sh.querySelector('[data-sayoff]').addEventListener('click', () => {
       store.set('say', false);
       table.clearSays();
@@ -418,6 +433,7 @@ function renderLobby() {
   $('#startBtn').hidden = !admin;
   $('#startBtn').disabled = count < 3 || stale.length > 0;
   $('#ruleChips').innerHTML = cfgChips(room.cfg).map((t) => `<span>${esc(t)}</span>`).join('');
+  renderTip();
   $('#cfgBtn').hidden = !admin;
   $('.lobby-actions').style.gridTemplateColumns = admin && lob.length < 6 ? '1fr 1fr' : '1fr';
 }
@@ -502,6 +518,7 @@ function openMenu() {
     <button type="button" data-m="pad">Punkteblock</button>
     <button type="button" data-m="last">Letzter Stich</button>
     <button type="button" data-m="rules">Regeln und Sonderkarten</button>
+    <button type="button" data-m="tips">Tipps</button>
     <button type="button" data-m="look">Aussehen</button>
     <button type="button" data-m="invite">Einladen (Code ${esc(room.code)})</button>
     <button type="button" data-m="sound">Ton: ${soundOn() ? 'an' : 'aus'}</button>
@@ -513,6 +530,7 @@ function openMenu() {
       if (m === 'pad') openPad();
       if (m === 'last') openLastTrick();
       if (m === 'rules') openRules();
+      if (m === 'tips') openTips();
       if (m === 'look') openLook();
       if (m === 'invite') { closeSheet(); invite(); }
       if (m === 'sound') { setSound(!soundOn()); store.set('sound', soundOn()); b.textContent = 'Ton: ' + (soundOn() ? 'an' : 'aus'); if (soundOn()) sfx.chip(); }
@@ -558,13 +576,13 @@ function roundSummary(st) {
     const pen = h.penPts && h.pen && h.pen.some((x) => x > 0);
     const rows = st.players.map((p, i) => `<tr><td>${esc(p.name)}</td><td>${h.won[i]}</td><td class="xleft">${h.magician === i ? chipsHTML(h.chips[i], { magician: true }) + '<small>' + h.base + ' − schwarze der anderen</small>' : (Object.values(h.chips[i]).some((x) => x) ? chipsHTML(h.chips[i]) : '–')}</td>${pen ? `<td>${h.pen[i] ? '+' + h.pen[i] * h.penPts : ''}</td>` : ''}<td class="${h.points[i] ? 'minus' : 'plus'}">+${h.points[i]}</td><td><b>${h.totals[i]}</b></td></tr>`).join('');
     openSheet(`<h3>Runde ${h.round} vorbei</h3><p class="hint">Strafpunkte: übrige Farbchips 2, Schwarz 3, Weiß 4. Weniger ist besser.</p><table class="xsum"><thead><tr><th>Spieler</th><th>Stiche</th><th>Übrig</th>${pen ? '<th>Zeit</th>' : ''}<th>Runde</th><th>Gesamt</th></tr></thead><tbody>${rows}</tbody></table>
-      <button type="button" class="btn" data-close>Weiter</button>`);
+      <button type="button" class="btn" data-close>Weiter</button>`, null, { keep: true });
     return;
   }
   const pen = h.penPts && h.pen && h.pen.some((x) => x > 0);
   const rows = st.players.map((p, i) => `<tr><td>${esc(p.name)}</td><td>${h.bidsBefore[i] !== h.bids[i] ? h.bidsBefore[i] + '→' : ''}${h.bids[i]}</td><td>${h.tricks[i]}</td>${pen ? `<td class="${h.pen[i] ? 'minus' : ''}">${h.pen[i] ? '−' + h.pen[i] * h.penPts : ''}</td>` : ''}<td class="${h.delta[i] > 0 ? 'plus' : 'minus'}">${h.delta[i] > 0 ? '+' : ''}${h.delta[i]}${h.oath && h.oath[i] ? '<small class="ox">Schwur ×2</small>' : ''}</td><td><b>${h.totals[i]}</b></td></tr>`).join('');
   openSheet(`<h3>Runde ${h.round} vorbei</h3><table><thead><tr><th>Spieler</th><th>Ansage</th><th>Stiche</th>${pen ? '<th>Zeit</th>' : ''}<th>Punkte</th><th>Gesamt</th></tr></thead><tbody>${rows}</tbody></table>
-    <button type="button" class="btn" data-close>Weiter</button>`);
+    <button type="button" class="btn" data-close>Weiter</button>`, null, { keep: true });
 }
 
 function gameOver(st) {
@@ -579,7 +597,7 @@ function gameOver(st) {
     if (again) again.addEventListener('click', () => { closeSheet(); room.startGame(); });
     sh.querySelector('#padBtn').addEventListener('click', openPad);
     sh.querySelector('#homeBtn').addEventListener('click', leaveRoom);
-  });
+  }, { keep: true });
 }
 
 function openLastTrick() {
@@ -595,6 +613,22 @@ function openLastTrick() {
   openSheet(`<h3>Letzter Stich</h3><p>${head} Reihenfolge wie gespielt:</p><div class="ltlist">${rows}</div><button type="button" class="btn" data-close>Schließen</button>`);
 }
 
+// ---------- Tipps ----------
+let tipIdx = Math.floor(Math.random() * 997);
+const tipList = () => tipsFor(normalizeCfg(currentCfg()));
+function renderTip() {
+  const l = tipList();
+  $('#tipText').textContent = l[tipIdx % l.length];
+}
+$('#tipNextLobby').addEventListener('click', () => { tipIdx++; renderTip(); });
+function openTips() {
+  const l = tipList();
+  const show = () => openSheet(tipsSheetHTML(l[tipIdx % l.length], tipIdx % l.length, l.length), (sh) => {
+    sh.querySelector('#tipNext').addEventListener('click', () => { tipIdx++; show(); });
+  });
+  show();
+}
+
 function showCardInfo(card) {
   openSheet(`<div class="cardinfo">${cardEl(card)}<div><h3>${esc(cardName(card))}</h3><p>${esc(ruleFor(card))}</p></div></div><button type="button" class="btn" data-close>Alles klar</button>`);
 }
@@ -605,12 +639,12 @@ function openRules() {
 
 function versionSheet() {
   if (room && room.versionOlder) {
-    openSheet('<h3>Ältere Partie</h3><p>Diese Partie lief mit einer älteren Version der App und kann nicht fortgesetzt werden. Der Spielleiter kann im Warteraum eine neue Partie starten.</p><button type="button" class="btn" data-close>Zum Warteraum</button>');
+    openSheet('<h3>Ältere Partie</h3><p>Diese Partie lief mit einer älteren Version der App und kann nicht fortgesetzt werden. Der Spielleiter kann im Warteraum eine neue Partie starten.</p><button type="button" class="btn" data-close>Zum Warteraum</button>', null, { keep: true });
     return;
   }
   openSheet('<h3>Neue Version</h3><p>Dieses Spiel wurde mit einer neueren Version gestartet. Lade die App neu, dann geht es weiter.</p><button type="button" class="btn" id="reloadBtn">Neu laden</button>', (sh) => {
     sh.querySelector('#reloadBtn').addEventListener('click', () => location.reload());
-  });
+  }, { keep: true });
 }
 
 // Android-Zurück-Taste (aus der APK aufgerufen)
