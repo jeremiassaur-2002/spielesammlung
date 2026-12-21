@@ -1,9 +1,9 @@
 // Computer-Spieler. Deterministisch: nur Ganzzahl-Arithmetik und feste Reihenfolgen,
 // damit jedes Gerät für einen Bot denselben Zug berechnet.
-import { DECK, SUITS, cardInfo, deckFor } from './cards.js';
+import { ALL_CARDS, SUITS, cardInfo, deckFor } from './cards.js';
 import { legal, trickWinner, effOf, previewEff } from './engine.js';
 
-const ORDER = Object.fromEntries(DECK.map((c, i) => [c, i]));
+const ORDER = Object.fromEntries(ALL_CARDS.map((c, i) => [c, i]));
 const FACTOR = { 3: 112, 4: 100, 5: 90, 6: 82 };
 // Gewinnchance (×100) je Kartenwert 1..13
 const TRUMP_VAL = [0, 16, 17, 18, 20, 22, 25, 29, 35, 43, 53, 64, 75, 88];
@@ -31,6 +31,10 @@ function bidValue(s, card, trump, longRound) {
       if (!tc || tc === 'WER' || tc === 'VAM') return 35;
       return bidValue(s, tc, trump, longRound);
     }
+    // Hauskarten: Schatztruhe 11⅞ zählt doppelt; die Elster kann einen fremden Stich nehmen; der Kobold dreht den Stich.
+    case 'sch': return trump ? 120 : 96;
+    case 'els': return 50;
+    case 'kob': return 20;
     case 'num': {
       if (trump && i.suit === trump) return interp(TRUMP_VAL, i.value * 4);
       const v = trump ? interp(OFF_VAL, i.value * 4) : interp(NOTRUMP_VAL, i.value * 4);
@@ -71,15 +75,16 @@ export function handEstimate(s, seat, hand = s.hands[seat]) {
 function blindBid(s, seat, rule) {
   const n = s.players.length;
   const visible = new Set([...s.hands.filter((_, i) => i !== seat).flat(), ...(s.trumpCard ? [s.trumpCard] : [])]);
-  const unknown = deckFor(s.opts.edition).filter((c) => !visible.has(c));
+  const unknown = deckFor(s.opts.edition, s.opts.house).filter((c) => !visible.has(c));
   const leader = (s.dealer + 1) % n;
+  const blindEff = (card) => { const t = cardInfo(card).type; return effOf(card, t === 'kob' || t === 'sch' ? { suit: s.trumpSuit || 'b' } : {}); };
   let wins = 0;
   for (const c of unknown) {
     const plays = [];
     for (let k = 0; k < n; k++) {
       const p = (leader + k) % n;
       const card = p === seat ? c : s.hands[p][0];
-      plays.push({ seat: p, card, eff: effOf(card, {}) });
+      plays.push({ seat: p, card, eff: blindEff(card) });
     }
     if (trickWinner(plays, s.trumpSuit) === seat) wins++;
   }
@@ -127,7 +132,7 @@ export function effPower(s, eff) {
 
 export function cardPower(s, card) {
   const t = cardInfo(card).type;
-  if (t === 'jon' || t === 'wol') return effPower(s, effOf(card, { suit: s.trumpSuit || 'b' }));
+  if (t === 'jon' || t === 'wol' || t === 'kob' || t === 'sch') return effPower(s, effOf(card, { suit: s.trumpSuit || 'b' }));
   if (t === 'ges') return 890;
   if (t === 'wer') return 0;
   return effPower(s, previewEff(s, card, {}));
@@ -150,22 +155,29 @@ function pick(cands, cmp) {
   return cands.slice().sort((a, b) => cmp(a, b) || ORDER[a.card] - ORDER[b.card] || SUITS.indexOf(a.o.suit) - SUITS.indexOf(b.o.suit))[0];
 }
 
+// Elster: kann einen fremden Stich nehmen oder liegen lassen (nicht bei Bombe).
+const isElster = (c) => !!(c.eff && c.eff.fx === 'els');
+const ELSTER_PW = 450;
+
 export function decide(s, seat, plays, cands) {
   const n = s.players.length;
   const need = s.bids[seat] - s.tricks[seat];
   const after = n - plays.length - 1;
   const feeRisky = after > 0 && !seenCards(s, seat).has('DRA');
+  const bombIn = plays.some((p) => p.eff && p.eff.k === 'bom');
   const keepBomb = (c) => (c.eff && c.eff.k === 'bom' ? 50 : c.pw);
+  const lead0 = (c) => keepBomb(c) + (c.eff && c.eff.k === 'fee' && feeRisky ? 400 : 0) + (isElster(c) ? 400 : 0);
   if (plays.length === 0) {
     if (need > 0) return pick(cands, (a, b) => b.pw - a.pw);
-    return pick(cands, (a, b) => (keepBomb(a) + (a.eff && a.eff.k === 'fee' && feeRisky ? 400 : 0)) - (keepBomb(b) + (b.eff && b.eff.k === 'fee' && feeRisky ? 400 : 0)));
+    return pick(cands, (a, b) => lead0(a) - lead0(b));
   }
   if (need > 0) {
-    const winners = cands.filter((c) => c.win);
-    if (winners.length) return after === 0 ? pick(winners, (a, b) => a.pw - b.pw) : pick(winners, (a, b) => b.pw - a.pw);
+    const wpw = (c) => (isElster(c) ? ELSTER_PW : c.pw);
+    const winners = cands.filter((c) => c.win || (isElster(c) && !bombIn));
+    if (winners.length) return after === 0 ? pick(winners, (a, b) => wpw(a) - wpw(b)) : pick(winners, (a, b) => wpw(b) - wpw(a));
     return pick(cands, (a, b) => keepBomb(a) - keepBomb(b));
   }
-  let losers = cands.filter((c) => !c.win);
+  let losers = cands.filter((c) => !c.win || isElster(c));
   const safe = losers.filter((c) => !(c.eff && c.eff.k === 'fee' && feeRisky));
   if (safe.length) losers = safe;
   if (losers.length) {
@@ -231,6 +243,8 @@ export function botAction(s, seat) {
       const take = byPower(s, L.take, need > 0 ? -1 : 1)[0];
       return { t: 'hexe', seat, give, take };
     }
+    case 'elster': return { t: 'elster', seat, take: elsterTakes(need, L.count) };
+    case 'dirigent': return { t: 'dirigent', seat, lead: need > 0 ? seat : L.winner };
     case 'wolke': {
       // Am Rundenende zählt nur das Ergebnis; mitten in der Runde kommen die erwarteten weiteren Stiche dazu.
       const more = s.pending && s.pending.wolkeQueue ? handEstimate(s, seat) : 0;
@@ -241,6 +255,9 @@ export function botAction(s, seat) {
     default: throw new Error('Keine Bot-Aktion in Phase ' + L.phase);
   }
 }
+
+// Elster nimmt den Stich, wenn er die fehlenden Stiche näher an 0 bringt.
+export function elsterTakes(need, count) { return Math.abs(need - count) < Math.abs(need); }
 
 // Stufe „Mittel“: der bisherige Computer.
 export const mittelAction = botAction;

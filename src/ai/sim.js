@@ -1,6 +1,7 @@
 // Schnelle Simulation einer Wizard-Runde mit offenen Karten (für Schwer/Experte).
 // Vereinfachungen gegenüber der Engine: Jongleur-Weitergeben und Hexe-Tausch entfallen,
 // die Wolke wird am Ende bestmöglich angerechnet, Vampir auf Werwolf zählt als Narr.
+// Hauskarten wie in der Engine: Eisblock, Kobold, Schatztruhe, Elster, Dirigent (einfache Entscheidung), Schwur.
 import { cardInfo, SUITS } from '../cards.js';
 import { effOf, leadSuit } from '../engine.js';
 import { randInt } from '../rng.js';
@@ -33,6 +34,10 @@ export function winnerOf(plays, trump, rule) {
     for (let i = 0; i < n; i++) { const e = plays[i].eff; if (e.k === 'num' && e.val > bv) { bv = e.val; b = i; } }
     return plays[b >= 0 ? b : 0].seat;
   }
+  // Eisblock: kein Trumpf in diesem Stich; Kobold: die niedrigste Karte gewinnt.
+  let low = false;
+  for (let i = 0; i < n; i++) { const fx = plays[i].eff.fx; if (fx === 'eis') trump = null; else if (fx === 'kob') low = true; }
+  const better = (v, bv) => (low ? v < bv : v > bv);
   let first = -1; let dra = -1; let fee = -1; let wiz = -1; let narr = -1; let hex = -1; let tb = -1; let tv = -1;
   let lead = null; let leadDone = false;
   for (let i = 0; i < n; i++) {
@@ -43,7 +48,7 @@ export function winnerOf(plays, trump, rule) {
     }
     if (k === 'bom') continue;
     if (first < 0) first = i;
-    if (k === 'num') { if (trump && e.suit === trump && e.val > tv) { tv = e.val; tb = i; } }
+    if (k === 'num') { if (trump && e.suit === trump && (tb < 0 || better(e.val, tv))) { tv = e.val; tb = i; } }
     else if (k === 'dra') { if (dra < 0) dra = i; }
     else if (k === 'fee') { if (fee < 0) fee = i; }
     else if (k === 'wiz') { if (wiz < 0) wiz = i; }
@@ -56,7 +61,7 @@ export function winnerOf(plays, trump, rule) {
   if (tb >= 0) return plays[tb].seat;
   if (lead) {
     let b = -1; let bv = -1;
-    for (let i = 0; i < n; i++) { const e = plays[i].eff; if (e.k === 'num' && e.suit === lead && e.val > bv) { bv = e.val; b = i; } }
+    for (let i = 0; i < n; i++) { const e = plays[i].eff; if (e.k === 'num' && e.suit === lead && (b < 0 || better(e.val, bv))) { bv = e.val; b = i; } }
     if (b >= 0) return plays[b].seat;
   }
   if (narr >= 0) return plays[narr].seat;
@@ -72,7 +77,7 @@ export function needOf(card, trumpCard) {
     if (!trumpCard || trumpCard === 'WER') return null;
     t = info(trumpCard).type;
   }
-  if (t === 'jon' || t === 'wol') return 'suit';
+  if (t === 'jon' || t === 'wol' || t === 'kob' || t === 'sch') return 'suit';
   if (t === 'ges') return 'mode';
   return null;
 }
@@ -164,23 +169,25 @@ export function choose(w, hands, plays, p) {
   const cands = L.map((card) => {
     const o = optFor(card, want, w.trump, lead, w.trumpCard);
     const eff = effFor(card, o, w.trumpCard);
-    const win = !bombIn && eff.k !== 'bom' && winsWith(plays, p, eff, w.trump, w.rule);
-    return { card, o, eff, win, pw: power(eff, w.trump) };
+    // Elster: nimmt den Stich später, wenn sie will (nicht bei Bombe).
+    const els = eff.fx === 'els';
+    const win = !bombIn && eff.k !== 'bom' && (els || winsWith(plays, p, eff, w.trump, w.rule));
+    return { card, o, eff, win, els, pw: power(eff, w.trump) };
   });
   const by = (arr, f) => arr.reduce((a, b) => (f(b) < f(a) ? b : a));
   if (want) {
     const wins = cands.filter((c) => c.win);
     if (wins.length) {
-      const sure = later.length ? wins.filter((c) => !beatenLater(w, hands, plays, p, c.eff, later, cache)) : wins;
-      if (sure.length) return by(sure, (c) => c.pw);
+      const sure = later.length ? wins.filter((c) => c.els || !beatenLater(w, hands, plays, p, c.eff, later, cache)) : wins;
+      if (sure.length) return by(sure, (c) => (c.els ? 450 : c.pw));
       return by(wins, (c) => -c.pw);
     }
     return by(cands, dumpKey);
   }
-  const losers = cands.filter((c) => !c.win);
+  const losers = cands.filter((c) => !c.win || c.els);
   if (losers.length) {
     const soft = losers.filter((c) => c.eff.k !== 'bom');
-    return by(soft.length ? soft : losers, (c) => -c.pw);
+    return by(soft.length ? soft : losers, (c) => (c.els ? 0 : -c.pw));
   }
   if (later.length) {
     const beatable = cands.filter((c) => beatenLater(w, hands, plays, p, c.eff, later, cache));
@@ -189,27 +196,53 @@ export function choose(w, hands, plays, p) {
   return by(cands, (c) => -c.pw);
 }
 
+// Elster nimmt, wenn es die fehlenden Stiche näher an 0 bringt (wie Mittel).
+const elsterTakes = (need, count) => Math.abs(need - count) < Math.abs(need);
+
 // Spielt die Runde mit offenen Karten zu Ende.
-// w = { n, trump, trumpCard, rule, hands, bids, tricks, wolke, leader, plays, first?: {card, o}, trace?: [] }
+// w = { n, trump, trumpCard, rule, hands, bids, tricks, wolke, oath?, leader, plays, first?: {card, o}, trace?: [] }
+// Ergebnis: { tricks, wolke, oath } (oath: wer in dieser Runde den Schwur gespielt hat).
 export function simulate(w) {
   const n = w.n;
   const hands = w.hands.map((h) => h.slice());
   const tricks = w.tricks.slice();
   const wolke = w.wolke.slice();
+  const oath = w.oath ? w.oath.slice() : Array(n).fill(false);
   let plays = w.plays.slice();
   let leader = w.leader;
   let first = w.first || null;
   const sw = { ...w, tricks };
+  for (const x of plays) if (x.eff && x.eff.fx === 'swr') oath[x.seat] = true;
   for (let guard = 0; guard < 400; guard++) {
     if (plays.length === n) {
       const win = winnerOf(plays, w.trump, w.rule);
-      if (!plays.some((x) => x.eff.k === 'bom')) {
-        tricks[win]++;
-        for (const x of plays) if (x.eff.fx === 'wol') wolke[win]++;
+      const last = hands.every((h) => h.length === 0);
+      let els = -1; let dir = -1; let count = 1; let wol = 0; let bomb = false;
+      for (const x of plays) {
+        const fx = x.eff.fx;
+        if (x.eff.k === 'bom') bomb = true;
+        else if (fx === 'sch') count++;
+        else if (fx === 'wol') wol++;
+        else if (fx === 'els' && els < 0) els = x.seat;
+        else if (fx === 'dir' && dir < 0) dir = x.seat;
+      }
+      if (!bomb) {
+        let owner = win;
+        if (els >= 0 && els !== win) {
+          const take = elsterTakes(w.bids[els] - tricks[els], count);
+          if (w.trace) w.trace.push({ seat: els, elster: take });
+          if (take) owner = els;
+        }
+        tricks[owner] += count;
+        wolke[owner] += wol;
       }
       leader = win;
+      if (dir >= 0 && !last) {
+        leader = w.bids[dir] - tricks[dir] > 0 ? dir : win;
+        if (w.trace) w.trace.push({ seat: dir, dirigent: leader });
+      }
       plays = [];
-      if (hands.every((h) => h.length === 0)) break;
+      if (last) break;
       continue;
     }
     const p = (leader + plays.length) % n;
@@ -220,9 +253,10 @@ export function simulate(w) {
     const h = hands[p];
     h.splice(h.indexOf(c.card), 1);
     plays.push({ seat: p, card: c.card, eff: c.eff });
+    if (c.eff.fx === 'swr') oath[p] = true;
     if (w.trace) w.trace.push({ seat: p, card: c.card, eff: c.eff });
   }
-  return { tricks, wolke };
+  return { tricks, wolke, oath };
 }
 
 // Rundenwert mit bestmöglicher Wolke-Anpassung (jede Wolke genau ±1, Ansage nie unter 0).

@@ -1,5 +1,6 @@
 // Turnier der Computer-Stufen: je eine Stufe pro Platz, jede Verteilung mit allen Platz-Rotationen.
-// Aufruf: node tools/levels.mjs [deals=150] [start=0] [--extreme] [--json]   |   node tools/levels.mjs --merge a.json b.json
+// Aufruf: node tools/levels.mjs [deals=150] [start=0] [--extreme] [--house] [--json]   |   node tools/levels.mjs --merge a.json b.json
+// --house: Wizard mit allen sechs Hauskarten.
 // Wizard: Punkte (mehr ist besser). Extreme: Strafpunkte (weniger ist besser).
 // Ausgabe: Mittel je Stufe (Punkte pro Partie), Trefferquote, gepaarte Differenzen benachbarter Stufen ± Standardfehler.
 import { readFileSync } from 'node:fs';
@@ -11,6 +12,7 @@ const deals = Number(args[0] || 150);
 const start = Number(args[1] || 0);
 const json = process.argv.includes('--json');
 const extreme = process.argv.includes('--extreme');
+const house = process.argv.includes('--house');
 const n = LEVELS.length;
 
 const rows = []; // je Partie: { scores: {lvl: Punkte}, hits: {lvl: [Treffer, Runden]} }
@@ -24,7 +26,7 @@ for (let d = start; d < start + deals; d++) {
   for (let rot = 0; rot < n; rot++) {
     const lvls = LEVELS.map((_, i) => LEVELS[(i + rot) % n]);
     const players = lvls.map((lvl, i) => ({ id: 'c' + i, name: lvl, bot: true, lvl }));
-    let s = createGame({ seed: 90000 + d, players, options: extreme ? { game: 'extreme' } : {} });
+    let s = createGame({ seed: 90000 + d, players, options: extreme ? { game: 'extreme' } : house ? { house: ['EIS', 'KOB', 'SCH', 'ELS', 'SWR', 'DIR'] } : {} });
     while (s.phase !== 'over') {
       const L = legal(s);
       s = applyAction(s, botAction(s, L.multi ? L.multi[0] : L.seat));

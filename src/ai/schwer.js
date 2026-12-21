@@ -1,7 +1,7 @@
 // Stufe „Schwer“: Ansage mit einer kurzen Simulation (wenige Welten); beim Spielen zählt er Karten. Für jede
 // erlaubte Karte schätzt er aus dem Wissen (gespielte Karten, Fehlfarben), wie wahrscheinlich sie den Stich
 // gewinnt, und spielt danach.
-import { SUITS, DECK } from '../cards.js';
+import { SUITS, ALL_CARDS } from '../cards.js';
 import { legal, trickWinner, leadSuit, previewEff } from '../engine.js';
 import { mittelAction, optionsFor, effPower } from '../bot.js';
 import { knowledge } from './know.js';
@@ -10,7 +10,7 @@ import { simulatedBid } from './experte.js';
 
 const BID_WORLDS = 12;
 
-const ORDER = new Map(DECK.map((c, i) => [c, i]));
+const ORDER = new Map(ALL_CARDS.map((c, i) => [c, i]));
 
 // Plätze, die in diesem Stich nach `seat` noch spielen.
 export function laterSeats(s, seat) {
@@ -37,8 +37,13 @@ export function winChance(s, seat, K, eff) {
   const bomb = after.some((p) => p.eff && p.eff.k === 'bom');
   if (bomb) return 0;
   const lead = leadSuit(after);
-  // Der Werwolf wird nie ausgespielt (er tauscht beim Geben die Trumpfkarte).
-  const beats = (x) => x !== 'WER' && trickWinner([...after, { seat: -1, eff: bestEff(x, trump, lead, s.trumpCard) }], trump, rule) === -1;
+  // Der Werwolf wird nie ausgespielt (er tauscht beim Geben die Trumpfkarte). Gefahr ist jede Karte, nach der
+  // ich den Stich nicht mehr habe (auch Eisblock, Kobold) – und eine Elster, die ihn nehmen kann.
+  const beats = (x) => {
+    if (x === 'WER') return false;
+    const e = bestEff(x, trump, lead, s.trumpCard);
+    return e.fx === 'els' || trickWinner([...after, { seat: -1, eff: e }], trump, rule) !== seat;
+  };
   if (trickWinner(after, trump, rule) !== seat) {
     // Fee: gewinnt doch noch, wenn ein Späterer den Drachen spielt.
     if (eff.k !== 'fee' || !later.length || !K.unseen.includes('DRA')) return 0;
@@ -80,11 +85,15 @@ export function schwerAction(s, seat) {
   if (L.phase !== 'play' || L.plays.length < 2 || L.seat !== seat) return mittelAction(s, seat);
   const K = knowledge(s, seat);
   const need = s.bids[seat] - s.tricks[seat];
+  const bombIn = s.trick.plays.some((p) => p.eff && p.eff.k === 'bom');
   const cands = [];
   for (const card of L.plays) {
     for (const o of optionsFor(L.needs[card])) {
       const eff = previewEff(s, card, o);
-      cands.push({ card, o, eff, pw: effPower(s, eff), ch: winChance(s, seat, K, eff) });
+      // Eigene Elster: holt den Stich sicher, wenn er fehlt (nicht bei Bombe); sonst lässt sie ihn liegen.
+      const els = !!(eff && eff.fx === 'els');
+      const ch = els ? (need > 0 && !bombIn ? 1 : 0) : winChance(s, seat, K, eff);
+      cands.push({ card, o, eff, pw: els && need > 0 ? 450 : effPower(s, eff), ch });
     }
   }
   let c;

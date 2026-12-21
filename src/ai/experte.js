@@ -2,7 +2,7 @@
 // (passend zum Wissen) mit offenen Karten zu Ende spielen und den Zug mit dem besten Durchschnitt wählen.
 import { legal } from '../engine.js';
 import { hash32, makeRng } from '../rng.js';
-import { mittelAction, optionsFor, handEstimate } from '../bot.js';
+import { mittelAction, optionsFor, handEstimate, elsterTakes } from '../bot.js';
 import { knowledge } from './know.js';
 import { sampleHands, simulate, roundScore } from './sim.js';
 
@@ -28,6 +28,11 @@ function publicBids(s, seat) {
   });
 }
 
+// Rundenwert eines Platzes aus einer Simulation (Schwur: doppelt).
+export function scoreOf(bid, r, seat) {
+  return roundScore(bid, r.tricks[seat], r.wolke[seat]) * (r.oath && r.oath[seat] ? 2 : 1);
+}
+
 // Bester Kandidat; bei Gleichstand der Zug von Mittel, sonst der erste.
 function best(cands, totals, mittel, same) {
   const top = Math.max(...totals);
@@ -50,10 +55,10 @@ function choosePlay(s, seat, L) {
     const hands = sampleHands(K, rng);
     if (!hands) break;
     const bids = pub.map((b, p) => (b !== null ? b : s.tricks[p] + guess(s, p, hands[p])));
-    const base = { n, trump: s.trumpSuit, trumpCard: s.trumpCard, rule: ruleOf(s), hands, bids, tricks: s.tricks, wolke: s.wolkeCount, leader: s.trick.leader, plays: s.trick.plays };
+    const base = { n, trump: s.trumpSuit, trumpCard: s.trumpCard, rule: ruleOf(s), hands, bids, tricks: s.tricks, wolke: s.wolkeCount, oath: s.oath, leader: s.trick.leader, plays: s.trick.plays };
     cands.forEach((c, i) => {
       const r = simulate({ ...base, first: c });
-      totals[i] += roundScore(s.bids[seat], r.tricks[seat], r.wolke[seat]);
+      totals[i] += scoreOf(s.bids[seat], r, seat);
     });
   }
   const m = mittelAction(s, seat);
@@ -83,14 +88,54 @@ export function simulatedBid(s, seat, L, maxWorlds = MAX_WORLDS) {
       const bids = others.slice();
       bids[seat] = b;
       const r = simulate({ ...base, bids });
-      totals[i] += roundScore(b, r.tricks[seat], r.wolke[seat]);
+      totals[i] += scoreOf(b, r, seat);
     });
   }
   return best(cands, totals, m, (b, x) => b === x);
 }
 
+// Nach einem Stich (Elster, Dirigent): jede Möglichkeit auf gezogenen Welten zu Ende spielen.
+function afterTrick(s, seat, variants) {
+  const n = s.players.length;
+  const K = knowledge(s, seat);
+  const cards = K.sizes.reduce((a, b) => a + b, 0);
+  const worlds = worldsFor(BUDGET_PLAY, variants.length, cards);
+  const rng = makeRng(hash32(s.seed, s.round, s.actionCount, seat, 0xe15e));
+  const pub = publicBids(s, seat);
+  const totals = variants.map(() => 0);
+  for (let w = 0; w < worlds; w++) {
+    const hands = sampleHands(K, rng);
+    if (!hands) break;
+    const bids = pub.map((b, p) => (b !== null ? b : s.tricks[p] + guess(s, p, hands[p])));
+    variants.forEach((v, i) => {
+      const r = simulate({ n, trump: s.trumpSuit, trumpCard: s.trumpCard, rule: ruleOf(s), hands, bids, tricks: v.tricks, wolke: v.wolke, oath: s.oath, leader: v.leader, plays: [] });
+      totals[i] += scoreOf(s.bids[seat], r, seat);
+    });
+  }
+  return totals;
+}
+
+function chooseElster(s, seat, L) {
+  const give = (owner) => {
+    const tricks = s.tricks.slice(); tricks[owner] += L.count;
+    const wolke = s.wolkeCount.slice(); wolke[owner] += s.pending.wolke || 0;
+    return { tricks, wolke, leader: L.from };
+  };
+  const totals = afterTrick(s, seat, [give(seat), give(L.from)]);
+  const m = elsterTakes(s.bids[seat] - s.tricks[seat], L.count);
+  return best([true, false], totals, m, (a, b) => a === b);
+}
+
+function chooseDirigent(s, seat, L) {
+  const totals = afterTrick(s, seat, L.lead.map((leader) => ({ tricks: s.tricks, wolke: s.wolkeCount, leader })));
+  const m = mittelAction(s, seat).lead;
+  return best(L.lead, totals, m, (a, b) => a === b);
+}
+
 export function experteAction(s, seat) {
   const L = legal(s);
+  if (L.phase === 'elster' && L.seat === seat) return { t: 'elster', seat, take: chooseElster(s, seat, L) };
+  if (L.phase === 'dirigent' && L.seat === seat) return { t: 'dirigent', seat, lead: chooseDirigent(s, seat, L) };
   if (L.phase === 'bid' && !s.blind) return { t: 'bid', seat, n: simulatedBid(s, seat, L) };
   if (L.phase === 'play' && L.seat === seat && !s.blind) {
     const c = choosePlay(s, seat, L);

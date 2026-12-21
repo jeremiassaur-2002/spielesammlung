@@ -8,7 +8,7 @@ const PILE = (i) => [...Array.from({ length: 13 }, (_, k) => SUITS[i] + (k + 1))
 function roundPool(s) {
   if (s.opts.variant === 'einfarbig') return [0, 1, 2, 3].flatMap(PILE);
   if (s.opts.variant === 'maximus') return BASE_DECK.slice();
-  return deckFor(s.opts.edition);
+  return deckFor(s.opts.edition, s.opts.house);
 }
 
 export function visibleCards(s) {
