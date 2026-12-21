@@ -8,6 +8,7 @@ import { sparkKind, sparkParticles, isSpecialCard } from './effects.js';
 import { sfx } from './sound.js';
 import { slotModel, placeSeats, placeSlots, dealSequence } from './seatview.js';
 import { suitAskTitle, elsterPanelHTML, dirigentPanelHTML, houseEventTexts, waitingText } from './houseview.js';
+import { tipAllowed, tipFor, tipText, tipTarget } from './tip.js';
 
 export const SEAT_COLORS = ['#b8322a', '#2b5da8', '#2e7d4f', '#9a6a12', '#6b3fa0', '#1f7a7a'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -75,7 +76,7 @@ export class Table {
     this.clock = null;
     this.autoMap = new WeakMap();
     this.shown = null; this.queue = []; this.running = false; this.gameId = null;
-    this.sel = null; this.submitted = new Set(); this.hexeGive = null; this.passSel = null; this.ask = null; this.fromRect = null;
+    this.sel = null; this.submitted = new Set(); this.hexeGive = null; this.passSel = null; this.ask = null; this.fromRect = null; this.tip = null;
     this.notified = null; this.tapHintShown = false;
   }
 
@@ -472,6 +473,29 @@ export class Table {
       ${info.robo ? '<div class="robotag">Computer spielt für dich</div>' : ''}<div class="tbar mine" data-tbar="${me}" hidden><i></i></div></div>`;
   }
 
+  // Trainer-Tipp: nur wenn der Spielleiter ihn für dieses Gerät freigegeben hat.
+  tipOn(st) { const me = this.me; return me !== null && !!st && st.phase !== 'over' && tipAllowed(st.opts, st.players[me] && st.players[me].id); }
+  tipNow(dec) { return this.tip && dec && this.tip.key === this.gameId + ':' + dec.slot ? this.tip : null; }
+  tipRow(st, dec) {
+    if (!dec || !this.tipOn(st)) return '';
+    const t = this.tipNow(dec);
+    return `<div class="tiprow"><button type="button" class="tipbtn" data-tip>Tipp</button>${t ? `<span class="tiptxt">${esc(t.text)}</span>` : ''}</div>`;
+  }
+  askTip(st) {
+    const dec = this.myDecision(st);
+    if (!dec) return;
+    let a;
+    try { a = tipFor(st, this.me); } catch { this.ui.toast('Gerade gibt es keinen Tipp.'); return; }
+    this.tip = { key: this.gameId + ':' + dec.slot, a, text: tipText(a, st, this.me, (s) => this.name(s)), target: tipTarget(a) };
+    this.renderHand(st, true); this.renderPanel(st, true); this.renderStatus(st, true);
+  }
+  markTip(dec) {
+    const t = this.tipNow(dec);
+    if (!t || !t.target.sel) return;
+    const b = this.el.panel.querySelector(t.target.sel);
+    if (b) b.classList.add('tip');
+  }
+
   myDecision(st) {
     const me = this.me;
     if (me === null || !st || st.phase === 'over') return null;
@@ -502,9 +526,11 @@ export class Table {
     const legalSet = dec && dec.kind === 'play' ? new Set(dec.L.plays) : null;
     if (this.sel && !hand.includes(this.sel)) this.sel = null;
     const mark = (c) => (dec && dec.kind === 'pass' && this.passSel === c) || (dec && dec.kind === 'hexe' && this.hexeGive === c) || this.sel === c;
+    const tip = this.tipNow(dec);
+    const tipCard = tip ? tip.target.card : null;
     this.el.hand.innerHTML = hand.map((c) => (st.blind
       ? `<button type="button" class="card blind ${mark(c) ? 'sel' : ''}" data-card="${c}" aria-label="Deine verdeckte Karte">${backSVG()}</button>`
-      : `<button type="button" class="card ${legalSet && !legalSet.has(c) ? 'dim' : ''} ${mark(c) ? 'sel' : ''}" data-card="${c}" aria-label="${esc(cardName(c))}">${cardSVG(c)}</button>`)).join('');
+      : `<button type="button" class="card ${legalSet && !legalSet.has(c) ? 'dim' : ''} ${mark(c) ? 'sel' : ''} ${tipCard === c ? 'tip' : ''}" data-card="${c}" aria-label="${esc(cardName(c))}">${cardSVG(c)}</button>`)).join('');
     this.layoutHand();
     for (const b of this.el.hand.querySelectorAll('button.card')) this.bindCard(b);
   }
@@ -653,9 +679,12 @@ export class Table {
         break;
       default: break;
     }
+    if (html) html += this.tipRow(st, dec);
     P.innerHTML = html;
     P.hidden = !html;
     const on = (sel, fn) => P.querySelectorAll(sel).forEach((b) => b.addEventListener('click', () => fn(b)));
+    on('[data-tip]', () => this.askTip(st));
+    this.markTip(dec);
     on('[data-bid]', (b) => this.send({ t: 'bid', seat: me, n: Number(b.dataset.bid) }));
     on('[data-trump]', (b) => this.send({ t: 'trump', seat: me, suit: b.dataset.trump === 'none' ? null : b.dataset.trump }));
     on('[data-vtrump]', (b) => this.send({ t: 'vtrump', seat: me, suit: b.dataset.vtrump }));
@@ -686,15 +715,26 @@ export class Table {
       on('[data-xfrom]', (b) => { const [c, v] = b.dataset.xfrom.split(':'); set(addChip(dec.L, st, me, draft, c, Number(v))); });
       on('[data-xmage]', () => this.send({ t: 'predict', seat: me, magician: true }));
       on('[data-xsend]', () => this.send(draftAction(me, draft)));
+      this.xTip(st, dec, P);
       return;
     }
     if (dec.kind === 'return') {
       P.innerHTML = returnPanelHTML(dec.L.options);
       P.hidden = false;
       P.querySelectorAll('[data-xret]').forEach((b) => b.addEventListener('click', () => this.send({ t: 'return', seat: me, chip: b.dataset.xret })));
+      this.xTip(st, dec, P);
       return;
     }
     P.hidden = true; P.innerHTML = '';
+  }
+
+  xTip(st, dec, P) {
+    const row = this.tipRow(st, dec);
+    if (!row) return;
+    P.insertAdjacentHTML('beforeend', row);
+    const b = P.querySelector('[data-tip]');
+    if (b) b.addEventListener('click', () => this.askTip(st));
+    this.markTip(dec);
   }
 
   renderStatus(st, interactive) {
@@ -732,9 +772,12 @@ export class Table {
         txt = esc(st.players[s].name) + (this.room.isOnline(st.players[s].id) ? ' ist gerade nicht in der App.' : ' ist offline.');
       }
     }
+    if (dec && dec.kind === 'play' && !this.ask) { const row = this.tipRow(st, dec); if (row) tkBtn += `<div class="tk">${row}</div>`; }
     this.el.status.innerHTML = `<div>${txt}</div>${tkBtn}`;
     const b = this.el.status.querySelector('[data-tk]');
     if (b) b.addEventListener('click', () => this.room.setTakeover(Number(b.dataset.tk), true));
+    const tb = this.el.status.querySelector('[data-tip]');
+    if (tb) tb.addEventListener('click', () => this.askTip(st));
   }
 
   notifyTurn(st) {

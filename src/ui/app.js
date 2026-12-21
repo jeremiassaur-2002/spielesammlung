@@ -402,7 +402,8 @@ function openCfg() {
   if (!room || !room.isAdmin) return;
   let draft = normalizeCfg(room.cfg);
   let first = true;
-  const render = () => openSheet(cfgFormHTML(draft), (sh) => {
+  const humans = () => room.lobby.filter((e) => !e.bot).map((e) => ({ id: e.id, name: e.name }));
+  const render = () => openSheet(cfgFormHTML(draft, { humans: humans() }), (sh) => {
     sh.querySelectorAll('button[data-k]').forEach((b) => b.addEventListener('click', () => { draft = applyCfgInput(draft, b.dataset.k, b.dataset.v); render(); }));
     sh.querySelectorAll('select[data-k]').forEach((el) => el.addEventListener('change', () => { draft = applyCfgInput(draft, el.dataset.k, el.value); render(); }));
     sh.querySelector('#cfgSave').addEventListener('click', () => {

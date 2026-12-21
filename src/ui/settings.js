@@ -24,12 +24,13 @@ function houseHTML(c) {
   return `<section><h4>Hauskarten</h4><p class="hint">Eigene Zusatzkarten, nicht aus der Anleitung. Jede kommt einzeln dazu.</p><div class="opts">${HOUSE.map((id) => tog('house', id, c.house.includes(id), SPECIAL_NAMES[id], HOUSE_SHORT[id])).join('')}</div></section>`;
 }
 
-export function cfgFormHTML(c) {
+// ctx.humans: Menschen im Raum ({ id, name }) für den Trainer-Tipp „Für einzelne“.
+export function cfgFormHTML(c, ctx = {}) {
   const sp = (e) => EDITION_SPECIALS[e].length;
   const hasWolke = EDITION_SPECIALS[c.edition].includes('WOL');
   let h = '<h3>Regeln einstellen</h3><div class="cfg">';
   h += `<section><h4>Spiel</h4><div class="seg two">${opt('game', 'wizard', c.game, 'Wizard', '3–6 Personen')}${opt('game', 'extreme', c.game, 'Wizard Extreme', '3–5 Personen, mit Chips')}</div></section>`;
-  if (c.game === 'extreme') return h + xFormHTML(c) + timerHTML(c) + standInHTML(c) + CLOSE;
+  if (c.game === 'extreme') return h + xFormHTML(c) + timerHTML(c) + standInHTML(c) + trainerHTML(c, ctx.humans) + CLOSE;
   h += `<section><h4>Ausgabe</h4><div class="seg four">${['klassik', 'j20', 'j25', 'j30'].map((e) => opt('edition', e, c.edition, EDITIONS[e].name, e === 'klassik' ? 'ohne Sonderkarten' : sp(e) + ' Sonderkarten')).join('')}</div></section>`;
   h += '<section><h4>Ansagen</h4><div class="opts">';
   h += opt('bid', 'pm1', c.bid, 'Reihum mit ±1-Regel', 'Die Summe aller Ansagen darf nicht genau aufgehen. Der Geber sagt zuletzt an und wird eingeschränkt.');
@@ -47,12 +48,23 @@ export function cfgFormHTML(c) {
     h += '</div></section>';
   }
   if (hasWolke) h += `<section><h4>Wolke</h4><div class="seg two">${opt('wolke', 'trick', c.wolke, 'Sofort nach dem Stich')}${opt('wolke', 'end', c.wolke, 'Am Rundenende')}</div></section>`;
-  return h + houseHTML(c) + timerHTML(c) + standInHTML(c) + CLOSE;
+  return h + houseHTML(c) + timerHTML(c) + standInHTML(c) + trainerHTML(c, ctx.humans) + CLOSE;
 }
 
 function standInHTML(c) {
   return `<section><h4>Vertretung</h4><div class="seg four">${LEVELS.map((l) => opt('standIn', l, c.standIn, LEVEL_NAMES[l])).join('')}</div>`
     + '<p class="hint">So spielt der Computer für jemanden, der die Verbindung verliert oder dessen Zugzeit abläuft.</p></section>';
+}
+
+function trainerHTML(c, humans = []) {
+  const t = c.trainer;
+  let h = `<section><h4>Trainer-Tipp</h4><div class="seg three">${opt('trainer.mode', 'off', t.mode, 'Aus')}${opt('trainer.mode', 'all', t.mode, 'Für alle')}${opt('trainer.mode', 'some', t.mode, 'Für einzelne')}</div>`;
+  if (t.mode === 'some') {
+    h += humans.length
+      ? `<div class="opts">${humans.map((p) => tog('trainer.id', esc(p.id), t.ids.includes(p.id), esc(p.name))).join('')}</div>`
+      : '<p class="hint">Noch niemand im Raum.</p>';
+  }
+  return h + '<p class="hint">Wer ihn hat, bekommt bei jedem eigenen Zug auf Knopfdruck den Vorschlag des Computers (Stufe Experte).</p></section>';
 }
 
 const CLOSE = '</div><div class="choice"><button type="button" data-close>Abbrechen</button><button type="button" id="cfgSave">Übernehmen</button></div>';
@@ -84,6 +96,8 @@ export function applyCfgInput(c, k, v) {
   else if (k === 'game') { d.game = v; d.timer.pen = v === 'extreme' ? 2 : 10; }
   else if (k === 'xLong') d.xLong = v === true || v === 'true';
   else if (k === 'xBase') d.xBase = Number(v);
+  else if (k === 'trainer.mode') d.trainer = { ...d.trainer, mode: v };
+  else if (k === 'trainer.id') { const set = new Set(d.trainer.ids); if (set.has(v)) set.delete(v); else set.add(v); d.trainer = { ...d.trainer, ids: [...set] }; }
   else if (k === 'house') { const set = new Set(d.house || []); if (set.has(v)) set.delete(v); else set.add(v); d.house = [...set]; }
   else d[k] = v;
   return normalizeCfg(d);

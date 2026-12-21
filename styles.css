@@ -351,6 +351,7 @@ input { font: inherit; }
 .cfg .seg { display: grid; gap: 6px; }
 .cfg .seg.four { grid-template-columns: repeat(4, 1fr); }
 .cfg .seg.two { grid-template-columns: 1fr 1fr; margin-top: 6px; }
+.cfg .seg.three { grid-template-columns: repeat(3, 1fr); }
 .cfg .seg.seven { grid-template-columns: repeat(7, 1fr); }
 .cfg .opts { display: grid; gap: 6px; }
 .cfg button { display: grid; gap: 1px; text-align: left; min-height: 44px; padding: 7px 10px; border-radius: 10px; border: 1px solid #d3c08f; background: #fffaf0; color: #2a1d08; cursor: pointer; font-size: 15px; }
@@ -519,3 +520,12 @@ body.theme-kerze .players button.lvl { background: rgba(60,30,70,.6); border-col
 /* Fassung ohne Server: Hinweis auf die Online-Fassung */
 .solo-note { margin: 16px auto 0; max-width: 34ch; font-size: 14px; color: var(--muted); }
 .solo-note a { color: var(--brass-hi); text-underline-offset: 3px; overflow-wrap: anywhere; }
+
+/* Trainer-Tipp */
+.tiprow { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.tipbtn { border: 1px solid #b89a52; background: #fff3cf; color: #2a1d08; border-radius: 16px; padding: 5px 14px; font-weight: 700; cursor: pointer; min-height: 32px; }
+.tipbtn:focus-visible { outline: 3px solid #7a5a1c; outline-offset: 1px; }
+.tiptxt { font-size: 14px; color: #4a3f33; font-weight: 600; }
+.status .tiptxt { color: #fff3cf; }
+.hand .card.tip { box-shadow: 0 0 0 3px #f2d98b, 0 0 16px 4px rgba(242, 217, 139, .85); }
+.panel button.tip { box-shadow: 0 0 0 3px #e0a640; border-color: #9a5b12; }
