@@ -13,11 +13,11 @@ const MIN_WORLDS = 8;
 const MAX_WORLDS = 48;
 
 const worldsFor = (budget, cands, cards) => Math.max(MIN_WORLDS, Math.min(MAX_WORLDS, Math.floor(budget / Math.max(1, cands * cards))));
-const ruleOf = (s) => (s.opts.variant === 'einfarbig' ? 'einfarbig' : undefined);
-const guess = (s, p, hand) => Math.max(0, Math.floor((handEstimate(s, p, hand) + 50) / 100));
+export const ruleOf = (s) => (s.opts.variant === 'einfarbig' ? 'einfarbig' : undefined);
+export const guess = (s, p, hand) => Math.max(0, Math.floor((handEstimate(s, p, hand) + 50) / 100));
 
 // Welche Ansagen anderer dieser Platz kennt (sonst null).
-function publicBids(s, seat) {
+export function publicBids(s, seat) {
   const simultaneous = s.opts.bid === 'hidden' || s.opts.bid === 'secret';
   return s.bids.map((b, p) => {
     if (p === seat) return b;
@@ -34,7 +34,7 @@ export function scoreOf(bid, r, seat) {
 }
 
 // Bester Kandidat; bei Gleichstand der Zug von Mittel, sonst der erste.
-function best(cands, totals, mittel, same) {
+export function best(cands, totals, mittel, same) {
   const top = Math.max(...totals);
   const tied = cands.filter((_, i) => totals[i] >= top - 1e-9);
   return tied.find((c) => same(c, mittel)) || tied[0];
