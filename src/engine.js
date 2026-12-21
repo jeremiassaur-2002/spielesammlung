@@ -5,7 +5,7 @@ import { hash32, makeRng, shuffle } from './rng.js';
 import { normalizeCfg, numRoundsFor } from './config.js';
 import { playerEntry } from './levels.js';
 
-export const ENGINE_VERSION = 'zst-2.3.0';
+export const ENGINE_VERSION = 'zst-2.4.0';
 
 export class RuleError extends Error {}
 
@@ -58,7 +58,7 @@ function startRound(s) {
     setup(s, hands, rest, { trump: null });
     return;
   }
-  const deck = shuffle(s.opts.variant === 'maximus' ? BASE_DECK : deckFor(s.opts.edition), makeRng(hash32(s.seed, s.round, 0x5eed)));
+  const deck = shuffle(s.opts.variant === 'maximus' ? BASE_DECK : deckFor(s.opts.edition, s.opts.house), makeRng(hash32(s.seed, s.round, 0x5eed)));
   const each = s.opts.variant === 'maximus' ? Math.floor(60 / n) : s.round;
   let pos = 0;
   for (let k = 0; k < each; k++) for (let i = 1; i <= n; i++) hands[(s.dealer + i) % n].push(deck[pos++]);

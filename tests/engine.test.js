@@ -388,8 +388,15 @@ function playToEnd(s, onStep) {
   return s;
 }
 
-test('Engine-Version 2.3.0', () => {
-  assert.equal(ENGINE_VERSION, 'zst-2.3.0');
+test('Engine-Version 2.4.0', () => {
+  assert.equal(ENGINE_VERSION, 'zst-2.4.0');
+});
+
+test('Hauskarten kommen zusätzlich in den Stapel', () => {
+  const s = createGame({ seed: 4, players: P(4), options: { house: ['EIS', 'KOB', 'SCH', 'ELS', 'SWR', 'DIR'] } });
+  assert.equal(countCards(s), 75);
+  assert.equal(s.numRounds, 15);
+  assert.equal(countCards(createGame({ seed: 4, players: P(4), options: { edition: 'klassik', house: ['SWR'] } })), 61);
 });
 
 test('Rundenprotokoll: jeder Stich mit Sitz, Karte und Wirkung; neue Runde beginnt leer', () => {

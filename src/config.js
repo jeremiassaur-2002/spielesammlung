@@ -1,5 +1,5 @@
 // Spiel-Einstellungen des Spielleiters (rein, ohne Netz). Engine und Oberfläche nutzen dieselbe Normalisierung.
-import { EDITION_SPECIALS } from './cards.js';
+import { EDITION_SPECIALS, HOUSE, SPECIAL_NAMES } from './cards.js';
 import { LEVEL_NAMES, normalizeLevel } from './levels.js';
 
 export const EDITIONS = {
@@ -14,6 +14,7 @@ export const TIMER_STEPS = [0, 15, 30, 45, 60, 90, 120];
 
 export const DEFAULT_CFG = Object.freeze({
   game: 'wizard', edition: 'j30', bid: 'pm1', pm1From: 1, variant: 'normal', wolke: 'trick', xLong: false, xBase: 4, standIn: 'mittel',
+  house: Object.freeze([]), trainer: Object.freeze({ mode: 'off', ids: Object.freeze([]) }),
   timer: Object.freeze({ sec: 0, mode: 'auto', pen: 10 }),
 });
 // Wizard Extreme: Runden je Personenzahl (lange Partie doppelt, nur 4–5 Personen).
@@ -50,7 +51,12 @@ export function normalizeCfg(raw, n) {
     pen: game === 'extreme' ? int(t.pen, 1, 10, 2) : Math.max(5, Math.min(50, Math.round(int(t.pen, 0, 1000, 10) / 5) * 5)),
   };
   const xLong = !!r.xLong && !(n && n < 4);
-  const cfg = { game, edition, bid, pm1From: int(r.pm1From, 1, 20, 1), variant, wolke, xLong, xBase: r.xBase === 5 ? 5 : 4, standIn: normalizeLevel(r.standIn), timer };
+  // Hauskarten nur bei Wizard mit Normal oder Hellsehen; feste Reihenfolge.
+  const house = game === 'wizard' && (variant === 'normal' || variant === 'hellsehen') && Array.isArray(r.house) ? HOUSE.filter((h) => r.house.includes(h)) : [];
+  const tr = r.trainer && typeof r.trainer === 'object' ? r.trainer : {};
+  const ids = Array.isArray(tr.ids) ? [...new Set(tr.ids.filter((x) => typeof x === 'string' && x && x.length <= 64))].slice(0, 6) : [];
+  const trainer = { mode: ['off', 'all', 'some'].includes(tr.mode) ? tr.mode : 'off', ids };
+  const cfg = { game, edition, bid, pm1From: int(r.pm1From, 1, 20, 1), variant, wolke, xLong, xBase: r.xBase === 5 ? 5 : 4, standIn: normalizeLevel(r.standIn), house, trainer, timer };
   if (n) cfg.pm1From = Math.min(cfg.pm1From, numRoundsFor(cfg, n));
   return cfg;
 }
@@ -72,6 +78,8 @@ export function cfgChips(cfg) {
     const out = ['Wizard Extreme', cfg.xLong ? 'Lange Partie' : 'Normale Länge', `Schwarzer Magier: ${cfg.xBase}`];
     if (cfg.timer.sec) out.push(cfg.timer.mode === 'auto' ? `${cfg.timer.sec} s Zugzeit, dann Computer` : `${cfg.timer.sec} s Zugzeit, +${cfg.timer.pen} Strafpunkte je Überschreitung`);
     out.push(`Vertretung: ${LEVEL_NAMES[cfg.standIn]}`);
+    const tt = trainerChip(cfg);
+    if (tt) out.push(tt);
     out.push('3–5 Spieler');
     return out;
   }
@@ -85,8 +93,17 @@ export function cfgChips(cfg) {
   if (cfg.bid === 'hidden') out.push('Verdeckte Ansage');
   if (cfg.bid === 'secret') out.push('Geheime Ansage');
   if ((EDITION_SPECIALS[cfg.edition] || []).includes('WOL')) out.push(cfg.wolke === 'trick' ? 'Wolke sofort' : 'Wolke am Rundenende');
+  if (cfg.house.length) out.push('Hauskarten: ' + cfg.house.map((h) => SPECIAL_NAMES[h]).join(', '));
   if (cfg.timer.sec) out.push(cfg.timer.mode === 'auto' ? `${cfg.timer.sec} s Zugzeit, dann Computer` : `${cfg.timer.sec} s Zugzeit, −${cfg.timer.pen} je Überschreitung`);
   out.push(`Vertretung: ${LEVEL_NAMES[cfg.standIn]}`);
+  const tt = trainerChip(cfg);
+  if (tt) out.push(tt);
   out.push(cfg.variant === 'einfarbig' ? '3–4 Spieler' : '3–6 Spieler');
   return out;
+}
+
+function trainerChip(cfg) {
+  if (cfg.trainer.mode === 'all') return 'Trainer-Tipp für alle';
+  if (cfg.trainer.mode === 'some' && cfg.trainer.ids.length) return `Trainer-Tipp für ${cfg.trainer.ids.length} Spieler`;
+  return '';
 }

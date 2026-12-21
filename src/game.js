@@ -14,7 +14,7 @@ import { normalizeCfg } from './config.js';
 
 export const ENGINE_VERSION = wiz.ENGINE_VERSION;
 // Archiv-Partien dieser Versionen lassen sich mit der aktuellen Engine nachspielen (Wizard-Regeln unverändert).
-export const REPLAYABLE = ['zst-2.0.0', 'zst-2.1.0', 'zst-2.2.0', 'zst-2.3.0'];
+export const REPLAYABLE = ['zst-2.0.0', 'zst-2.1.0', 'zst-2.2.0', 'zst-2.3.0', 'zst-2.4.0'];
 
 export const isExtreme = (s) => !!s && s.kind === 'extreme';
 const E = (s) => (isExtreme(s) ? ext : wiz);

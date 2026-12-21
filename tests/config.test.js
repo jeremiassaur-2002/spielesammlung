@@ -6,7 +6,7 @@ import { cfgFormHTML, applyCfgInput } from '../src/ui/settings.js';
 
 test('normalizeCfg: Standard ist 30 Jahre, ±1 ab Runde 1, Wolke sofort, ohne Zugzeit', () => {
   assert.deepEqual(normalizeCfg(), DEFAULT_CFG);
-  assert.deepEqual(DEFAULT_CFG, { game: 'wizard', edition: 'j30', bid: 'pm1', pm1From: 1, variant: 'normal', wolke: 'trick', xLong: false, xBase: 4, standIn: 'mittel', timer: { sec: 0, mode: 'auto', pen: 10 } });
+  assert.deepEqual(DEFAULT_CFG, { game: 'wizard', edition: 'j30', bid: 'pm1', pm1From: 1, variant: 'normal', wolke: 'trick', xLong: false, xBase: 4, standIn: 'mittel', house: [], trainer: { mode: 'off', ids: [] }, timer: { sec: 0, mode: 'auto', pen: 10 } });
 });
 
 test('normalizeCfg: Wolke-Standard je Ausgabe, ohne Wolke immer Rundenende', () => {
@@ -160,4 +160,31 @@ test('Regeln einstellen: Abschnitt „Vertretung“ bei beiden Spielarten, Klick
   }
   assert.ok(!cfgFormHTML(normalizeCfg({ game: 'extreme' })).includes('vorerst'), 'Extreme hat alle Stufen');
   assert.equal(applyCfgInput(normalizeCfg(), 'standIn', 'experte').standIn, 'experte');
+});
+
+test('Hauskarten: gültige in fester Reihenfolge, nur bei Wizard Normal/Hellsehen', () => {
+  assert.deepEqual(normalizeCfg({ house: ['SCH', 'EIS', 'XYZ', 'EIS', 'DIR'] }).house, ['EIS', 'SCH', 'DIR']);
+  assert.deepEqual(normalizeCfg({ edition: 'klassik', house: ['KOB'] }).house, ['KOB']);
+  assert.deepEqual(normalizeCfg({ edition: 'klassik', variant: 'hellsehen', house: ['ELS'] }).house, ['ELS']);
+  assert.deepEqual(normalizeCfg({ edition: 'klassik', variant: 'einfarbig', house: ['ELS'] }).house, []);
+  assert.deepEqual(normalizeCfg({ edition: 'klassik', variant: 'maximus', house: ['ELS'] }).house, []);
+  assert.deepEqual(normalizeCfg({ game: 'extreme', house: ['ELS'] }).house, []);
+  assert.deepEqual(normalizeCfg({ house: 'EIS' }).house, []);
+  const deck = deckFor('j30', ['EIS', 'KOB', 'SCH', 'ELS', 'SWR', 'DIR']);
+  assert.equal(deck.length, 75);
+  assert.equal(new Set(deck).size, 75);
+  assert.equal(deckFor('klassik', ['SCH']).length, 61);
+  assert.deepEqual(['EIS', 'KOB', 'SCH', 'ELS', 'SWR', 'DIR'].map((c) => cardInfo(c).type), ['eis', 'kob', 'sch', 'els', 'swr', 'dir']);
+  assert.deepEqual(['EIS', 'KOB', 'SCH', 'ELS', 'SWR', 'DIR'].map(cardName), ['Eisblock', 'Kobold', 'Schatztruhe', 'Elster', 'Schwur', 'Dirigent']);
+  assert.ok(cfgChips(normalizeCfg({ house: ['EIS', 'SCH'] })).includes('Hauskarten: Eisblock, Schatztruhe'));
+  assert.ok(!cfgChips(normalizeCfg()).some((c) => c.startsWith('Hauskarten')));
+});
+
+test('Trainer-Tipp: Aus, für alle oder für einzelne Geräte', () => {
+  assert.deepEqual(normalizeCfg({ trainer: { mode: 'some', ids: ['a', 'b', 'a', 5] } }).trainer, { mode: 'some', ids: ['a', 'b'] });
+  assert.deepEqual(normalizeCfg({ trainer: { mode: 'x' } }).trainer, { mode: 'off', ids: [] });
+  assert.equal(normalizeCfg({ trainer: { mode: 'some', ids: ['1', '2', '3', '4', '5', '6', '7'] } }).trainer.ids.length, 6);
+  assert.ok(cfgChips(normalizeCfg({ trainer: { mode: 'all' } })).includes('Trainer-Tipp für alle'));
+  assert.ok(cfgChips(normalizeCfg({ trainer: { mode: 'some', ids: ['a', 'b'] } })).includes('Trainer-Tipp für 2 Spieler'));
+  assert.ok(cfgChips(normalizeCfg({ game: 'extreme', trainer: { mode: 'all' } })).includes('Trainer-Tipp für alle'));
 });
