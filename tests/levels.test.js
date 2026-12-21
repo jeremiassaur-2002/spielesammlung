@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import { LEVELS, LEVEL_NAMES, LEVEL_HINTS, normalizeLevel, levelOf } from '../src/levels.js';
 import { createGame } from '../src/game.js';
 
-test('vier Stufen mit Namen und Erklärung; Unbekanntes wird Mittel', () => {
-  assert.deepEqual(LEVELS, ['leicht', 'mittel', 'schwer', 'experte']);
-  assert.deepEqual(LEVELS.map((l) => LEVEL_NAMES[l]), ['Leicht', 'Mittel', 'Schwer', 'Experte']);
+test('fünf Stufen mit Namen und Erklärung; Unbekanntes wird Mittel', () => {
+  assert.deepEqual(LEVELS, ['leicht', 'mittel', 'schwer', 'experte', 'ultra']);
+  assert.deepEqual(LEVELS.map((l) => LEVEL_NAMES[l]), ['Leicht', 'Mittel', 'Schwer', 'Experte', 'Ultra']);
   for (const l of LEVELS) assert.ok(LEVEL_HINTS[l].length > 10, l);
   assert.equal(normalizeLevel('experte'), 'experte');
+  assert.equal(normalizeLevel('ultra'), 'ultra');
   assert.equal(normalizeLevel('x'), 'mittel');
   assert.equal(normalizeLevel(undefined), 'mittel');
 });
@@ -139,4 +140,42 @@ test('Staffelung (kleine Stichprobe, feste Seeds): Leicht < Mittel < Experte', (
   const expert = duel('experte', 6);
   assert.ok(easy < 0, 'Leicht gegen Mittel: ' + easy.toFixed(1));
   assert.ok(expert > 0, 'Experte gegen Mittel: ' + expert.toFixed(1));
+});
+
+test('Ultra: Computer und Vertretung spielen über botAction den Ultra-Zug (Wizard und Extreme)', async () => {
+  const { ultraAction } = await import('../src/ai/ultra.js');
+  const { xUltraAction } = await import('../src/ai/xultra.js');
+  let s = createGame({ seed: 77, players: roster(['ultra', 'mittel', 'mittel'], [2]), options: { standIn: 'ultra' } });
+  const seen = new Set();
+  while (s.phase !== 'over' && s.round <= 2) {
+    const L = legal(s);
+    const seat = L.multi ? L.multi[0] : L.seat;
+    const a = botAction(s, seat);
+    if (seat !== 1) { assert.deepEqual(a, ultraAction(s, seat)); seen.add(seat); }
+    s = applyAction(s, a);
+  }
+  assert.deepEqual([...seen].sort(), [0, 2]);
+  let x = createGame({ seed: 78, players: roster(['ultra', 'mittel', 'mittel']), options: { game: 'extreme' } });
+  for (let k = 0; k < 6; k++) {
+    const seat = legal(x).seat;
+    const a = botAction(x, seat);
+    if (seat === 0) assert.deepEqual(a, xUltraAction(x, 0));
+    x = applyAction(x, a);
+  }
+});
+
+test('Zug bei Zeitablauf kommt sofort: eine Ultra-Vertretung spielt dann wie Experte', async () => {
+  const { quickAction } = await import('../src/game.js');
+  const { xExperteAction } = await import('../src/ai/xexperte.js');
+  let s = createGame({ seed: 79, players: roster(['mittel', 'mittel', 'mittel'], [0, 1, 2]), options: { standIn: 'ultra' } });
+  for (let k = 0; k < 6; k++) {
+    const seat = legal(s).seat;
+    const a = quickAction(s, seat);
+    assert.deepEqual(a, experteAction(s, seat));
+    s = applyAction(s, a);
+  }
+  const x = createGame({ seed: 80, players: roster(['mittel', 'mittel', 'mittel'], [0, 1, 2]), options: { game: 'extreme', standIn: 'ultra' } });
+  assert.deepEqual(quickAction(x, legal(x).seat), xExperteAction(x, legal(x).seat));
+  const m = createGame({ seed: 81, players: roster(['mittel', 'mittel', 'mittel'], [0, 1, 2]), options: { standIn: 'leicht' } });
+  assert.deepEqual(quickAction(m, legal(m).seat), leichtAction(m, legal(m).seat));
 });

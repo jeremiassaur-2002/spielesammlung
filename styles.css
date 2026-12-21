@@ -63,6 +63,8 @@ input { font: inherit; }
   content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .16; mix-blend-mode: multiply;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 }
+/* Start und Warteraum scrollen: die Filz-Körnung bleibt stehen, sonst endet sie nach einer Bildschirmhöhe. */
+#start::after, #lobby::after { position: fixed; }
 
 /* ---------- Start ---------- */
 .start-wrap, .lobby-wrap {
@@ -355,6 +357,8 @@ p.tiptext { font-size: 16px; line-height: 1.5; }
 .cfg h4 { margin: 0 0 6px; font-family: Cinzel, Georgia, serif; font-size: 14px; color: #3a2a12; }
 .cfg .seg { display: grid; gap: 6px; }
 .cfg .seg.four { grid-template-columns: repeat(4, 1fr); }
+.cfg .seg.five { grid-template-columns: repeat(5, 1fr); }
+.cfg .seg.five button { font-size: 14px; padding: 6px 2px; }
 .cfg .seg.two { grid-template-columns: 1fr 1fr; margin-top: 6px; }
 .cfg .seg.three { grid-template-columns: repeat(3, 1fr); }
 .cfg .seg.seven { grid-template-columns: repeat(7, 1fr); }

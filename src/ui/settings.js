@@ -52,7 +52,7 @@ export function cfgFormHTML(c, ctx = {}) {
 }
 
 function standInHTML(c) {
-  return `<section><h4>Vertretung</h4><div class="seg four">${LEVELS.map((l) => opt('standIn', l, c.standIn, LEVEL_NAMES[l])).join('')}</div>`
+  return `<section><h4>Vertretung</h4><div class="seg five">${LEVELS.map((l) => opt('standIn', l, c.standIn, LEVEL_NAMES[l])).join('')}</div>`
     + '<p class="hint">So spielt der Computer für jemanden, der die Verbindung verliert oder dessen Zugzeit abläuft.</p></section>';
 }
 

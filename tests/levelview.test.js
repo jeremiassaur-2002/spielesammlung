@@ -11,11 +11,11 @@ test('Stufen-Anzeige: Knopf nur für den Spielleiter, sonst Text', () => {
   assert.ok(txt.includes('Leicht'));
 });
 
-test('Stufen-Auswahl: vier Stufen mit Erklärung, aktuelle markiert, ohne Extreme-Einschränkung', () => {
+test('Stufen-Auswahl: fünf Stufen mit Erklärung, aktuelle markiert, ohne Extreme-Einschränkung', () => {
   const h = levelSheetHTML('Stufe für Kasimir', 'schwer');
   assert.ok(h.includes('<h3>Stufe für Kasimir</h3>'));
-  for (const name of ['Leicht', 'Mittel', 'Schwer', 'Experte']) assert.ok(h.includes(`<b>${name}</b>`), name);
-  assert.equal((h.match(/data-pick="/g) || []).length, 4);
+  for (const name of ['Leicht', 'Mittel', 'Schwer', 'Experte', 'Ultra']) assert.ok(h.includes(`<b>${name}</b>`), name);
+  assert.equal((h.match(/data-pick="/g) || []).length, 5);
   assert.ok(/data-pick="schwer"[^>]*aria-pressed="true"/.test(h));
   assert.ok(!h.includes('vorerst'));
 });

@@ -5,7 +5,7 @@ import { hash32, makeRng, shuffle } from './rng.js';
 import { normalizeCfg, numRoundsFor } from './config.js';
 import { playerEntry } from './levels.js';
 
-export const ENGINE_VERSION = 'zst-2.4.0';
+export const ENGINE_VERSION = 'zst-2.5.0';
 
 export class RuleError extends Error {}
 

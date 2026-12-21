@@ -143,6 +143,7 @@ test('Einstellungen: Spielwahl, bei Extreme Länge und Magier statt Ausgabe, Str
 
 test('Vertretung: Stufe des Spielleiters, Standard Mittel, in den Regel-Chips beider Spielarten', () => {
   assert.equal(normalizeCfg({ standIn: 'experte' }).standIn, 'experte');
+  assert.equal(normalizeCfg({ standIn: 'ultra' }).standIn, 'ultra');
   assert.equal(normalizeCfg({ standIn: 'stark' }).standIn, 'mittel');
   assert.equal(normalizeCfg({ game: 'extreme', standIn: 'leicht' }).standIn, 'leicht');
   const w = cfgChips(normalizeCfg({ standIn: 'experte' }));
@@ -155,7 +156,8 @@ test('Regeln einstellen: Abschnitt „Vertretung“ bei beiden Spielarten, Klick
   for (const game of ['wizard', 'extreme']) {
     const h = cfgFormHTML(normalizeCfg({ game, standIn: 'schwer' }));
     assert.ok(h.includes('<h4>Vertretung</h4>'), game);
-    for (const name of ['Leicht', 'Mittel', 'Schwer', 'Experte']) assert.ok(h.includes(`<b>${name}</b>`), name);
+    for (const name of ['Leicht', 'Mittel', 'Schwer', 'Experte', 'Ultra']) assert.ok(h.includes(`<b>${name}</b>`), name);
+    assert.ok(h.includes('class="seg five"'), 'fünf Knöpfe in einer Reihe');
     assert.ok(/data-k="standIn" data-v="schwer" aria-pressed="true"/.test(h));
   }
   assert.ok(!cfgFormHTML(normalizeCfg({ game: 'extreme' })).includes('vorerst'), 'Extreme hat alle Stufen');
