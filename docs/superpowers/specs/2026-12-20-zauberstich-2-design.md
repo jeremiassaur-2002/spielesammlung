@@ -266,3 +266,40 @@ Vier Stufen, in Wizard und Wizard Extreme. Kein Computer sieht fremde Hände.
 ## Dem Bauenden überlassen
 Konkrete Farbwerte und Formen der Designs, Animationskurven, genaue Bot-Gewichte, Layout-Feinheiten der
 Panels, Speicherformat-Details des Archivs, Texte der Regelseite (eigene Worte).
+
+## Paket 6: Hauskarten, Trainer-Tipp, Statistik (2026-12-21)
+Eigene Erfindungen, zuschaltbar; ohne Zuschalten bleibt alles nach Anleitung.
+
+### Hauskarten
+- Wählbar unter „Regeln einstellen → Hauskarten“, **jede einzeln**, in allen Ausgaben (Klassik, 20, 25, 30 Jahre),
+  bei Variante Normal und Hellsehen (nicht Einfarbig, nicht Maximus), nicht bei Wizard Extreme. Standard: keine.
+- Sie kommen zusätzlich in den Stapel; die Rundenzahl bleibt 60 / Personen.
+- **Eisblock** (zählt wie ein Narr): In diesem Stich gibt es keinen Trumpf.
+- **Kobold** (6½, Farbe wählt, wer ihn legt): Verkehrte Welt in diesem Stich. Zauberer und Drache (mit Fee) gewinnen
+  wie immer. Sonst gewinnt der **niedrigste Trumpf**, wenn Trumpf im Stich liegt, sonst die niedrigste Karte der
+  ausgespielten Farbe. Mit Eisblock im selben Stich zählt kein Trumpf.
+- **Schatztruhe** (11⅞, Farbe wählt, wer sie legt): Der Stich zählt doppelt (zwei Stiche für den, der ihn bekommt).
+  Mit Bombe bekommt ihn niemand.
+- **Elster** (zählt wie ein Narr): Holt ein anderer den Stich, entscheidet die Elster gleich danach, ob sie ihn
+  nimmt (er zählt dann für sie, auch doppelt bei Schatztruhe) oder lässt. **Ausspielen** wird trotzdem der, der den
+  Stich mit Karten gewonnen hat. Eine Wolke im Stich gilt für den, der den Stich am Ende hat.
+- **Schwur** (zählt wie ein Narr): Wer ihn spielt, bekommt in dieser Runde doppelte Punkte, im Plus wie im Minus.
+  Strafpunkte der Zugzeit werden nicht verdoppelt.
+- **Dirigent** (zählt wie ein Narr): Nach dem Stich bestimmt er, wer den nächsten Stich ausspielt (auch nach einer
+  Bombe; nicht nach dem letzten Stich der Runde).
+- Als Trumpfkarte aufgedeckt: Eisblock, Elster, Schwur, Dirigent → kein Trumpf; Kobold, Schatztruhe → der Geber
+  wählt Trumpf. Der Vampir kopiert eine Hauskarte mit ihrer Wirkung.
+- Reihenfolge nach einem Stich: Elster → Wolke (sofort) → Jongleur → Hexe → Dirigent.
+- Mehrere gleiche Wirkungen in einem Stich (Karte und Vampir-Kopie): Elster und Dirigent zählen nur beim ersten.
+- Alle Computer-Stufen spielen die Hauskarten; Bilder in allen 7 Kartendesigns; Regeltexte und Karteninfo.
+
+### Trainer-Tipp
+- Spielleiter: „Regeln einstellen → Trainer-Tipp“: Aus | Für alle | Für einzelne (Menschen im Raum ankreuzen).
+- Wer ihn hat, sieht bei jeder eigenen Entscheidung einen Knopf „Tipp“. Er zeigt **nur den Vorschlag** des Experten
+  (z. B. „2 ansagen“, die Karte wird markiert), in Wizard und Extreme. Berechnet auf dem eigenen Gerät nur aus dem,
+  was dieser Spieler sehen darf.
+
+### Statistik
+- Neuer Punkt „Statistik“ auf der Startseite, aus dem Spielarchiv dieses Geräts (bis 100 Partien).
+- Je Spieler (Menschen nach Gerät, Computer nach Stufe): Partien, Siege, Wizard: Trefferquote, Ø Punkte pro Partie
+  und Runde, Ansage eher zu hoch oder zu tief; Extreme: Ø Strafpunkte, Magier-Anteil. „Du“ zuerst.
