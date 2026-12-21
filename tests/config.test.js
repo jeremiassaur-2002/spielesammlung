@@ -158,6 +158,6 @@ test('Regeln einstellen: Abschnitt „Vertretung“ bei beiden Spielarten, Klick
     for (const name of ['Leicht', 'Mittel', 'Schwer', 'Experte']) assert.ok(h.includes(`<b>${name}</b>`), name);
     assert.ok(/data-k="standIn" data-v="schwer" aria-pressed="true"/.test(h));
   }
-  assert.ok(cfgFormHTML(normalizeCfg({ game: 'extreme' })).includes('vorerst'), 'Extreme-Hinweis in 5a');
+  assert.ok(!cfgFormHTML(normalizeCfg({ game: 'extreme' })).includes('vorerst'), 'Extreme hat alle Stufen');
   assert.equal(applyCfgInput(normalizeCfg(), 'standIn', 'experte').standIn, 'experte');
 });

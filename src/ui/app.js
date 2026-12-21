@@ -372,7 +372,7 @@ function openLevel(id) {
   const e = id ? room.lobby.find((x) => x.id === id) : null;
   if (id && !e) return;
   const cur = e ? e.lvl : store.get('botLvl', 'mittel');
-  openSheet(levelSheetHTML(e ? 'Stufe für ' + e.name : 'Neuer Computer', cur, room.cfg.game === 'extreme'), (sh) => {
+  openSheet(levelSheetHTML(e ? 'Stufe für ' + e.name : 'Neuer Computer', cur), (sh) => {
     sh.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => {
       const lvl = b.dataset.pick;
       if (e) room.setBotLevel(e.id, lvl);

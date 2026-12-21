@@ -2,7 +2,6 @@
 import { EDITIONS, TIMER_STEPS, normalizeCfg, numRoundsFor } from '../config.js';
 import { EDITION_SPECIALS } from '../cards.js';
 import { LEVELS, LEVEL_NAMES } from '../levels.js';
-import { EXTREME_NOTE } from './levelview.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -36,7 +35,7 @@ export function cfgFormHTML(c) {
 
 function standInHTML(c) {
   return `<section><h4>Vertretung</h4><div class="seg four">${LEVELS.map((l) => opt('standIn', l, c.standIn, LEVEL_NAMES[l])).join('')}</div>`
-    + `<p class="hint">So spielt der Computer für jemanden, der die Verbindung verliert oder dessen Zugzeit abläuft.${c.game === 'extreme' ? ' ' + EXTREME_NOTE : ''}</p></section>`;
+    + '<p class="hint">So spielt der Computer für jemanden, der die Verbindung verliert oder dessen Zugzeit abläuft.</p></section>';
 }
 
 const CLOSE = '</div><div class="choice"><button type="button" data-close>Abbrechen</button><button type="button" id="cfgSave">Übernehmen</button></div>';

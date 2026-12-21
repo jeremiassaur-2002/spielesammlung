@@ -251,8 +251,9 @@ Vier Stufen, in Wizard und Wizard Extreme. Kein Computer sieht fremde Hände.
 - **Vertretungen** für abwesende Spieler und bei abgelaufener Zugzeit spielen die Stufe, die der Spielleiter unter
   „Vertretung“ einstellt (Standard Mittel).
 - **Nachweis:** In einer Simulation mit vertauschten Plätzen schlägt jede Stufe die darunter im Schnitt deutlich.
-- Auslieferung in zwei Teilen: zuerst die Stufen für Wizard, danach für Wizard Extreme. Bis dahin spielen bei
-  Extreme alle Stufen wie Mittel, und das Spiel sagt das.
+- Auslieferung in zwei Teilen: zuerst die Stufen für Wizard (5a), danach für Wizard Extreme (5b).
+- **Extreme:** Leicht = Mittel mit Fehlern; Schwer = Vorhersage per kurzer Simulation (höchstens 8 Verteilungen),
+  Spiel wie Mittel mit Fehlfarben; Experte = Vorhersage, Karte und Rückgabe per Simulation.
 
 ## Auslieferung (Reihenfolge, jedes Paket geht nach grünen Tests live)
 0. APK (sobald der Bauweg entschieden ist)

@@ -339,8 +339,8 @@ export class Table {
     const online = p.bot || this.room.isOnline(p.id);
     const away = !p.bot && online && this.room.isAway && this.room.isAway(p.id);
     const robo = p.bot || !!tk[seat];
-    // Computer: seine Stufe unter dem Namen (das Roboter-Zeichen sitzt am Bild). Vertretung und Extreme (5a): „Computer“.
-    const sub = p.bot && !isExtreme(st) ? LEVEL_NAMES[levelOf(st, seat)] : robo ? 'Computer' : !online ? 'offline' : away ? 'nicht da' : '';
+    // Computer: seine Stufe unter dem Namen (das Roboter-Zeichen sitzt am Bild). Vertretung: „Computer“.
+    const sub = p.bot ? LEVEL_NAMES[levelOf(st, seat)] : robo ? 'Computer' : !online ? 'offline' : away ? 'nicht da' : '';
     return { p, online, robo, sub };
   }
 
