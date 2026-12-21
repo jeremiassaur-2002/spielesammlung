@@ -9,6 +9,7 @@ import { randomId } from '../net.js';
 import { moved, shuffled, versionMismatch } from '../seating.js';
 import { normalizeCfg, cfgChips, EDITIONS } from '../config.js';
 import { makeEntry, addEntry, tricksOf } from '../archive.js';
+import { computeStats, statsHTML } from '../stats.js';
 import { cfgFormHTML, applyCfgInput, rulesHTML, specialText } from './settings.js';
 import { cardSVG, setSkin, getSkin, resolveSkin, SKIN_NAMES } from './cardart.js';
 import { normalizeLook, TABLE_CHOICES, CARD_CHOICES, CARD_HINT } from './look.js';
@@ -181,6 +182,7 @@ const apkLink = $('#apkLink'); // fehlt in der Fassung ohne Server
 if (apkLink) apkLink.hidden = !showApkLink({ solo: SOLO, ua: navigator.userAgent, platform: navigator.platform, touch: navigator.maxTouchPoints || 0 });
 $('#rulesBtn').addEventListener('click', openRules);
 $('#archiveBtn').addEventListener('click', openArchive);
+$('#statsBtn').addEventListener('click', () => openSheet(statsHTML(computeStats(archiveList(), deviceId)) + '<button type="button" class="btn" data-close>Schließen</button>'));
 $('#lookBtn').addEventListener('click', () => openLook());
 
 async function enterRoom(code) {
