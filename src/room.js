@@ -1,7 +1,8 @@
 // Raum: Warteraum, Spielstart, Aktionsprotokoll, Anwesenheit, Computer-Vertretung, Nachladen.
-import { createGame, applyAction, legal, slotFor, botAction, ENGINE_VERSION } from './game.js';
+import { createGame, applyAction, legal, slotFor, botAction, levelAction, quickAction, ENGINE_VERSION } from './game.js';
+import { think, THINK_MS } from './ai/think.js';
 import { cleanSay, SayLimiter, SEND_GAP_MS } from './say.js';
-import { normalizeLevel } from './levels.js';
+import { normalizeLevel, levelOf } from './levels.js';
 import { BrokerPool, DEFAULT_BROKERS, roomKeys, seal, unseal, payloadText, randomId, randomUint32 } from './net.js';
 import { orderEntries } from './seating.js';
 import { normalizeCfg, cfgProblems } from './config.js';
@@ -78,6 +79,7 @@ export class RoomClient {
     this.urls = o.brokers || DEFAULT_BROKERS;
     this.lib = o.mqttLib;
     this.botDelay = o.botDelay || [700, 1400];
+    this.thinkMs = o.thinkMs ?? THINK_MS;
     this.hbMs = o.hbMs || 4000;
     this.offlineMs = o.offlineMs || 12000;
     this.syncDelayMs = o.syncDelayMs ?? 1500;
@@ -469,6 +471,7 @@ export class RoomClient {
       const slot = slotFor(st, seat);
       const key = this.startMsg.gameId + ':' + slot + ':' + seat;
       if (this.botTimers.has(key)) continue;
+      if (levelOf(st, seat) === 'ultra') { this.thinkBot(st, seat, slot, key); continue; }
       const [lo, hi] = this.botDelay;
       const t = setTimeout(() => {
         this.botTimers.delete(key);
@@ -481,6 +484,32 @@ export class RoomClient {
       }, lo + Math.floor(Math.random() * (hi - lo + 1)));
       this.botTimers.set(key, t);
     }
+  }
+
+  // Ultra: sofort im Hintergrund rechnen; der Zug erscheint nach der längeren aus Bedenkzeit und Rechenzeit.
+  // Hat sich inzwischen etwas geändert (anderer Zug, neue Partie, Mensch übernimmt), wird das Ergebnis verworfen.
+  thinkBot(st, seat, slot, key) {
+    const gid = this.startMsg.gameId;
+    const [lo, hi] = this.botDelay;
+    const wait = lo + Math.floor(Math.random() * (hi - lo + 1));
+    const t0 = Date.now();
+    const token = {};
+    this.botTimers.set(key, token);
+    const stale = () => this.closed || !this.sync || !this.startMsg || this.startMsg.gameId !== gid;
+    think(st, seat, { budgetMs: this.thinkMs }).catch(() => null).then((a) => {
+      if (stale() || this.botTimers.get(key) !== token) return;
+      const t = setTimeout(() => {
+        this.botTimers.delete(key);
+        if (stale()) return;
+        const cur = this.sync.state;
+        if (slotFor(cur, seat) !== slot || !this.controlledByBot(seat) || !this.amDriver()) return;
+        let act = a;
+        try { applyAction(cur, act); } catch { act = null; }
+        if (!act) { try { act = levelAction(cur, seat, 'experte'); } catch { return; } }
+        this.publishAct(slot, act);
+      }, Math.max(0, wait - (Date.now() - t0)));
+      this.botTimers.set(key, t);
+    });
   }
 
   // Wartende Plätze mit Slot; merkt sich, wann dieses Gerät einen Zug zuerst gesehen hat.
@@ -516,7 +545,7 @@ export class RoomClient {
       const cur = this.sync.state;
       if (slotFor(cur, seat) !== slot) continue;
       let a;
-      try { a = botAction(cur, seat); } catch { continue; }
+      try { a = quickAction(cur, seat); } catch { continue; }
       this.timeoutFired.add(key);
       this.publishAct(slot, { ...a, auto: true, ...(t.mode === 'penalty' ? { late: 1 } : {}) });
     }

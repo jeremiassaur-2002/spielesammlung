@@ -1,5 +1,5 @@
 // Spieltisch: Darstellung, Animationen, Eingaben.
-import { legal, slotFor, applyAction, botAction, isExtreme } from '../game.js';
+import { legal, slotFor, applyAction, quickAction, isExtreme } from '../game.js';
 import { levelOf, LEVEL_NAMES } from '../levels.js';
 import { cardInfo, cardName, SUIT_NAMES, SUITS, X_SUITS } from '../cards.js';
 import { chipsHTML, supplyHTML, predictPanelHTML, returnPanelHTML, addChip, removeChip, draftAction, xEventText, EMPTY_DRAFT } from './xview.js';
@@ -796,6 +796,10 @@ export class Table {
         case 'return': txt = one ? one + ' gibt einen Chip zurück …' : ''; break;
         default: txt = one ? one + ' ist dran' : ''; break;
       }
+      // Ultra rechnet bis zu 3 Sekunden: sagen, dass er nachdenkt.
+      const w0 = waiting.length === 1 ? waiting[0] : null;
+      if (w0 !== null && ['bid', 'play', 'predict', 'return'].includes(st.phase) && levelOf(st, w0) === 'ultra'
+        && (st.players[w0].bot || this.room.takeover[w0])) txt = one + ' denkt nach …';
       const tk = this.room.takeover;
       const gone = (s) => !st.players[s].bot && !tk[s] && (!this.room.isOnline(st.players[s].id) || this.room.isAway(st.players[s].id));
       const off = waiting.filter(gone);
@@ -883,7 +887,7 @@ export class Table {
       this.ui.toast('Zeit abgelaufen: Der Computer spielt diesen Zug für dich.');
     }
     let a;
-    try { a = botAction(st, this.me); } catch { return; }
+    try { a = quickAction(st, this.me); } catch { return; }
     this.sel = null; this.ask = null; this.passSel = null; this.hexeGive = null;
     this.send({ ...a, auto: true });
   }
