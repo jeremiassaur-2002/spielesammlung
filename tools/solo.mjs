@@ -19,6 +19,8 @@ swap('<title>Zauberstich</title>', `<title>Zauberstich</title>\n<meta name="clau
 swap('<script type="module"', '<script>window.ZST_SOLO = true;</script>\n<script type="module"');
 // Ohne Installation als Web-App (dort gibt es kein Manifest).
 swap('<link rel="manifest" href="manifest.webmanifest">\n', '');
+// Dateien zum Herunterladen erlaubt die Seite dort nicht: kein APK-Link.
+swap('<a class="linkbtn" id="apkLink" href="zauberstich.apk" download hidden>Android-App laden</a>', '');
 // Ohne Server braucht es keine MQTT-Bibliothek.
 swap('<script src="vendor/mqtt.min.js"></script>\n', '');
 writeFileSync(out + '/index.html', html);

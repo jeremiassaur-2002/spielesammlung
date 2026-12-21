@@ -177,7 +177,8 @@ if (SOLO) {
   $('#createBtn').textContent = 'Neues Spiel';
   for (const el of [$('#roomCode'), $('.lobby-label'), $('#inviteBtn')]) el.hidden = true;
 }
-$('#apkLink').hidden = !showApkLink({ solo: SOLO, ua: navigator.userAgent, platform: navigator.platform, touch: navigator.maxTouchPoints || 0 });
+const apkLink = $('#apkLink'); // fehlt in der Fassung ohne Server
+if (apkLink) apkLink.hidden = !showApkLink({ solo: SOLO, ua: navigator.userAgent, platform: navigator.platform, touch: navigator.maxTouchPoints || 0 });
 $('#rulesBtn').addEventListener('click', openRules);
 $('#archiveBtn').addEventListener('click', openArchive);
 $('#lookBtn').addEventListener('click', () => openLook());
