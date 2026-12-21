@@ -8,7 +8,7 @@ if (!out) { console.error('Ziel-Ordner fehlt'); process.exit(1); }
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 cpSync('styles.css', out + '/styles.css');
-for (const d of ['src', 'vendor', 'icons']) cpSync(d, out + '/' + d, { recursive: true });
+for (const d of ['src', 'icons']) cpSync(d, out + '/' + d, { recursive: true });
 
 const SEARCH = 'Zauberstich ist ein Stichspiel mit Vorhersagen, wie Wizard: Jede Runde sagst du an, wie viele Stiche du machst. '
   + 'In dieser Fassung spielst du im Browser gegen Computer in vier Stufen, auf einem grünen Spieltisch mit illustrierten Karten. '
@@ -19,5 +19,7 @@ swap('<title>Zauberstich</title>', `<title>Zauberstich</title>\n<meta name="clau
 swap('<script type="module"', '<script>window.ZST_SOLO = true;</script>\n<script type="module"');
 // Ohne Installation als Web-App (dort gibt es kein Manifest).
 swap('<link rel="manifest" href="manifest.webmanifest">\n', '');
+// Ohne Server braucht es keine MQTT-Bibliothek.
+swap('<script src="vendor/mqtt.min.js"></script>\n', '');
 writeFileSync(out + '/index.html', html);
 console.log('Fassung ohne Server in ' + out);
