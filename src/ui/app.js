@@ -11,6 +11,7 @@ import { normalizeCfg, cfgChips, EDITIONS } from '../config.js';
 import { makeEntry, addEntry, tricksOf } from '../archive.js';
 import { computeStats, statsHTML } from '../stats.js';
 import { sayFormHTML, sayLogHTML } from './sayview.js';
+import { ranking, rankingHTML } from '../ranking.js';
 import { cfgFormHTML, applyCfgInput, rulesHTML, specialText } from './settings.js';
 import { cardSVG, setSkin, getSkin, resolveSkin, SKIN_NAMES } from './cardart.js';
 import { normalizeLook, TABLE_CHOICES, CARD_CHOICES, CARD_HINT } from './look.js';
@@ -251,12 +252,11 @@ function openArchiveEntry(id) {
   const e = archiveList().find((x) => x.id === id);
   if (!e) { openArchive(); return; }
   const xg = normalizeCfg(e.cfg).game === 'extreme';
-  const order = e.totals.map((t, i) => ({ t, i })).sort((a, b) => (xg ? a.t - b.t : b.t - a.t));
-  const podium = order.map((x, k) => `<div><span class="pl">${k + 1}.</span><span>${esc(e.roster[x.i].name)}${x.i === e.mySeat ? ' (du)' : ''}</span><b>${x.t}</b></div>`).join('');
+  const rank = rankingHTML(ranking({ kind: xg ? 'extreme' : 'wizard', names: e.roster.map((p) => p.name), history: e.history, totals: e.totals }), e.mySeat);
   const canReplay = !!(e.log && e.log.length);
   const rounds = e.history.map((h) => `<button type="button" data-round="${h.round}">${h.round}</button>`).join('');
   openSheet(`<h3>${esc(cfgTitle(e.cfg))}</h3><p class="hint">${fmtDate(e.ts)}</p><p class="rules-chips light">${cfgChips(normalizeCfg(e.cfg)).map((t) => `<span>${esc(t)}</span>`).join('')}</p>
-    <div class="podium">${podium}</div>
+    ${rank}
     <h4 class="sub">Punkteblock</h4>${padHTML(e.roster.map((p) => p.name), e.history, e.history.length, null)}
     ${canReplay ? `<h4 class="sub">Stiche ansehen</h4><p class="hint">Runde wählen:</p><div class="nums rounds">${rounds}</div>` : ''}
     <div class="choice"><button type="button" id="aBack">Zurück</button><button type="button" id="aDel">Löschen</button></div>`, (sh) => {
@@ -570,9 +570,9 @@ function roundSummary(st) {
 function gameOver(st) {
   const xg = st.kind === 'extreme';
   const order = st.players.map((p, i) => ({ p, i, s: st.scores[i] })).sort((a, b) => (xg ? a.s - b.s : b.s - a.s));
-  const podium = order.map((x, k) => `<div><span class="pl">${k + 1}.</span><span>${esc(x.p.name)}${x.i === table.me ? ' (du)' : ''}</span><b>${x.s}</b></div>`).join('');
+  const rank = rankingHTML(ranking({ kind: xg ? 'extreme' : 'wizard', names: st.players.map((p) => p.name), history: st.history, totals: st.scores }), table.me);
   const admin = room && room.isAdmin;
-  openSheet(`<h3>Spiel vorbei</h3><p>${esc(order.filter((x) => x.s === order[0].s).map((x) => x.p.name).join(' und '))} ${order[1] && order[1].s === order[0].s ? 'gewinnen' : 'gewinnt'} mit ${order[0].s} ${xg ? 'Strafpunkten' : 'Punkten'}.</p><div class="podium">${podium}</div>
+  openSheet(`<h3>Spiel vorbei</h3><p>${esc(order.filter((x) => x.s === order[0].s).map((x) => x.p.name).join(' und '))} ${order[1] && order[1].s === order[0].s ? 'gewinnen' : 'gewinnt'} mit ${order[0].s} ${xg ? 'Strafpunkten' : 'Punkten'}.</p>${rank}
     <div class="choice">${admin ? '<button type="button" id="againBtn">Nochmal spielen</button>' : ''}<button type="button" id="padBtn">Punkteblock</button><button type="button" class="wide" id="homeBtn">Zum Start</button></div>
     <p class="hint">${admin ? '' : 'Eine neue Partie startet, wer den Raum leitet. '}Die Partie liegt jetzt im Spielarchiv auf diesem Gerät.</p>`, (sh) => {
     const again = sh.querySelector('#againBtn');

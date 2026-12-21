@@ -564,3 +564,15 @@ table.stats td:first-child { min-width: 8.5em; }
 .saylog p { margin: 0 0 4px; font-size: 14px; overflow-wrap: anywhere; }
 .saylog b { margin-right: 4px; }
 @media (max-width: 380px) { .emos { grid-template-columns: repeat(4, 1fr); } }
+
+/* Rangliste am Spielende */
+table.rank { font-size: 14px; }
+table.rank th { font-size: 12px; padding: 5px 3px; line-height: 1.2; }
+table.rank td { padding: 7px 3px; }
+table.rank td.pl { white-space: nowrap; font-weight: 700; }
+table.rank tr.top td { font-weight: 700; }
+table.rank tr.me td { background: #fff3cf; }
+.awards { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.awards li { display: grid; grid-template-columns: 30px 1fr; align-items: start; gap: 6px; font-size: 14px; line-height: 1.35; color: #3a2a12; }
+.awards .ai { font-size: 22px; line-height: 1; }
+.awards small { display: block; color: #6b5d48; font-size: 12.5px; }
