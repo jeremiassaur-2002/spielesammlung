@@ -79,8 +79,10 @@ export function think(s, seat, { budgetMs = THINK_MS } = {}) {
   return new Promise((resolve, reject) => {
     const id = nextId++;
     const fallback = () => thinkHere(s, seat, Math.min(budgetMs, 1500)).then(resolve, reject);
-    // Wachhund: antwortet der Worker nicht rechtzeitig, gilt er als kaputt.
-    const dog = setTimeout(() => { if (waiting.has(id)) failAll(); }, (Number.isFinite(budgetMs) ? budgetMs : 30000) + 4000);
+    // Wachhund: antwortet der Worker nicht rechtzeitig, gilt er als kaputt. Der Worker rechnet einen Zug nach dem
+    // anderen (z. B. verdeckte Ansagen mehrerer Ultra-Computer), daher zählen die wartenden Züge mit.
+    const per = Number.isFinite(budgetMs) ? budgetMs : 30000;
+    const dog = setTimeout(() => { if (waiting.has(id)) failAll(); }, per * (waiting.size + 1) + 4000);
     waiting.set(id, { resolve, fallback, dog });
     try { w.postMessage({ id, s, seat, budgetMs }); } catch { failAll(); }
   });
