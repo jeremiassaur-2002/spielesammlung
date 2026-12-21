@@ -18,15 +18,19 @@ const key = (a) => JSON.stringify(a);
 function rngFor(s, seat, salt) { return makeRng(hash32(s.seed, s.round, s.actionCount, seat, salt)); }
 
 // Wählt den Kandidaten mit den wenigsten mittleren Strafpunkten; bei Gleichstand den Zug von Mittel.
-function pickBest(cands, totals, mittel) {
+export function pickBest(cands, totals, mittel) {
   const low = Math.min(...totals);
   const tied = cands.filter((_, i) => totals[i] <= low + 1e-9);
   return tied.find((c) => key(c) === key(mittel)) || tied[0];
 }
 
 // Vorhersage-Kandidaten rund um die Mittel-Vorhersage (nur solche, die die Engine annimmt).
-function predictCands(s, seat, L) {
-  const chipsBase = mittelPredict(s, seat, { ...L, magicianFree: false });
+export function predictCands(s, seat, L) {
+  return predictAround(s, seat, L, mittelPredict(s, seat, { ...L, magicianFree: false }));
+}
+
+// Vorhersagen rund um chipsBase: je Farbe ein Chip mehr oder weniger, dazu keine Chips und der Magier.
+export function predictAround(s, seat, L, chipsBase) {
   const out = [chipsBase, { t: 'predict', seat, take: {}, steal: [] }];
   if (L.magicianFree) out.push({ t: 'predict', seat, magician: true });
   const whitesLeft = L.supply.w - chipsBase.steal.length;
@@ -57,7 +61,7 @@ function predictCands(s, seat, L) {
 }
 
 // Spätere Spieler sagen in einer gedachten Verteilung wie Mittel voraus (ohne Nehmen).
-function othersPredict(s, after, hands, seat) {
+export function othersPredict(s, after, hands, seat) {
   const n = s.players.length;
   const chips = after.chips.map((c) => ({ ...c }));
   const supply = { ...after.supply };
