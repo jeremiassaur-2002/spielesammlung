@@ -10,12 +10,12 @@ export function suitAskTitle(card, st) {
   return cardName(card) + (VALUE[card] ? ' (' + VALUE[card] + ')' : '');
 }
 
-const stiche = (n) => n + ' Stich' + (n === 1 ? '' : 'e');
+const vonStichen = (n) => n + (n === 1 ? ' Stich' : ' Stichen');
 
 export function elsterPanelHTML(st, me, L, nm) {
   const who = esc(nm(L.from));
   return `<h3>Elster</h3><p>${who} hat den Stich gewonnen${L.count > 1 ? ', mit der Schatztruhe zählt er doppelt' : ''}. Nimmst du ihn dir? Ausspielen wird trotzdem ${who}.</p>`
-    + `<p class="hint">Du hast ${st.tricks[me]} von ${stiche(st.bids[me])}.</p>`
+    + `<p class="hint">Du hast ${st.tricks[me]} von ${vonStichen(st.bids[me])}.</p>`
     + `<div class="choice"><button type="button" data-elster="1">Stich nehmen${L.count > 1 ? ' (2)' : ''}</button><button type="button" data-elster="0">Liegen lassen</button></div>`;
 }
 

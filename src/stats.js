@@ -79,12 +79,12 @@ export function statsHTML(S) {
   }
   h += '<p class="hint">Aus dem Spielarchiv auf diesem Gerät (bis zu 100 Partien).</p>';
   if (S.wizard.games) {
-    h += `<h4 class="sub">Wizard · ${S.wizard.games} Partie${S.wizard.games === 1 ? '' : 'n'}</h4><div class="scroll"><table class="stats"><thead><tr><th>Spieler</th><th>Partien</th><th>Siege</th><th>Treffer</th><th>Ø Punkte</th></tr></thead><tbody>`
+    h += `<h4 class="sub">Wizard · ${S.wizard.games} Partie${S.wizard.games === 1 ? '' : 'n'}</h4><div class="scroll"><table class="stats"><thead><tr><th>Spieler</th><th>Partien</th><th>Siege</th><th>Treffer</th><th>Ø Pkt.</th></tr></thead><tbody>`
       + S.wizard.rows.map((r) => `<tr class="${r.me ? 'me' : ''}"><td>${who(r)}<small>Ansage zu hoch ${pct(r.rounds ? r.high / r.rounds : 0)}, zu tief ${pct(r.rounds ? r.low / r.rounds : 0)} · Ø ${one(r.avgRound)} je Runde · beste ${r.best}</small></td><td>${r.games}</td><td>${r.wins}</td><td>${pct(r.hitRate)}</td><td>${one(r.avgGame)}</td></tr>`).join('')
       + '</tbody></table></div>';
   }
   if (S.extreme.games) {
-    h += `<h4 class="sub">Wizard Extreme · ${S.extreme.games} Partie${S.extreme.games === 1 ? '' : 'n'}</h4><div class="scroll"><table class="stats"><thead><tr><th>Spieler</th><th>Partien</th><th>Siege</th><th>Ø Strafpunkte</th><th>Magier</th></tr></thead><tbody>`
+    h += `<h4 class="sub">Wizard Extreme · ${S.extreme.games} Partie${S.extreme.games === 1 ? '' : 'n'}</h4><div class="scroll"><table class="stats"><thead><tr><th>Spieler</th><th>Partien</th><th>Siege</th><th>Ø Strafp.</th><th>Magier</th></tr></thead><tbody>`
       + S.extreme.rows.map((r) => `<tr class="${r.me ? 'me' : ''}"><td>${who(r)}<small>Ø ${one(r.avgRound)} je Runde · beste ${r.best}</small></td><td>${r.games}</td><td>${r.wins}</td><td>${one(r.avgGame)}</td><td>${pct(r.rounds ? r.magician / r.rounds : 0)}</td></tr>`).join('')
       + '</tbody></table></div><p class="hint">Extreme: weniger Strafpunkte sind besser. „Magier“: Anteil der Runden mit dem Schwarzen Magier.</p>';
   }

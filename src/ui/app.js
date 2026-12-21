@@ -512,7 +512,7 @@ function roundSummary(st) {
     return;
   }
   const pen = h.penPts && h.pen && h.pen.some((x) => x > 0);
-  const rows = st.players.map((p, i) => `<tr><td>${esc(p.name)}</td><td>${h.bidsBefore[i] !== h.bids[i] ? h.bidsBefore[i] + '→' : ''}${h.bids[i]}</td><td>${h.tricks[i]}</td>${pen ? `<td class="${h.pen[i] ? 'minus' : ''}">${h.pen[i] ? '−' + h.pen[i] * h.penPts : ''}</td>` : ''}<td class="${h.delta[i] > 0 ? 'plus' : 'minus'}">${h.delta[i] > 0 ? '+' : ''}${h.delta[i]}${h.oath && h.oath[i] ? ' <small>Schwur ×2</small>' : ''}</td><td><b>${h.totals[i]}</b></td></tr>`).join('');
+  const rows = st.players.map((p, i) => `<tr><td>${esc(p.name)}</td><td>${h.bidsBefore[i] !== h.bids[i] ? h.bidsBefore[i] + '→' : ''}${h.bids[i]}</td><td>${h.tricks[i]}</td>${pen ? `<td class="${h.pen[i] ? 'minus' : ''}">${h.pen[i] ? '−' + h.pen[i] * h.penPts : ''}</td>` : ''}<td class="${h.delta[i] > 0 ? 'plus' : 'minus'}">${h.delta[i] > 0 ? '+' : ''}${h.delta[i]}${h.oath && h.oath[i] ? '<small class="ox">Schwur ×2</small>' : ''}</td><td><b>${h.totals[i]}</b></td></tr>`).join('');
   openSheet(`<h3>Runde ${h.round} vorbei</h3><table><thead><tr><th>Spieler</th><th>Ansage</th><th>Stiche</th>${pen ? '<th>Zeit</th>' : ''}<th>Punkte</th><th>Gesamt</th></tr></thead><tbody>${rows}</tbody></table>
     <button type="button" class="btn" data-close>Weiter</button>`);
 }

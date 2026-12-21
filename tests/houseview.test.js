@@ -23,7 +23,8 @@ test('Elster-Panel: nehmen oder liegen lassen, mit doppeltem Stich', () => {
   assert.match(h, /doppelt/);
   assert.match(h, /data-elster="1"/);
   assert.match(h, /data-elster="0"/);
-  assert.match(h, /Du hast 0 von 1 Stich/);
+  assert.match(h, /Du hast 0 von 1 Stich\./);
+  assert.match(elsterPanelHTML(st({ bids: [4, 0, 2] }), 0, { from: 2, count: 1 }, nm), /Du hast 0 von 4 Stichen\./);
 });
 
 test('Dirigent-Panel: ein Knopf je Platz, „Ich“ für den eigenen', () => {
