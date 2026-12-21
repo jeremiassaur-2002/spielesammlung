@@ -85,3 +85,19 @@ test('Extreme-Experte rechnet schnell genug (Node): 95 % unter 60 ms, keine übe
   assert.ok(p95 < 60, '95 %: ' + p95.toFixed(1) + ' ms');
   assert.ok(times[times.length - 1] < 250, 'Höchstwert: ' + times[times.length - 1].toFixed(1) + ' ms');
 });
+
+import { xSchwerAction } from '../src/ai/xschwer.js';
+
+test('Extreme-Schwer: gültige Züge, gleiche Lage → gleicher Zug, liest keine fremden Karten, sagt per Simulation voraus', () => {
+  let k = 0; let preds = 0; let diff = 0;
+  for (let g = 0; g < 20; g++) {
+    runX(8200 + g, 3 + (g % 3), xSchwerAction, (s, L, a) => {
+      if (L.phase === 'predict') { preds++; if (!sameChoice(a, xBotAction(s, 0))) diff++; }
+      if (k++ % 3 === 0) {
+        assert.deepEqual(xSchwerAction(s, 0), a);
+        assert.deepEqual(xSchwerAction(scrambleX(s, 0, k), 0), a);
+      }
+    }, 3);
+  }
+  assert.ok(diff / preds >= 0.15, 'Vorhersage anders als Mittel: ' + (diff / preds).toFixed(2));
+});
