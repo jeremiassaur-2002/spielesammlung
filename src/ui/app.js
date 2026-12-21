@@ -4,6 +4,7 @@ import { ENGINE_VERSION } from '../engine.js';
 import { cardInfo, cardName, SUIT_NAMES } from '../cards.js';
 import { chipsHTML } from './xview.js';
 import { levelChipHTML, levelSheetHTML } from './levelview.js';
+import { isSolo, showApkLink } from './mode.js';
 import { randomId } from '../net.js';
 import { moved, shuffled, versionMismatch } from '../seating.js';
 import { normalizeCfg, cfgChips, EDITIONS } from '../config.js';
@@ -167,6 +168,16 @@ $('#joinBtn').addEventListener('click', () => {
   enterRoom(codeInput.value);
 });
 codeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#joinBtn').click(); });
+// Fassung ohne Server (Seite auf claude.ai): kein Beitreten, keine Einladung, Mitspieler sind Computer.
+const SOLO = isSolo(window);
+if (SOLO) {
+  $('.join-row').hidden = true;
+  $('.tagline').textContent = 'Sag voraus, wie viele Stiche du machst. Diese Fassung läuft ohne Server: Du spielst gegen Computer.';
+  $('#soloNote').hidden = false;
+  $('#createBtn').textContent = 'Neues Spiel';
+  for (const el of [$('#roomCode'), $('.lobby-label'), $('#inviteBtn')]) el.hidden = true;
+}
+$('#apkLink').hidden = !showApkLink({ solo: SOLO, ua: navigator.userAgent, platform: navigator.platform, touch: navigator.maxTouchPoints || 0 });
 $('#rulesBtn').addEventListener('click', openRules);
 $('#archiveBtn').addEventListener('click', openArchive);
 $('#lookBtn').addEventListener('click', () => openLook());
@@ -180,6 +191,7 @@ async function enterRoom(code) {
   store.set('room', { code, joinTs });
   const opts = { code, deviceId, name: store.get('name', 'Gast'), mqttLib: window.mqtt, joinTs, cfg: store.get('cfg', null) };
   if (testBroker) { opts.brokers = [testBroker]; opts.botDelay = [250, 500]; }
+  if (SOLO) opts.brokers = [];
   // ?ts=0.1 (nur zum Testen): Zugzeit verkürzt
   const ts = Number(params.get('ts'));
   if (ts > 0 && ts < 1) { opts.timerScale = ts; opts.timerGraceMs = 300; table.timerScale = ts; }
@@ -319,7 +331,8 @@ function renderLobby() {
   if (!room) return;
   $('#roomCode').textContent = room.code;
   const conn = room.pool ? room.pool.connectedCount() : 0;
-  $('#lobbyConn').innerHTML = conn ? `<span class="dot"></span>Verbunden (${conn} von ${room.urls.length} Servern)` : '<span class="dot off"></span>Verbinde …';
+  $('#lobbyConn').innerHTML = SOLO ? '<span class="dot"></span>Ohne Server: Mitspieler sind Computer'
+    : conn ? `<span class="dot"></span>Verbunden (${conn} von ${room.urls.length} Servern)` : '<span class="dot off"></span>Verbinde …';
   const lob = room.lobby;
   const admin = room.isAdmin;
   const leader = lob.find((e) => e.id === room.adminId);
@@ -347,7 +360,7 @@ function renderLobby() {
   $('#versionNames').textContent = stale.join(', ');
   let note;
   if (room.game && room.game.mySeat === null) note = 'In diesem Raum läuft schon ein Spiel ohne dich.';
-  else if (admin) note = count < 3 ? 'Es braucht mindestens 3 Spieler. Lade Freunde ein oder nimm Computer dazu.' : count > 6 ? 'Höchstens 6 Spieler: Die ersten 6 spielen mit.' : 'Alle da? Dann los.';
+  else if (admin) note = count < 3 ? (SOLO ? 'Nimm mindestens zwei Computer dazu.' : 'Es braucht mindestens 3 Spieler. Lade Freunde ein oder nimm Computer dazu.') : count > 6 ? 'Höchstens 6 Spieler: Die ersten 6 spielen mit.' : 'Alle da? Dann los.';
   else note = leader ? 'Warte, bis ' + leader.name + ' das Spiel startet.' : 'Verbinde …';
   $('#lobbyNote').textContent = note;
   $('#addBotBtn').hidden = !admin || lob.length >= 6;

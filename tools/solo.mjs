@@ -1,0 +1,21 @@
+// Baut die Fassung ohne Server (Seite auf claude.ai, nur gegen Computer) in einen Ordner:
+// alle Dateien der App, index.html mit Merker window.ZST_SOLO und Suchbeschreibung, ohne APK.
+// Aufruf (nach node tools/stamp.mjs): node tools/solo.mjs /pfad/zum/ziel
+import { mkdirSync, cpSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+
+const out = process.argv[2];
+if (!out) { console.error('Ziel-Ordner fehlt'); process.exit(1); }
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+for (const f of ['styles.css', 'manifest.webmanifest']) cpSync(f, out + '/' + f);
+for (const d of ['src', 'vendor', 'icons']) cpSync(d, out + '/' + d, { recursive: true });
+
+const SEARCH = 'Zauberstich ist ein Stichspiel mit Vorhersagen, wie Wizard: Jede Runde sagst du an, wie viele Stiche du machst. '
+  + 'In dieser Fassung spielst du im Browser gegen Computer in vier Stufen, auf einem grünen Spieltisch mit illustrierten Karten. '
+  + 'Wizard Extreme mit Chips und ein Spielarchiv sind dabei.';
+let html = readFileSync('index.html', 'utf8');
+const swap = (from, to) => { if (!html.includes(from)) throw new Error('nicht gefunden: ' + from); html = html.replace(from, to); };
+swap('<title>Zauberstich</title>', `<title>Zauberstich</title>\n<meta name="claude:search" content="${SEARCH}">`);
+swap('<script type="module"', '<script>window.ZST_SOLO = true;</script>\n<script type="module"');
+writeFileSync(out + '/index.html', html);
+console.log('Fassung ohne Server in ' + out);

@@ -90,6 +90,7 @@ input { font: inherit; }
 }
 .start-form input:focus-visible, .join-row input:focus-visible { border-color: var(--brass-hi); box-shadow: 0 0 0 3px rgba(236,211,140,.25); }
 .join-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-top: 6px; }
+.join-row[hidden] { display: none; }
 .join-row input { text-transform: uppercase; letter-spacing: .2em; font-family: Cinzel, Georgia, serif; font-weight: 700; text-align: center; }
 .form-msg { min-height: 1.4em; margin: 2px 4px 0; color: #ffd2c4; font-size: 15px; }
 
@@ -512,3 +513,7 @@ body.theme-kerze .center .slot.sp:not(.win):not(.bombed) .card { filter: drop-sh
 body.theme-kerze .players .lvl { color: #f0d79a; }
 body.theme-kerze .players button.lvl { background: rgba(60,30,70,.6); border-color: rgba(224,176,80,.6); }
 .players .sub.bot { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; }
+
+/* Fassung ohne Server: Hinweis auf die Online-Fassung */
+.solo-note { margin: 16px auto 0; max-width: 34ch; font-size: 14px; color: var(--muted); }
+.solo-note a { color: var(--brass-hi); text-underline-offset: 3px; overflow-wrap: anywhere; }
