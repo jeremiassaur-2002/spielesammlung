@@ -76,6 +76,7 @@ function trumpRule(card) {
   const t = cardInfo(card).type;
   if (t === 'num') return cardInfo(card).suit;
   if (t === 'narr' || t === 'fee' || t === 'bom' || t === 'hex') return 'none';
+  if (t === 'eis' || t === 'els' || t === 'swr' || t === 'dir') return 'none';
   return 'choose';
 }
 
@@ -95,6 +96,7 @@ function setup(s, hands, deck, o) {
   s.voidPile = [];
   s.wolkeCount = Array(n).fill(0);
   s.pen = Array(n).fill(0);
+  s.oath = Array(n).fill(false);
   s.trick = { leader: (s.dealer + 1) % n, plays: [] };
   s.done = null; s.lastTrick = null; s.pending = null; s.bidsAt = null;
   // Öffentliches Protokoll der Runde (für Computer-Spieler, die sich Karten merken).
@@ -164,7 +166,7 @@ function legalPlays(s, seat) {
 function copyNeed(card) {
   if (!card) return null;
   const t = cardInfo(card).type;
-  if (t === 'jon' || t === 'wol') return 'suit';
+  if (t === 'jon' || t === 'wol' || t === 'kob' || t === 'sch') return 'suit';
   if (t === 'ges') return 'mode';
   return null;
 }
@@ -189,6 +191,13 @@ export function effOf(card, p) {
     case 'jon': return { k: 'num', suit: p.suit, val: 30, fx: 'jon' };
     case 'wol': return { k: 'num', suit: p.suit, val: 39, fx: 'wol' };
     case 'ges': return { k: p.mode };
+    // Hauskarten: Kobold 6½ (verkehrter Stich), Schatztruhe 11⅞ (Stich zählt doppelt), der Rest zählt wie ein Narr.
+    case 'kob': return { k: 'num', suit: p.suit, val: 26, fx: 'kob' };
+    case 'sch': return { k: 'num', suit: p.suit, val: 47.5, fx: 'sch' };
+    case 'eis': return { k: 'narr', fx: 'eis' };
+    case 'els': return { k: 'narr', fx: 'els' };
+    case 'swr': return { k: 'narr', fx: 'swr' };
+    case 'dir': return { k: 'narr', fx: 'dir' };
     default: throw new RuleError('Diese Karte kann man nicht ausspielen');
   }
 }
@@ -217,12 +226,15 @@ export function trickWinner(plays, trumpSuit, rule) {
   const first = (k) => c.find((p) => p.eff.k === k);
   if (first('dra')) return (first('fee') || first('dra')).seat;
   if (first('wiz')) return first('wiz').seat;
+  // Eisblock: kein Trumpf in diesem Stich. Kobold: die niedrigste Karte gewinnt.
+  const trump = c.some((p) => p.eff.fx === 'eis') ? null : trumpSuit;
+  const low = c.some((p) => p.eff.fx === 'kob');
   const best = (suit) => {
     let b = null;
-    for (const p of c) if (p.eff.k === 'num' && p.eff.suit === suit && (!b || p.eff.val > b.eff.val)) b = p;
+    for (const p of c) if (p.eff.k === 'num' && p.eff.suit === suit && (!b || (low ? p.eff.val < b.eff.val : p.eff.val > b.eff.val))) b = p;
     return b;
   };
-  if (trumpSuit) { const t = best(trumpSuit); if (t) return t.seat; }
+  if (trump) { const t = best(trump); if (t) return t.seat; }
   const lead = leadSuit(plays);
   if (lead) { const l = best(lead); if (l) return l.seat; }
   return (first('narr') || first('fee') || first('hex') || c[0]).seat;
@@ -232,7 +244,8 @@ export function legal(s) {
   switch (s.phase) {
     case 'trump': return { phase: 'trump', seat: s.turn, allowNone: s.pending.allowNone };
     case 'bid': {
-      const max = s.handSize;
+      // Mit der Schatztruhe (zählt doppelt) ist ein Stich mehr möglich.
+      const max = s.handSize + (s.opts.house && s.opts.house.includes('SCH') ? 1 : 0);
       let forbidden = null;
       if (s.opts.bid === 'pm1' && s.round >= s.opts.pm1From && s.turn === s.dealer) {
         const f = max - s.bids.reduce((a, b) => a + (b ?? 0), 0);
@@ -249,6 +262,8 @@ export function legal(s) {
     }
     case 'vtrump': return { phase: 'vtrump', seat: s.turn };
     case 'vcopy': return { phase: 'vcopy', seat: s.turn, need: s.pending.need };
+    case 'elster': return { phase: 'elster', seat: s.pending.elster, from: s.done.next, count: s.done.count };
+    case 'dirigent': return { phase: 'dirigent', seat: s.pending.dirigent, lead: s.players.map((_, i) => i), winner: s.done.next };
     case 'pass': {
       const p = s.pending;
       return { phase: 'pass', seat: p.order[p.idx], passSeats: p.order.slice(p.idx), multi: p.order.slice(p.idx) };
@@ -394,6 +409,23 @@ export function applyAction(s0, a) {
       continueAfterTrick(s);
       break;
     }
+    case 'elster': {
+      if (L.phase !== 'elster' || typeof a.take !== 'boolean') throw new RuleError('Gerade keine Elster-Wahl');
+      s.events.push({ e: 'elster', seat: a.seat, take: a.take, from: L.from, count: L.count });
+      s.pending.elster = null;
+      award(s, a.take ? a.seat : L.from);
+      continueAfterTrick(s);
+      break;
+    }
+    case 'dirigent': {
+      if (L.phase !== 'dirigent' || !L.lead.includes(a.lead)) throw new RuleError('Ungültiger Platz');
+      s.events.push({ e: 'dirigent', seat: a.seat, lead: a.lead });
+      s.pending.dirigent = null;
+      s.done.next = a.lead;
+      if (s.lastTrick) s.lastTrick.next = a.lead;
+      continueAfterTrick(s);
+      break;
+    }
     case 'wolke': {
       if (L.phase !== 'wolke' || !L.wolke.includes(a.d)) throw new RuleError('Ungültige Änderung');
       s.bids[a.seat] += a.d;
@@ -419,7 +451,12 @@ function afterPlay(s) {
   s.phase = 'play';
   s.pending = null;
   const plays = s.trick.plays;
-  if (plays.length < n) { s.turn = (plays[plays.length - 1].seat + 1) % n; return; }
+  const lastPlay = plays[plays.length - 1];
+  if (lastPlay.eff.fx === 'swr' && !s.oath[lastPlay.seat]) {
+    s.oath[lastPlay.seat] = true;
+    s.events.push({ e: 'oath', seat: lastPlay.seat });
+  }
+  if (plays.length < n) { s.turn = (lastPlay.seat + 1) % n; return; }
   resolveTrick(s);
 }
 
@@ -432,19 +469,41 @@ function resolveTrick(s) {
   const hexQueue = plays.filter((p) => p.eff.fx === 'hex').map((p) => ({ seat: p.seat, card: p.card }));
   const last = s.hands.every((h) => h.length === 0);
   const wolkeNow = !bomb && wolke > 0 && s.opts.wolke === 'trick';
-  if (!bomb) { s.tricks[w]++; if (wolke && !wolkeNow) s.wolkeCount[w] += wolke; }
-  s.done = { cards: plays.map((p) => p.card), winner: bomb ? null : w, next: w, bomb };
+  // Hauskarten: Schatztruhe zählt doppelt; Elster darf den Stich nehmen; Dirigent bestimmt den Ausspieler.
+  const count = 1 + plays.filter((p) => p.eff.fx === 'sch').length;
+  const els = plays.find((p) => p.eff.fx === 'els');
+  const dir = plays.find((p) => p.eff.fx === 'dir');
+  const elster = !bomb && els && els.seat !== w ? els.seat : null;
+  const dirigent = dir && !last ? dir.seat : null;
+  s.done = { cards: plays.map((p) => p.card), winner: bomb ? null : w, next: w, bomb, count };
   s.lastTrick = { plays: clone(plays), winner: bomb ? null : w, next: w, bomb };
   s.rlog.push({ t: 'trick', plays: plays.map((p) => [p.seat, p.card, p.eff.k, p.eff.suit || null]) });
-  s.events.push({ e: 'trick', plays: clone(plays), winner: bomb ? null : w, next: w, bomb, wolke: !bomb && wolke > 0, wolkeNow, jongleur: jon > 0 && !last });
+  s.events.push({
+    e: 'trick', plays: clone(plays), winner: bomb ? null : w, next: w, bomb, wolke: !bomb && wolke > 0, wolkeNow, jongleur: jon > 0 && !last,
+    count: bomb ? 0 : count, eis: plays.some((p) => p.eff.fx === 'eis'), kob: plays.some((p) => p.eff.fx === 'kob'), elster, dirigent,
+  });
   s.trick = { leader: w, plays: [] };
-  s.pending = { jonLeft: last ? 0 : jon, hexQueue, wolkeQueue: wolkeNow ? Array(wolke).fill(w) : [] };
+  s.pending = { jonLeft: last ? 0 : jon, hexQueue, wolke: bomb ? 0 : wolke, wolkeQueue: [], elster, dirigent };
+  if (!bomb && elster === null) award(s, w);
   continueAfterTrick(s);
+}
+
+// Der Stich (mit Schatztruhe doppelt) gehört owner; eine Wolke darin gilt für ihn.
+function award(s, owner) {
+  const d = s.done;
+  const p = s.pending;
+  d.winner = owner;
+  if (s.lastTrick) s.lastTrick.owner = owner;
+  s.tricks[owner] += d.count;
+  if (!p.wolke) return;
+  if (s.opts.wolke === 'trick') p.wolkeQueue = Array(p.wolke).fill(owner);
+  else s.wolkeCount[owner] += p.wolke;
 }
 
 function continueAfterTrick(s) {
   const n = s.players.length;
   const p = s.pending;
+  if (p.elster != null) { s.phase = 'elster'; s.turn = p.elster; return; }
   if (p.wolkeQueue && p.wolkeQueue.length) { s.phase = 'wolke'; s.turn = p.wolkeQueue[0]; return; }
   if (p.jonLeft > 0) {
     p.order = Array.from({ length: n }, (_, i) => i);
@@ -454,6 +513,7 @@ function continueAfterTrick(s) {
   }
   while (p.hexQueue.length && s.hands[p.hexQueue[0].seat].length === 0) p.hexQueue.shift();
   if (p.hexQueue.length) { s.phase = 'hexe'; s.turn = p.hexQueue[0].seat; return; }
+  if (p.dirigent != null) { s.phase = 'dirigent'; s.turn = p.dirigent; return; }
   const d = s.done;
   if (d.bomb) s.voidPile.push(...d.cards); else s.taken[d.winner].push(...d.cards);
   s.done = null; s.pending = null;
@@ -476,9 +536,10 @@ function scoreRound(s) {
   const n = s.players.length;
   const before = s.bidsAt ? s.bidsAt.slice() : s.bids.slice();
   const penPts = s.opts.timer.mode === 'penalty' ? s.opts.timer.pen : 0;
-  const delta = s.bids.map((b, i) => (b === s.tricks[i] ? 20 + 10 * b : -10 * Math.abs(b - s.tricks[i])) - s.pen[i] * penPts);
+  // Schwur: doppelte Punkte für die Ansage (nicht für den Zugzeit-Abzug).
+  const delta = s.bids.map((b, i) => (b === s.tricks[i] ? 20 + 10 * b : -10 * Math.abs(b - s.tricks[i])) * (s.oath[i] ? 2 : 1) - s.pen[i] * penPts);
   s.scores = s.scores.map((x, i) => x + delta[i]);
-  s.history.push({ round: s.round, dealer: s.dealer, trumpSuit: s.trumpSuit, bids: s.bids.slice(), bidsBefore: before, tricks: s.tricks.slice(), pen: s.pen.slice(), penPts, delta, totals: s.scores.slice() });
+  s.history.push({ round: s.round, dealer: s.dealer, trumpSuit: s.trumpSuit, bids: s.bids.slice(), bidsBefore: before, tricks: s.tricks.slice(), pen: s.pen.slice(), penPts, delta, totals: s.scores.slice(), oath: s.oath.slice() });
   s.events.push({ e: 'roundEnd', round: s.round, delta });
   s.pending = null;
   if (s.round >= s.numRounds) { s.phase = 'over'; s.turn = null; s.events.push({ e: 'gameOver' }); return; }
