@@ -31,3 +31,24 @@ test('SayLimiter: höchstens 6 Nachrichten je 10 s und Absender, Fenster rollt',
   assert.equal(L.allow('a', 11001), true, 'nach 10 s ist wieder Platz');
   assert.equal(L.allow('a', 11050), false);
 });
+
+test('Reaktions-Blatt: Emojis, Textfeld, Verlauf (neueste oben, sicher eingesetzt), Ausschalten', async () => {
+  const { sayFormHTML, bubbleKind, bubbleMs } = await import('../src/ui/sayview.js');
+  const nm = (x) => (x.mine ? 'Du' : ['Ada', 'Ben'][x.seat]);
+  const h = sayFormHTML([{ seat: 1, txt: '<img src=x onerror=alert(1)>', mine: false }, { seat: 0, txt: '😂', mine: true }], nm);
+  for (const e of EMOJIS) assert.ok(h.includes(`data-emo="${e}"`), e);
+  assert.match(h, /<input[^>]+id="sayInput"[^>]+maxlength="80"/);
+  assert.ok(h.includes('data-sayoff'));
+  assert.ok(!h.includes('<img'), 'Text wird maskiert');
+  assert.ok(h.indexOf('<b>Du</b> 😂') > h.indexOf('data-emo="🍀"'), 'Verlauf nach den Emojis');
+  assert.ok(h.indexOf('<b>Du</b>') < h.indexOf('<b>Ben</b>'), 'neueste zuerst');
+  assert.ok(!sayFormHTML([], nm).includes('Zuletzt'));
+  assert.equal(bubbleKind('😂'), 'emo');
+  assert.equal(bubbleKind('👍🏽👍'), 'emo');
+  assert.equal(bubbleKind('❤️'), 'emo');
+  assert.equal(bubbleKind('🎉 Super'), 'txt');
+  assert.equal(bubbleKind('Gut gespielt!'), 'txt');
+  assert.equal(bubbleKind('😂😂😂😂'), 'txt', 'mehr als drei Emojis wie Text');
+  assert.equal(bubbleMs('emo', '😂'), 3000);
+  assert.ok(bubbleMs('txt', 'Gut gespielt!') >= 4000 && bubbleMs('txt', 'x'.repeat(80)) <= 8000);
+});

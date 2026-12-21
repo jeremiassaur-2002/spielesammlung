@@ -538,3 +538,29 @@ table.stats td small { display: block; font-size: 11px; line-height: 1.3; color:
 table.stats tr.me td { background: #fff3cf; }
 table.stats td:first-child { min-width: 8.5em; }
 .sheet td small.ox { display: block; font-size: 11px; color: #7a5a1c; font-weight: 700; }
+
+/* Reaktionen */
+.iconbtn[hidden] { display: none; }
+.iconbtn.saybtn { color: var(--cream); }
+.iconbtn.saybtn svg { width: 24px; height: 24px; }
+.says { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
+.saybub { position: absolute; transform: translate(-50%, -100%); width: max-content; max-width: min(210px, 62vw); padding: 6px 11px; border-radius: 14px; background: #fffbea; color: #2a1d08; font-size: 14.5px; line-height: 1.3; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.45); border: 1px solid #c9a44c; overflow-wrap: anywhere; animation: sayIn .22s ease-out; }
+.saybub.down { transform: translate(-50%, 0); }
+.saybub.emo { font-size: 30px; line-height: 1.15; padding: 2px 9px; font-weight: 400; }
+.saybub::after { content: ''; position: absolute; left: calc(50% + var(--ax, 0px)); width: 10px; height: 10px; background: inherit; border: inherit; transform: translateX(-50%) rotate(45deg); }
+.saybub.up::after { bottom: -6px; border-top: 0; border-left: 0; }
+.saybub.down::after { top: -6px; border-bottom: 0; border-right: 0; }
+@keyframes sayIn { from { opacity: 0; transform: translate(-50%, -80%) scale(.7); } }
+.saybub.down { animation-name: sayInDown; }
+@keyframes sayInDown { from { opacity: 0; transform: translate(-50%, -20%) scale(.7); } }
+@media (prefers-reduced-motion: reduce) { .saybub { animation: none; } }
+.emos { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin: 4px 0 10px; }
+.emos button { font-size: 24px; line-height: 1; padding: 8px 0; border-radius: 10px; border: 1px solid #e0cf9f; background: #fffaf0; cursor: pointer; }
+.emos button:active { transform: scale(.92); }
+.emos button:focus-visible, .sayform button:focus-visible, .sayform input:focus-visible { outline: 3px solid #7a5a1c; outline-offset: 1px; }
+.sayform { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 10px; }
+.sayform input { min-width: 0; font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 10px; border: 1px solid #c9b48a; background: #fff; color: #2a1d08; }
+.sayform button { font: inherit; font-weight: 700; padding: 0 16px; border-radius: 10px; border: 1px solid #b89a52; background: linear-gradient(#fff9e6, #efe0b8); color: #2a1d08; cursor: pointer; }
+.saylog p { margin: 0 0 4px; font-size: 14px; overflow-wrap: anywhere; }
+.saylog b { margin-right: 4px; }
+@media (max-width: 380px) { .emos { grid-template-columns: repeat(4, 1fr); } }

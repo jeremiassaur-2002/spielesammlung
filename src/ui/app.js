@@ -10,6 +10,7 @@ import { moved, shuffled, versionMismatch } from '../seating.js';
 import { normalizeCfg, cfgChips, EDITIONS } from '../config.js';
 import { makeEntry, addEntry, tricksOf } from '../archive.js';
 import { computeStats, statsHTML } from '../stats.js';
+import { sayFormHTML, sayLogHTML } from './sayview.js';
 import { cfgFormHTML, applyCfgInput, rulesHTML, specialText } from './settings.js';
 import { cardSVG, setSkin, getSkin, resolveSkin, SKIN_NAMES } from './cardart.js';
 import { normalizeLook, TABLE_CHOICES, CARD_CHOICES, CARD_HINT } from './look.js';
@@ -201,6 +202,9 @@ async function enterRoom(code) {
   room = new RoomClient(opts);
   table.attach(room);
   room.on('update', onUpdate);
+  sayLog = [];
+  table.clearSays();
+  room.on('say', onSay);
   try { history.replaceState(null, '', location.pathname + location.search + '#' + code); } catch { /* egal */ }
   show('lobby');
   renderLobby();
@@ -289,8 +293,52 @@ function openArchiveRound(id, round) {
 }
 
 let versionShown = null;
+// ---------- Reaktionen (Emojis und Text) ----------
+let sayLog = [];
+const sayOn = () => !SOLO && store.get('say', true) !== false;
+function updateSayBtn() {
+  const g = room && room.game;
+  $('#sayBtn').hidden = !sayOn() || !g || g.mySeat === null || g.state.phase === 'over';
+}
+function onSay(x) {
+  if (!sayOn()) return;
+  sayLog.push(x);
+  if (sayLog.length > 30) sayLog.shift();
+  if (active('table')) table.showSay(x);
+  // Blatt offen: nur den Verlauf auffrischen (ein angefangener Text bleibt stehen).
+  const box = document.getElementById('sayLog');
+  if (box && !$('#overlay').hidden) box.innerHTML = sayLogHTML(sayLog, sayName);
+}
+function sayName(x) {
+  if (x.mine) return 'Du';
+  const g = room && room.game;
+  return g && g.roster[x.seat] ? g.roster[x.seat].name : '?';
+}
+function sendSay(txt) {
+  if (!room) return;
+  const r = room.say(txt);
+  if (r === 'wait') toast('Kurz warten …', 1400);
+  else if (r) closeSheet();
+}
+function openSay() {
+  if (!room || !sayOn()) return;
+  openSheet(sayFormHTML(sayLog, sayName), (sh) => {
+    sh.querySelectorAll('[data-emo]').forEach((b) => b.addEventListener('click', () => sendSay(b.dataset.emo)));
+    sh.querySelector('#sayForm').addEventListener('submit', (e) => { e.preventDefault(); sendSay(sh.querySelector('#sayInput').value); });
+    sh.querySelector('[data-sayoff]').addEventListener('click', () => {
+      store.set('say', false);
+      table.clearSays();
+      updateSayBtn();
+      closeSheet();
+      toast('Reaktionen aus. Im Menü kannst du sie wieder einschalten.');
+    });
+  }, { keepScroll: true });
+}
+$('#sayBtn').addEventListener('click', openSay);
+
 function onUpdate() {
   if (!room) return;
+  updateSayBtn();
   if (room.error === 'version') {
     const key = room.startMsg && room.startMsg.gameId;
     if (versionShown !== key) { versionShown = key; versionSheet(); }
@@ -457,6 +505,7 @@ function openMenu() {
     <button type="button" data-m="look">Aussehen</button>
     <button type="button" data-m="invite">Einladen (Code ${esc(room.code)})</button>
     <button type="button" data-m="sound">Ton: ${soundOn() ? 'an' : 'aus'}</button>
+    ${SOLO ? '' : `<button type="button" data-m="say">Reaktionen: ${sayOn() ? 'an' : 'aus'}</button>`}
     <button type="button" data-m="leave">Spiel verlassen</button></div>
     <button type="button" class="btn" data-close>Zurück zum Tisch</button>`, (sh) => {
     sh.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => {
@@ -467,6 +516,7 @@ function openMenu() {
       if (m === 'look') openLook();
       if (m === 'invite') { closeSheet(); invite(); }
       if (m === 'sound') { setSound(!soundOn()); store.set('sound', soundOn()); b.textContent = 'Ton: ' + (soundOn() ? 'an' : 'aus'); if (soundOn()) sfx.chip(); }
+      if (m === 'say') { store.set('say', !sayOn()); if (!sayOn()) table.clearSays(); updateSayBtn(); b.textContent = 'Reaktionen: ' + (sayOn() ? 'an' : 'aus'); }
       if (m === 'leave') confirmLeave();
     }));
   });

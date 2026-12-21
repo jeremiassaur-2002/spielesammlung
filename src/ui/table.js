@@ -9,6 +9,7 @@ import { sfx } from './sound.js';
 import { slotModel, placeSeats, placeSlots, dealSequence } from './seatview.js';
 import { suitAskTitle, elsterPanelHTML, dirigentPanelHTML, houseEventTexts, waitingText } from './houseview.js';
 import { tipAllowed, tipFor, tipText, tipTarget } from './tip.js';
+import { bubbleKind, bubbleMs } from './sayview.js';
 
 export const SEAT_COLORS = ['#b8322a', '#2b5da8', '#2e7d4f', '#9a6a12', '#6b3fa0', '#1f7a7a'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -472,6 +473,36 @@ export class Table {
       ${me === st.dealer ? '<div class="plaque" title="Du gibst">Geber</div>' : ''}
       ${info.robo ? '<div class="robotag">Computer spielt für dich</div>' : ''}<div class="tbar mine" data-tbar="${me}" hidden><i></i></div></div>`;
   }
+
+  // Reaktion als Sprechblase am Platz des Absenders (eigene über der eigenen Leiste).
+  showSay(x) {
+    const layer = document.getElementById('says');
+    if (!layer || !this.shown) return;
+    const anchor = x.seat === this.me ? this.el.mybar.querySelector('.pill') : this.el.seats.querySelector(`.seat[data-seat="${x.seat}"]`);
+    if (!anchor) return;
+    const f = this.el.felt.getBoundingClientRect();
+    const r = anchor.getBoundingClientRect();
+    const kind = bubbleKind(x.txt);
+    const b = document.createElement('div');
+    b.className = 'saybub ' + kind;
+    b.dataset.seat = String(x.seat);
+    b.textContent = x.txt;
+    const up = r.top - f.top > 96;
+    b.style.top = (up ? r.top - f.top - 6 : r.bottom - f.top + 6) + 'px';
+    b.classList.add(up ? 'up' : 'down');
+    const old = layer.querySelector(`.saybub[data-seat="${x.seat}"]`);
+    if (old) old.remove();
+    layer.appendChild(b);
+    // Waagrecht am Platz ausrichten, aber ganz auf dem Tisch lassen; der Pfeil zeigt weiter auf den Platz.
+    const half = b.offsetWidth / 2;
+    const want = r.left + r.width / 2 - f.left;
+    const cx = Math.max(half + 6, Math.min(f.width - half - 6, want));
+    b.style.left = cx + 'px';
+    b.style.setProperty('--ax', Math.round(Math.max(12 - half, Math.min(half - 12, want - cx))) + 'px');
+    setTimeout(() => b.remove(), calm() ? bubbleMs(kind, x.txt) + 1000 : bubbleMs(kind, x.txt));
+  }
+
+  clearSays() { const layer = document.getElementById('says'); if (layer) layer.innerHTML = ''; }
 
   // Trainer-Tipp: nur wenn der Spielleiter ihn für dieses Gerät freigegeben hat.
   tipOn(st) { const me = this.me; return me !== null && !!st && st.phase !== 'over' && tipAllowed(st.opts, st.players[me] && st.players[me].id); }
