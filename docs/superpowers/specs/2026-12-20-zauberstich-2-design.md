@@ -329,3 +329,34 @@ Antworten: Emojis + freier Text; Computer reagieren nicht; Rangliste nur dieser 
   🦁 Mutigste Ansage (höchste getroffene Ansage, ab 2); Extreme 🧼 Saubere Weste, 🃏 Stichsammler,
   🧙 Bester Magier. Gleichstand: alle Namen.
 - Dieselbe Rangliste in der Ansicht einer Partie im Spielarchiv.
+
+## Paket 8: Ultra-Computer, Tipps, zurück zum Tisch (2026-12-21)
+Antworten: Ultra ist fair (sieht nur, was ein Mensch an seinem Platz sieht); Denkzeit bis zu 3 Sekunden;
+Ultra gibt es in Wizard und in Wizard Extreme.
+
+### Ultra
+- Fünfte Stufe „Ultra“ nach Experte, wählbar für jeden Computer und als Vertretung, in beiden Spielen.
+- Fair wie alle Stufen: gelesen werden nur die eigene Hand, offene Karten, das öffentliche Rundenprotokoll und
+  Ansagen bzw. Chips, die dieser Platz kennt. Ein Test tauscht die fremden Hände und verlangt denselben Zug.
+- Rechenweise wie Experte (viele mögliche Verteilungen der fremden Karten zu Ende spielen), dazu:
+  - Die Verteilungen werden danach gewichtet, wie gut sie zu den bekannten Ansagen (Wizard) bzw. genommenen
+    Chips (Extreme) passen.
+  - Viel mehr Verteilungen als Experte. Fester Rechenumfang, damit Ultra im Test immer gleich spielt; im Spiel
+    zusätzlich eine harte Obergrenze von 3 Sekunden je Zug (dann zählt das bis dahin Gerechnete).
+  - Eingebaut wird nur, was im Doppel-Duell gegen Experten messbar hilft (`tools/duel.mjs`: dieselben
+    Verteilungen einmal mit Ultra an einem Platz, einmal nur mit Experten).
+- Ultra rechnet im Hintergrund (Web Worker), damit der Tisch bedienbar bleibt. Geht kein Worker (z. B. in der
+  Fassung auf claude.ai), rechnet er in kleinen Stücken im Vordergrund. Die Wartezeit eines Ultra-Zugs ist die
+  längere aus der üblichen Bedenkzeit und der Rechenzeit, nicht die Summe.
+- Der Trainer-Tipp bleibt beim Experten.
+
+### Tipps
+- Kurze Tipps auf Deutsch in eigenen Worten: allgemeine Wizard-Tipps, je Sonderkarte und Hauskarte, Extreme.
+  Gezeigt werden nur Tipps, die zu den Regeln der Partie passen (Karten im Spiel, Ansage-Regel, Spielart).
+- Warteraum: ein Tipp unter den Regeln, Knopf „Nächster Tipp“. Am Tisch: Menüpunkt „Tipps“ mit demselben Blatt.
+
+### Zurück zum Tisch
+- Wird man frisch am Zug (neue eigene Entscheidung), schließt sich ein selbst geöffnetes Blatt (Menü,
+  Punkteblock, letzter Stich, Regeln, Aussehen, Karteninfo, Reaktionen, Verlassen-Frage, Tipps) und man sieht den
+  Tisch. Rundenabschluss, Spielende und Versions-Hinweise bleiben offen.
+- Ein angefangener Reaktionstext geht dabei nicht verloren.
