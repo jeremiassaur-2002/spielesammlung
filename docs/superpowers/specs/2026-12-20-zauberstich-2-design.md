@@ -303,3 +303,29 @@ Eigene Erfindungen, zuschaltbar; ohne Zuschalten bleibt alles nach Anleitung.
 - Neuer Punkt „Statistik“ auf der Startseite, aus dem Spielarchiv dieses Geräts (bis 100 Partien).
 - Je Spieler (Menschen nach Gerät, Computer nach Stufe): Partien, Siege, Wizard: Trefferquote, Ø Punkte pro Partie
   und Runde, Ansage eher zu hoch oder zu tief; Extreme: Ø Strafpunkte, Magier-Anteil. „Du“ zuerst.
+
+## Paket 7: Reaktionen und Rangliste (2026-12-21)
+Antworten: Emojis + freier Text; Computer reagieren nicht; Rangliste nur dieser Partie, ausführlicher;
+„Aus“ heißt: man sieht keine und sendet keine.
+
+### Reaktionen
+- Am Tisch ein Knopf „Reagieren“ (Sprechblase) in der Kopfleiste. Er öffnet ein Blatt mit 16 Emojis und einem
+  Textfeld (höchstens 80 Zeichen) für eine eigene Nachricht, dazu die letzten Nachrichten.
+- Ein Emoji wird beim Antippen sofort geschickt, Text mit „Senden“. Die Nachricht erscheint bei allen, die
+  Reaktionen anhaben, als Sprechblase am Platz des Absenders (beim Absender über der eigenen Leiste),
+  Emojis groß und kurz, Text etwas länger.
+- Jeder schaltet Reaktionen auf seinem Gerät an oder aus (im Blatt und im Menü, Standard: an). Aus: kein Knopf,
+  keine Sprechblasen, kein Senden.
+- Nur Spieler mit Platz in der laufenden Partie senden; Nachrichten anderer Partien oder Unbekannter werden
+  verworfen. Höchstens eine Nachricht pro 1,2 s beim Absender, beim Empfang höchstens 6 je 10 s pro Absender.
+  Steuer- und Richtungszeichen werden entfernt, Text wird nie als HTML eingesetzt.
+- Nachrichten gehören nicht zum Spielprotokoll (verschlüsselt wie alles im Raum, nicht gespeichert).
+- Ohne Server (Fassung auf claude.ai) gibt es keine Reaktionen.
+
+### Rangliste am Spielende
+- Statt des einfachen Podests: Tabelle mit Platz (gleiche Punkte, gleicher Platz), Spieler, Punkte,
+  Treffer (x von y) und bester Runde; bei Extreme Strafpunkte, Runden ohne Strafpunkte und Stiche.
+- Darunter Auszeichnungen: Wizard 🎯 Treffsicher, 🔥 Längste Serie (ab 2), 💎 Beste Runde, 🃏 Stichsammler,
+  🦁 Mutigste Ansage (höchste getroffene Ansage, ab 2); Extreme 🧼 Saubere Weste, 🃏 Stichsammler,
+  🧙 Bester Magier. Gleichstand: alle Namen.
+- Dieselbe Rangliste in der Ansicht einer Partie im Spielarchiv.
