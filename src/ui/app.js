@@ -482,7 +482,7 @@ function padHTML(names, history, numRounds, cur) {
     const now = !h && cur && r === cur.round;
     rows += `<tr class="${now ? 'now' : ''}"><td>${r}</td>${names.map((_, i) => {
       if (h && h.points) return `<td class="pad">${h.totals[i]}<small>${h.won[i]} St. · <span class="${h.points[i] ? 'minus' : 'plus'}">+${h.points[i]}</span>${h.magician === i ? ' · Magier' : ''}</small></td>`;
-      if (h) return `<td class="pad">${h.totals[i]}<small>${h.bids[i]}/${h.tricks[i]} · <span class="${h.delta[i] > 0 ? 'plus' : 'minus'}">${h.delta[i] > 0 ? '+' : ''}${h.delta[i]}</span>${h.pen && h.pen[i] && h.penPts ? ` · Zeit −${h.pen[i] * h.penPts}` : ''}</small></td>`;
+      if (h) return `<td class="pad">${h.totals[i]}<small>${h.bids[i]}/${h.tricks[i]} · <span class="${h.delta[i] > 0 ? 'plus' : 'minus'}">${h.delta[i] > 0 ? '+' : ''}${h.delta[i]}</span>${h.oath && h.oath[i] ? ' · Schwur ×2' : ''}${h.pen && h.pen[i] && h.penPts ? ` · Zeit −${h.pen[i] * h.penPts}` : ''}</small></td>`;
       if (now && cur.won) return `<td><small>${cur.won[i]} St.</small></td>`;
       if (now) return `<td><small>${cur.bids[i] === null ? '–' : cur.bids[i]}/${cur.tricks[i]}</small></td>`;
       return '<td></td>';
@@ -509,7 +509,7 @@ function roundSummary(st) {
     return;
   }
   const pen = h.penPts && h.pen && h.pen.some((x) => x > 0);
-  const rows = st.players.map((p, i) => `<tr><td>${esc(p.name)}</td><td>${h.bidsBefore[i] !== h.bids[i] ? h.bidsBefore[i] + '→' : ''}${h.bids[i]}</td><td>${h.tricks[i]}</td>${pen ? `<td class="${h.pen[i] ? 'minus' : ''}">${h.pen[i] ? '−' + h.pen[i] * h.penPts : ''}</td>` : ''}<td class="${h.delta[i] > 0 ? 'plus' : 'minus'}">${h.delta[i] > 0 ? '+' : ''}${h.delta[i]}</td><td><b>${h.totals[i]}</b></td></tr>`).join('');
+  const rows = st.players.map((p, i) => `<tr><td>${esc(p.name)}</td><td>${h.bidsBefore[i] !== h.bids[i] ? h.bidsBefore[i] + '→' : ''}${h.bids[i]}</td><td>${h.tricks[i]}</td>${pen ? `<td class="${h.pen[i] ? 'minus' : ''}">${h.pen[i] ? '−' + h.pen[i] * h.penPts : ''}</td>` : ''}<td class="${h.delta[i] > 0 ? 'plus' : 'minus'}">${h.delta[i] > 0 ? '+' : ''}${h.delta[i]}${h.oath && h.oath[i] ? ' <small>Schwur ×2</small>' : ''}</td><td><b>${h.totals[i]}</b></td></tr>`).join('');
   openSheet(`<h3>Runde ${h.round} vorbei</h3><table><thead><tr><th>Spieler</th><th>Ansage</th><th>Stiche</th>${pen ? '<th>Zeit</th>' : ''}<th>Punkte</th><th>Gesamt</th></tr></thead><tbody>${rows}</tbody></table>
     <button type="button" class="btn" data-close>Weiter</button>`);
 }
@@ -537,7 +537,8 @@ function openLastTrick() {
     const win = p.seat === lt.winner;
     return `<div class="lt ${win ? 'w' : ''}">${cardEl(p.card)}<div class="who"><b>${esc(lt.names[p.seat])}</b>${lbl ? `<span>${esc(lbl)}</span>` : ''}${win ? '<em>gewinnt</em>' : ''}</div></div>`;
   }).join('');
-  const head = lt.bomb ? 'Bombe: Den Stich hat niemand bekommen.' : (lt.winner === table.me ? 'Du hast ihn gewonnen.' : esc(lt.names[lt.winner]) + ' hat ihn gewonnen.');
+  let head = lt.bomb ? 'Bombe: Den Stich hat niemand bekommen.' : (lt.winner === table.me ? 'Du hast ihn gewonnen.' : esc(lt.names[lt.winner]) + ' hat ihn gewonnen.');
+  if (!lt.bomb && lt.taker !== undefined && lt.taker !== lt.winner) head += ' ' + (lt.taker === table.me ? 'Du hast' : esc(lt.names[lt.taker]) + ' hat') + ' ihn mit der Elster genommen.';
   openSheet(`<h3>Letzter Stich</h3><p>${head} Reihenfolge wie gespielt:</p><div class="ltlist">${rows}</div><button type="button" class="btn" data-close>Schließen</button>`);
 }
 

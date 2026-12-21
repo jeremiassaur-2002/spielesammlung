@@ -1,11 +1,28 @@
 // Einstellungen (Blatt „Regeln einstellen“) und Regeltexte passend zur Konfiguration.
 import { EDITIONS, TIMER_STEPS, normalizeCfg, numRoundsFor } from '../config.js';
-import { EDITION_SPECIALS } from '../cards.js';
+import { EDITION_SPECIALS, HOUSE, SPECIAL_NAMES } from '../cards.js';
 import { LEVELS, LEVEL_NAMES } from '../levels.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const opt = (k, v, cur, title, sub = '') => `<button type="button" class="${String(cur) === String(v) ? 'on' : ''}" data-k="${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</button>`;
+// Schalter für Mehrfachwahl (an/aus).
+const tog = (k, v, on, title, sub = '') => `<button type="button" class="${on ? 'on' : ''}" data-k="${k}" data-v="${v}" aria-pressed="${on}"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</button>`;
+
+// Kurzregeln der Hauskarten (Schalter in „Regeln einstellen“).
+export const HOUSE_SHORT = {
+  EIS: 'Wie ein Narr. In diesem Stich zählt kein Trumpf.',
+  KOB: '6½, Farbe wählst du. Im Stich gewinnt die niedrigste Karte.',
+  SCH: '11⅞, Farbe wählst du. Der Stich zählt doppelt.',
+  ELS: 'Wie ein Narr. Du darfst einen fremden Stich nehmen.',
+  SWR: 'Wie ein Narr. Wer ihn spielt, bekommt doppelte Punkte.',
+  DIR: 'Wie ein Narr. Du bestimmst, wer als Nächstes ausspielt.',
+};
+
+function houseHTML(c) {
+  if (c.variant !== 'normal' && c.variant !== 'hellsehen') return '';
+  return `<section><h4>Hauskarten</h4><p class="hint">Eigene Zusatzkarten, nicht aus der Anleitung. Jede kommt einzeln dazu.</p><div class="opts">${HOUSE.map((id) => tog('house', id, c.house.includes(id), SPECIAL_NAMES[id], HOUSE_SHORT[id])).join('')}</div></section>`;
+}
 
 export function cfgFormHTML(c) {
   const sp = (e) => EDITION_SPECIALS[e].length;
@@ -30,7 +47,7 @@ export function cfgFormHTML(c) {
     h += '</div></section>';
   }
   if (hasWolke) h += `<section><h4>Wolke</h4><div class="seg two">${opt('wolke', 'trick', c.wolke, 'Sofort nach dem Stich')}${opt('wolke', 'end', c.wolke, 'Am Rundenende')}</div></section>`;
-  return h + timerHTML(c) + standInHTML(c) + CLOSE;
+  return h + houseHTML(c) + timerHTML(c) + standInHTML(c) + CLOSE;
 }
 
 function standInHTML(c) {
@@ -67,6 +84,7 @@ export function applyCfgInput(c, k, v) {
   else if (k === 'game') { d.game = v; d.timer.pen = v === 'extreme' ? 2 : 10; }
   else if (k === 'xLong') d.xLong = v === true || v === 'true';
   else if (k === 'xBase') d.xBase = Number(v);
+  else if (k === 'house') { const set = new Set(d.house || []); if (set.has(v)) set.delete(v); else set.add(v); d.house = [...set]; }
   else d[k] = v;
   return normalizeCfg(d);
 }
@@ -84,6 +102,12 @@ export function specialText(id, cfg) {
     GES: 'Gestaltenwandler: Du sagst beim Ausspielen, ob er als Zauberer oder als Narr zählt.',
     VAM: 'Vampir: Wird zu einer Kopie der Trumpfkarte, mit allen ihren Effekten. Liegt dort der Werwolf, wird sofort eine neue Trumpfkarte aufgedeckt, die ab diesem Stich gilt.',
     HEX: 'Hexe: Niedrigste Karte. Nach dem Stich legst du genau eine Handkarte in den Stich und nimmst dir dafür eine andere Karte daraus (nicht die Hexe).',
+    EIS: 'Eisblock (Hauskarte): Zählt wie ein Narr. In diesem Stich zählt kein Trumpf: Es gewinnt der erste Zauberer, sonst die höchste Karte der angespielten Farbe.',
+    KOB: 'Kobold (Hauskarte): Zählt 6½ in einer Farbe, die du beim Ausspielen wählst. In diesem Stich gewinnt die niedrigste Karte: Liegt Trumpf darin, der niedrigste Trumpf, sonst die niedrigste der angespielten Farbe. Zauberer und Drache gewinnen wie immer.',
+    SCH: 'Schatztruhe (Hauskarte): Zählt 11⅞ in einer Farbe, die du beim Ausspielen wählst. Der Stich zählt doppelt: Wer ihn bekommt, hat zwei Stiche. Deshalb darf man einen Stich mehr ansagen, als man Karten hat.',
+    ELS: 'Elster (Hauskarte): Zählt wie ein Narr. Gewinnt ein anderer den Stich, darfst du ihn dir nehmen oder liegen lassen. Ausspielen wird trotzdem, wer ihn mit seinen Karten gewonnen hat. Bei einer Bombe gibt es nichts zu nehmen.',
+    SWR: 'Schwur (Hauskarte): Zählt wie ein Narr. Wer ihn spielt, bekommt in dieser Runde doppelte Punkte, im Plus wie im Minus. Der Abzug für die Zugzeit wird nicht verdoppelt.',
+    DIR: 'Dirigent (Hauskarte): Zählt wie ein Narr. Nach dem Stich bestimmst du, wer den nächsten Stich ausspielt (nicht nach dem letzten Stich der Runde).',
   };
   return T[id];
 }
@@ -128,7 +152,10 @@ export function rulesHTML(cfg, cardEl) {
     h += '<li>Nur für 3 oder 4 Personen. Jeder hat einen eigenen Stapel: eine Farbe von 1 bis 13 plus einen Zauberer und einen Narren. Bei 3 Personen bleibt eine Farbe draußen.</li><li>Runde 1: jeder zieht 4 Karten, jede Runde eine mehr, insgesamt 12 Runden.</li><li>Kein Trumpf, kein Bedienen: Jeder darf jede Karte spielen.</li>';
   } else {
     h += `<li>Runde 1: jeder 1 Karte, Runde 2: 2 Karten, und so weiter. Bei ${rounds.slice(0, 3).join(', bei ')} und bei ${rounds[3]} Runden.</li>`;
-    h += `<li>Die nächste Karte vom Stapel bestimmt Trumpf. ${specials.length ? 'Zauberer, Drache, Werwolf, Jongleur, Wolke, Gestaltenwandler oder Vampir: Der Geber wählt die Farbe. Narr, Fee, Bombe oder Hexe: kein Trumpf.' : 'Zauberer: Der Geber wählt die Farbe. Narr: kein Trumpf.'} Ist keine Karte mehr übrig, gibt es keinen Trumpf.</li>`;
+    const hc = c.house.filter((id) => id === 'KOB' || id === 'SCH').map((id) => SPECIAL_NAMES[id]);
+    const hn = c.house.filter((id) => id !== 'KOB' && id !== 'SCH').map((id) => SPECIAL_NAMES[id]);
+    const houseTrump = (hc.length ? ` ${hc.join(' oder ')}: Der Geber wählt.` : '') + (hn.length ? ` ${hn.join(', ')}: kein Trumpf.` : '');
+    h += `<li>Die nächste Karte vom Stapel bestimmt Trumpf. ${specials.length ? 'Zauberer, Drache, Werwolf, Jongleur, Wolke, Gestaltenwandler oder Vampir: Der Geber wählt die Farbe. Narr, Fee, Bombe oder Hexe: kein Trumpf.' : 'Zauberer: Der Geber wählt die Farbe. Narr: kein Trumpf.'}${houseTrump} Ist keine Karte mehr übrig, gibt es keinen Trumpf.</li>`;
     if (c.variant === 'hellsehen') h += '<li>Hellsehen: In Runde 1 hältst du deine Karte „an die Stirn“. Du siehst die Karten der anderen, aber nicht deine eigene, und spielst sie blind.</li>';
   }
   h += `<li>${BID_TEXT[c.bid](c)}</li>`;
@@ -138,6 +165,7 @@ export function rulesHTML(cfg, cardEl) {
   h += '<h4>Punkte</h4><p>Richtig angesagt: 20 Punkte plus 10 pro Stich. Daneben: 10 Punkte Abzug pro Stich Abweichung.</p>';
   if (c.timer.sec) h += `<h4>Zugzeit</h4><p>Für jeden Zug hast du ${c.timer.sec} Sekunden. ${c.timer.mode === 'auto' ? 'Danach spielt der Computer diesen Zug für dich.' : `Danach gibt es ${c.timer.pen} Punkte Abzug und die Zeit beginnt von vorn. Nach 3 Überschreitungen in einem Zug spielt der Computer.`} Wer nicht in der App ist, wird nach Ablauf vom Computer vertreten.</p>`;
   if (specials.length) h += `<h4>Sonderkarten</h4>${specials.map((id) => `<div class="sp">${cardEl(id)}<p>${esc(specialText(id, c))}</p></div>`).join('')}`;
+  if (c.house.length) h += `<h4>Hauskarten</h4><p class="hint">Eigene Zusatzkarten, nicht aus der Anleitung.</p>${c.house.map((id) => `<div class="sp">${cardEl(id)}<p>${esc(specialText(id, c))}</p></div>`).join('')}`;
   h += '<p class="hint">Tipp: Halte eine Karte gedrückt, um ihre Regel zu sehen.</p></div>';
   return h;
 }

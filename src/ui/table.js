@@ -7,6 +7,7 @@ import { cardSVG, backSVG, SUIT_COLOR, suitGlyph } from './cardart.js';
 import { sparkKind, sparkParticles, isSpecialCard } from './effects.js';
 import { sfx } from './sound.js';
 import { slotModel, placeSeats, placeSlots, dealSequence } from './seatview.js';
+import { suitAskTitle, elsterPanelHTML, dirigentPanelHTML, houseEventTexts, waitingText } from './houseview.js';
 
 export const SEAT_COLORS = ['#b8322a', '#2b5da8', '#2e7d4f', '#9a6a12', '#6b3fa0', '#1f7a7a'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -33,8 +34,9 @@ export function slotsHTML(m, cls = '') {
   return `<div class="slots ${cls} ${m.kind}">${h}</div>`;
 }
 
-const HIGH = ['DRA', 'Z1', 'Z2', 'Z3', 'Z4', 'GES', 'VAM', 'WOL', 'JON'];
-const LOW = ['N1', 'N2', 'N3', 'N4', 'FEE', 'HEX', 'BOM'];
+const HIGH = ['DRA', 'Z1', 'Z2', 'Z3', 'Z4', 'GES', 'VAM', 'SCH', 'WOL', 'JON', 'KOB'];
+const LOW = ['N1', 'N2', 'N3', 'N4', 'ELS', 'DIR', 'SWR', 'EIS', 'FEE', 'HEX', 'BOM'];
+const OATH = '<span class="oath" title="Schwur: doppelte Punkte in dieser Runde">×2</span>';
 
 function sortHand(hand, trump, order = SUITS) {
   const rank = (c) => {
@@ -52,9 +54,9 @@ function sortHand(hand, trump, order = SUITS) {
 export function effLabel(p) {
   const t = cardInfo(p.card).type;
   if (!p.eff) return '';
-  if (t === 'jon' || t === 'wol') return 'als ' + SUIT_NAMES[p.eff.suit];
+  if (t === 'jon' || t === 'wol' || t === 'kob' || t === 'sch') return 'als ' + SUIT_NAMES[p.eff.suit];
   if (t === 'ges') return p.eff.k === 'wiz' ? 'als Zauberer' : 'als Narr';
-  if (t === 'vam') return p.copy ? '= ' + cardName(p.copy) + (p.eff.k === 'num' && ['jon', 'wol'].includes(cardInfo(p.copy).type) ? ' (' + SUIT_NAMES[p.eff.suit] + ')' : p.eff.k === 'wiz' && cardInfo(p.copy).type === 'ges' ? ' (Zauberer)' : p.eff.k === 'narr' && cardInfo(p.copy).type === 'ges' ? ' (Narr)' : '') : '';
+  if (t === 'vam') return p.copy ? '= ' + cardName(p.copy) + (p.eff.k === 'num' && ['jon', 'wol', 'kob', 'sch'].includes(cardInfo(p.copy).type) ? ' (' + SUIT_NAMES[p.eff.suit] + ')' : p.eff.k === 'wiz' && cardInfo(p.copy).type === 'ges' ? ' (Zauberer)' : p.eff.k === 'narr' && cardInfo(p.copy).type === 'ges' ? ' (Narr)' : '') : '';
   return '';
 }
 
@@ -170,7 +172,9 @@ export class Table {
   // Ansicht während der Stichanzeige: Stichzahl des Gewinners noch ohne diesen Stich; endete damit die Runde,
   // zeigen die Plätze noch die alte Runde (aus dem Punkteblock), nicht schon die neu gegebene.
   trickView(st, lt, roundEnded) {
-    const dec = (arr) => arr.map((t, i) => (!lt.bomb && i === lt.winner ? Math.max(0, t - 1) : t));
+    // Schatztruhe: der Stich zählt doppelt; Elster: der Stich gehört noch niemandem, solange sie entscheidet.
+    const owner = lt.elster !== null && lt.elster !== undefined ? null : lt.winner;
+    const dec = (arr) => arr.map((t, i) => (!lt.bomb && i === owner ? Math.max(0, t - (lt.count || 1)) : t));
     if (isExtreme(st)) {
       if (!roundEnded) return { ...st, won: dec(st.won) };
       const h = st.history[st.history.length - 1];
@@ -234,8 +238,16 @@ export class Table {
       case 'late': if (st.opts.timer.mode === 'penalty') this.ui.toast((e.seat === this.me ? 'Du hattest' : nm(e.seat) + ' hatte') + ' zu lange: −' + e.n * st.opts.timer.pen + ' Punkte.'); break;
       case 'bid': sfx.chip(); break;
       case 'trick':
-        if (e.wolke) this.ui.toast('Wolke im Stich: ' + nm(e.winner) + (e.wolkeNow ? ' ändert jetzt die Ansage um 1.' : ' ändert am Rundenende die Ansage um 1.'));
+        for (const t of houseEventTexts(e, this.me, nm)) this.ui.toast(t, 3600);
+        if (e.wolke) this.ui.toast('Wolke im Stich: ' + (e.elster !== null && e.elster !== undefined ? 'Wer ihn behält,' : nm(e.winner)) + (e.wolkeNow ? ' ändert jetzt die Ansage um 1.' : ' ändert am Rundenende die Ansage um 1.'));
         if (e.jongleur) this.ui.toast('Jongleur: Jeder gibt gleich eine Karte nach links.');
+        break;
+      case 'elster':
+        if (e.take && this.lastTrickShown) this.lastTrickShown.taker = e.seat;
+        for (const t of houseEventTexts(e, this.me, nm)) this.ui.toast(t, 3200);
+        break;
+      case 'dirigent': case 'oath':
+        for (const t of houseEventTexts(e, this.me, nm)) this.ui.toast(t, 3200);
         break;
       default: break;
     }
@@ -365,7 +377,7 @@ export class Table {
         ${dealer ? '<div class="plaque" title="Geber">Geber</div>' : ''}
         <div class="avatar ${info.online || info.robo ? '' : 'off'} ${fore ? 'has-fore' : ''}" style="background:${SEAT_COLORS[seat % 6]}">${fore ? '' : esc(initials(p.name))}${info.robo ? `<span class="robo" title="Computer">${ROBO}</span>` : ''}${cards ? `<span class="cnt" title="${cards} Karten">${cards}</span>` : ''}${fore}</div>
         <div class="nm">${esc(p.name)}</div>
-        <div class="sc"><b class="${st.scores[seat] < 0 ? 'neg' : ''}">${num(st.scores[seat])}</b>${penTxt}<span class="bl ${m.kind === 'slots' || m.kind === 'bar' || m.kind === 'zero' ? (m.over ? 'over' : m.empty === 0 ? 'hit' : '') : ''}">${m.kind === 'none' ? (st.phase === 'bid' && turnSeats.has(seat) ? '…' : '') : m.kind === 'secret' ? m.filled + ' Stich' + (m.filled === 1 ? '' : 'e') : m.label}</span></div>
+        <div class="sc"><b class="${st.scores[seat] < 0 ? 'neg' : ''}">${num(st.scores[seat])}</b>${penTxt}${st.oath && st.oath[seat] ? OATH : ''}<span class="bl ${m.kind === 'slots' || m.kind === 'bar' || m.kind === 'zero' ? (m.over ? 'over' : m.empty === 0 ? 'hit' : '') : ''}">${m.kind === 'none' ? (st.phase === 'bid' && turnSeats.has(seat) ? '…' : '') : m.kind === 'secret' ? m.filled + ' Stich' + (m.filled === 1 ? '' : 'e') : m.label}</span></div>
         ${slotsHTML(m, fresh.has(seat) ? 'pop' : '')}<div class="tbar" data-tbar="${seat}" hidden><i></i></div>${info.sub ? `<div class="ribbon ${info.robo ? 'rb' : 'gone'}">${info.sub}</div>` : ''}</div>`;
     });
     this.el.seats.innerHTML = html;
@@ -443,7 +455,7 @@ export class Table {
     const bl = m.kind === 'none' ? 'Ansage offen' : 'Stiche ' + m.label;
     this.el.mybar.innerHTML = `<div class="pill ${myTurn ? 'turn' : ''} ${info.robo ? 'robo' : ''}">
       <div class="avatar" style="background:${SEAT_COLORS[me % 6]}">${esc(initials(st.players[me].name))}${info.robo ? `<span class="robo" title="Computer">${ROBO}</span>` : ''}</div>
-      <div class="mine"><div class="sc"><b class="${st.scores[me] < 0 ? 'neg' : ''}">${num(st.scores[me])}</b><span class="pk">Punkte</span>${this.penText(st, me)}<span class="bl ${m.over ? 'over' : m.kind !== 'none' && m.empty === 0 && m.kind !== 'hidden' ? 'hit' : ''}">${bl}</span></div>
+      <div class="mine"><div class="sc"><b class="${st.scores[me] < 0 ? 'neg' : ''}">${num(st.scores[me])}</b><span class="pk">Punkte</span>${this.penText(st, me)}${st.oath && st.oath[me] ? OATH : ''}<span class="bl ${m.over ? 'over' : m.kind !== 'none' && m.empty === 0 && m.kind !== 'hidden' ? 'hit' : ''}">${bl}</span></div>
       ${slotsHTML(m, 'big' + (fresh ? ' pop' : ''))}</div>
       ${me === st.dealer ? '<div class="plaque" title="Du gibst">Geber</div>' : ''}
       ${info.robo ? '<div class="robotag">Computer spielt für dich</div>' : ''}<div class="tbar mine" data-tbar="${me}" hidden><i></i></div></div>`;
@@ -588,6 +600,7 @@ export class Table {
           : 'Bisher angesagt: ' + sum + '.';
         html = `<h3>Deine Ansage</h3><p>Wie viele Stiche machst du? Runde ${st.round}: ${k} Karte${k === 1 ? '' : 'n'}. ${info}</p>
           ${st.blind ? '<p class="hint">Hellsehen: Deine eigene Karte siehst du nicht, die der anderen schon.</p>' : ''}
+          ${max > k ? `<p class="hint">Mit der Schatztruhe sind bis zu ${max} Stiche möglich.</p>` : ''}
           <div class="nums">${Array.from({ length: max + 1 }, (_, n) => `<button type="button" data-bid="${n}" ${n === forbidden ? 'disabled' : ''}>${n}</button>`).join('')}</div>
           ${forbidden !== null ? `<p class="hint">±1-Regel: ${forbidden} geht nicht, sonst ginge die Summe genau auf.</p>` : ''}`;
         break;
@@ -627,11 +640,12 @@ export class Table {
           : `<h3>Wolke</h3><p>Du musst deine Ansage um 1 ändern. Du hast ${st.tricks[me]} Stich${st.tricks[me] === 1 ? '' : 'e'} gemacht.</p><div class="choice">${dec.L.wolke.map((d) => `<button type="button" data-wolke="${d}">Ansage auf ${b + d}${b + d === st.tricks[me] ? ' ✓' : ''}</button>`).join('')}</div>`;
         break;
       }
+      case 'elster': html = elsterPanelHTML(st, me, dec.L, (s) => this.name(s)); break;
+      case 'dirigent': html = dirigentPanelHTML(st, me, dec.L, (s) => this.name(s)); break;
       case 'play':
         if (!this.ask) { P.hidden = true; P.innerHTML = ''; return; }
         if (this.ask.need === 'suit') {
-          const nm = cardInfo(this.ask.card).type === 'vam' ? 'Vampir (' + cardName(st.trumpCard) + ')' : cardName(this.ask.card) + (this.ask.card === 'JON' ? ' (7½)' : ' (9¾)');
-          html = `<h3>${esc(nm)}</h3><p>In welcher Farbe zählt die Karte?</p>${this.suitButtons('data-psuit')}`;
+          html = `<h3>${esc(suitAskTitle(this.ask.card, st))}</h3><p>In welcher Farbe zählt die Karte?</p>${this.suitButtons('data-psuit')}`;
         } else {
           html = `<h3>${cardInfo(this.ask.card).type === 'vam' ? 'Vampir (Gestaltenwandler)' : 'Gestaltenwandler'}</h3><p>Soll er als Zauberer oder als Narr zählen?</p><div class="choice"><button type="button" data-pmode="wiz">Zauberer</button><button type="button" data-pmode="narr">Narr</button></div>`;
         }
@@ -651,6 +665,8 @@ export class Table {
     on('[data-take]', (b) => this.send({ t: 'hexe', seat: me, give: this.hexeGive, take: b.dataset.take }));
     on('[data-hexback]', () => { this.hexeGive = null; this.renderHand(st, true); this.renderPanel(st, true); });
     on('[data-wolke]', (b) => this.send({ t: 'wolke', seat: me, d: Number(b.dataset.wolke) }));
+    on('[data-elster]', (b) => this.send({ t: 'elster', seat: me, take: b.dataset.elster === '1' }));
+    on('[data-lead]', (b) => this.send({ t: 'dirigent', seat: me, lead: Number(b.dataset.lead) }));
     on('[data-psuit]', (b) => this.send({ t: 'play', seat: me, card: this.ask.card, suit: b.dataset.psuit }));
     on('[data-pmode]', (b) => this.send({ t: 'play', seat: me, card: this.ask.card, mode: b.dataset.pmode }));
     on('[data-cancel]', () => { this.ask = null; this.sel = null; this.renderHand(st, true); this.renderPanel(st, true); });
@@ -702,6 +718,7 @@ export class Table {
         case 'pass': txt = names.length ? 'Warte auf ' + names.map(esc).join(', ') + ' …' : ''; break;
         case 'hexe': txt = one + ' tauscht mit der Hexe …'; break;
         case 'wolke': txt = one + ' ändert die Ansage …'; break;
+        case 'elster': case 'dirigent': txt = waitingText(st.phase, one); break;
         case 'predict': txt = one ? one + ' sagt vorher …' : ''; break;
         case 'return': txt = one ? one + ' gibt einen Chip zurück …' : ''; break;
         default: txt = one ? one + ' ist dran' : ''; break;

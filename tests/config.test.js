@@ -188,3 +188,29 @@ test('Trainer-Tipp: Aus, für alle oder für einzelne Geräte', () => {
   assert.ok(cfgChips(normalizeCfg({ trainer: { mode: 'some', ids: ['a', 'b'] } })).includes('Trainer-Tipp für 2 Spieler'));
   assert.ok(cfgChips(normalizeCfg({ game: 'extreme', trainer: { mode: 'all' } })).includes('Trainer-Tipp für alle'));
 });
+
+test('Regeln einstellen: Abschnitt „Hauskarten“ mit Schaltern, ein Klick schaltet um', async () => {
+  const { specialText, rulesHTML } = await import('../src/ui/settings.js');
+  const c = normalizeCfg();
+  const h = cfgFormHTML(c);
+  assert.ok(h.includes('<h4>Hauskarten</h4>'));
+  for (const id of ['EIS', 'KOB', 'SCH', 'ELS', 'SWR', 'DIR']) assert.ok(h.includes(`data-k="house" data-v="${id}"`), id);
+  const on = applyCfgInput(c, 'house', 'KOB');
+  assert.deepEqual(on.house, ['KOB']);
+  assert.match(cfgFormHTML(on), /class="on" data-k="house" data-v="KOB" aria-pressed="true"/);
+  assert.deepEqual(applyCfgInput(applyCfgInput(on, 'house', 'EIS'), 'house', 'KOB').house, ['EIS']);
+  assert.ok(!cfgFormHTML(normalizeCfg({ edition: 'klassik', variant: 'einfarbig' })).includes('Hauskarten'));
+  assert.ok(!cfgFormHTML(normalizeCfg({ game: 'extreme' })).includes('Hauskarten'));
+  assert.ok(cfgFormHTML(normalizeCfg({ edition: 'klassik', variant: 'hellsehen' })).includes('Hauskarten'));
+  const T = Object.fromEntries(['EIS', 'KOB', 'SCH', 'ELS', 'SWR', 'DIR'].map((id) => [id, specialText(id, c)]));
+  assert.match(T.EIS, /kein Trumpf/);
+  assert.match(T.KOB, /6½/); assert.match(T.KOB, /niedrigste/);
+  assert.match(T.SCH, /11⅞/); assert.match(T.SCH, /doppelt/);
+  assert.match(T.ELS, /nehmen/);
+  assert.match(T.SWR, /doppelte Punkte/);
+  assert.match(T.DIR, /ausspielt/);
+  const r = rulesHTML(normalizeCfg({ house: ['KOB', 'SWR'] }), (id) => `[${id}]`);
+  assert.ok(r.includes('<h4>Hauskarten</h4>') && r.includes('[KOB]') && r.includes('[SWR]') && !r.includes('[EIS]'));
+  assert.match(r, /Kobold/);
+  assert.ok(!rulesHTML(normalizeCfg(), (id) => `[${id}]`).includes('Hauskarten'));
+});
