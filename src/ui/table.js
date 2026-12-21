@@ -481,7 +481,8 @@ export class Table {
     const t = this.tipNow(dec);
     return `<div class="tiprow"><button type="button" class="tipbtn" data-tip>Tipp</button>${t ? `<span class="tiptxt">${esc(t.text)}</span>` : ''}</div>`;
   }
-  askTip(st) {
+  askTip() {
+    const st = this.shown;
     const dec = this.myDecision(st);
     if (!dec) return;
     let a;
@@ -683,7 +684,7 @@ export class Table {
     P.innerHTML = html;
     P.hidden = !html;
     const on = (sel, fn) => P.querySelectorAll(sel).forEach((b) => b.addEventListener('click', () => fn(b)));
-    on('[data-tip]', () => this.askTip(st));
+    on('[data-tip]', () => this.askTip());
     this.markTip(dec);
     on('[data-bid]', (b) => this.send({ t: 'bid', seat: me, n: Number(b.dataset.bid) }));
     on('[data-trump]', (b) => this.send({ t: 'trump', seat: me, suit: b.dataset.trump === 'none' ? null : b.dataset.trump }));
@@ -733,7 +734,7 @@ export class Table {
     if (!row) return;
     P.insertAdjacentHTML('beforeend', row);
     const b = P.querySelector('[data-tip]');
-    if (b) b.addEventListener('click', () => this.askTip(st));
+    if (b) b.addEventListener('click', () => this.askTip());
     this.markTip(dec);
   }
 
@@ -777,7 +778,7 @@ export class Table {
     const b = this.el.status.querySelector('[data-tk]');
     if (b) b.addEventListener('click', () => this.room.setTakeover(Number(b.dataset.tk), true));
     const tb = this.el.status.querySelector('[data-tip]');
-    if (tb) tb.addEventListener('click', () => this.askTip(st));
+    if (tb) tb.addEventListener('click', () => this.askTip());
   }
 
   notifyTurn(st) {

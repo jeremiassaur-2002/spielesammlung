@@ -21,7 +21,8 @@ const how = (a) => (a.suit ? ' als ' + SUIT_NAMES[a.suit] : a.mode ? (a.mode ===
 export function tipText(a, st, me, nm) {
   switch (a.t) {
     case 'bid': return `Tipp: ${a.n} ansagen.`;
-    case 'play': return `Tipp: ${cardName(a.card)}${how(a)} spielen.`;
+    // Hellsehen: die eigene Karte ist verdeckt, der Tipp nennt sie nicht.
+    case 'play': return st.blind ? 'Tipp: Spiel deine Karte.' : `Tipp: ${cardName(a.card)}${how(a)} spielen.`;
     case 'trump': case 'vtrump': return a.suit ? `Tipp: Trumpf ${SUIT_NAMES[a.suit]}.` : 'Tipp: kein Trumpf.';
     case 'vcopy': return `Tipp:${how(a)} zählen lassen.`;
     case 'pass': return `Tipp: ${cardName(a.card)} weitergeben.`;

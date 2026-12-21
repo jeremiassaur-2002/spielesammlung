@@ -248,7 +248,8 @@ export function legal(s) {
       const max = s.handSize + (s.opts.house && s.opts.house.includes('SCH') ? 1 : 0);
       let forbidden = null;
       if (s.opts.bid === 'pm1' && s.round >= s.opts.pm1From && s.turn === s.dealer) {
-        const f = max - s.bids.reduce((a, b) => a + (b ?? 0), 0);
+        // Die Summe der Ansagen darf nicht genau der Kartenzahl entsprechen (auch mit Schatztruhe).
+        const f = s.handSize - s.bids.reduce((a, b) => a + (b ?? 0), 0);
         if (f >= 0 && f <= max) forbidden = f;
       }
       if (simultaneousBid(s)) return { phase: 'bid', seat: s.turn, multi: bidOrder(s), bid: { max, forbidden: null } };

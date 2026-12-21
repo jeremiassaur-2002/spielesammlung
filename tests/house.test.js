@@ -248,3 +248,11 @@ test('Zufällige Partien mit allen Hauskarten laufen regelgerecht durch', () => 
   }
   for (const x of ['elster', 'dirigent', 'oath']) assert.ok(seen.has(x), x);
 });
+
+test('±1-Regel mit Schatztruhe: verboten bleibt, was die Summe auf die Kartenzahl bringt', () => {
+  let s = fixed([['g1', 'g4'], ['b5', 'g2'], ['b7', 'g3']], 'r9', { bid: 'pm1' });
+  s = applyAction(s, { t: 'bid', seat: 1, n: 1 });
+  s = applyAction(s, { t: 'bid', seat: 2, n: 0 });
+  assert.equal(legal(s).seat, 0);
+  assert.deepEqual(legal(s).bid, { max: 3, forbidden: 1 });
+});

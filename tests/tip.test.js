@@ -95,3 +95,9 @@ test('Regeln einstellen: Trainer-Tipp für alle oder einzelne Menschen im Raum',
   assert.ok(cfgFormHTML(normalizeCfg({ game: 'extreme' }), { humans }).includes('<h4>Trainer-Tipp</h4>'));
   assert.ok(cfgFormHTML(normalizeCfg()).includes('<h4>Trainer-Tipp</h4>'), 'ohne Liste geht es auch');
 });
+
+test('Hellsehen: der Tipp verrät die eigene verdeckte Karte nicht', () => {
+  const st = { bids: [0, 0, 0], players: P(3), blind: true };
+  assert.equal(tipText({ t: 'play', card: 'r7' }, st, 0, nm), 'Tipp: Spiel deine Karte.');
+  assert.equal(tipText({ t: 'bid', n: 1 }, st, 0, nm), 'Tipp: 1 ansagen.');
+});
