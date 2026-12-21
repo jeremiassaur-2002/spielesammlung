@@ -5,12 +5,18 @@ export const id = 'obsidian';
 export const prefix = 'o-';
 export const name = 'Obsidian';
 const SUIT = { b: '#5aaeff', r: '#ff6464', g: '#3fe0a0', y: '#ffd05a', p: '#bb95ff' };
-const GLOW = { Z: '#9d8cff', N: '#7fe0d0', DRA: '#ff6a3c', FEE: '#d6a8ff', WER: '#cfd8ff', JON: '#ffc24d', BOM: '#ff8a3d', WOL: '#8fd0ff', GES: '#ffd05a', VAM: '#ff4d6d', HEX: '#9dff6a' };
+const GLOW = {
+  Z: '#9d8cff', N: '#7fe0d0', DRA: '#ff6a3c', FEE: '#d6a8ff', WER: '#cfd8ff', JON: '#ffc24d', BOM: '#ff8a3d', WOL: '#8fd0ff', GES: '#ffd05a', VAM: '#ff4d6d', HEX: '#9dff6a',
+  EIS: '#8fe8ff', KOB: '#9dff6a', SCH: '#ffd05a', ELS: '#cfd8ff', SWR: '#ff9a6a', DIR: '#d6a8ff',
+};
 const ACC = {
   Z: { a1: '#ffd05a', light: '#fff' }, N: { a1: '#ff6464', a2: '#3fe0a0', a3: '#ffd05a', light: '#0c0d10' }, DRA: { a1: '#ffb03c', a2: '#0c0d10' },
   FEE: { a1: '#d6a8ff', a2: '#ffd05a' }, WER: { a1: '#e9eeff', a2: '#9aa6c8' }, JON: { a1: '#ff6464', a2: '#5aaeff', a3: '#3fe0a0' },
   BOM: { a1: '#ffd05a', a2: '#ff8a3d', light: '#ffffff' }, WOL: { a1: '#ffd05a', a2: '#8fd0ff' }, GES: { a1: '#5a4ab0', a2: '#ff6464', a3: '#ffd05a' },
   VAM: { a1: '#ff4d6d', light: '#ffffff' }, HEX: { a1: '#bb95ff', a2: '#c79a62', a3: '#ffd05a' },
+  EIS: { a1: '#e8fbff', a2: '#3fa8d8', a3: '#ffffff', light: '#0c0d10' }, KOB: { a1: '#ff6464', a2: '#c79a62', a3: '#ffd05a', light: '#0c0d10' },
+  SCH: { a1: '#ff8a3d', a2: '#ff6464', a3: '#fff3c4', light: '#0c0d10' }, ELS: { a1: '#ffd05a', a2: '#5aaeff', a3: '#c79a62', light: '#ffffff' },
+  SWR: { a1: '#ff6464', a2: '#ffd05a', a3: '#ffd05a', light: '#0c0d10' }, DIR: { a1: '#c79a62', a2: '#bb95ff', a3: '#ffd05a', light: '#0c0d10' },
 };
 
 export const defs = `<linearGradient id="o-face" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22242a"/><stop offset=".5" stop-color="#121317"/><stop offset="1" stop-color="#08090b"/></linearGradient>`

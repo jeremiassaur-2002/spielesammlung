@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cardSVG, backSVG, resolveSkin, SKIN_IDS, skinDefsHTML, skinPrefix } from '../src/ui/cardart.js';
-import { deckFor, xDeck } from '../src/cards.js';
+import { deckFor, xDeck, HOUSE } from '../src/cards.js';
+import { emblem, SPECIAL_LABEL, SPECIAL_NAME } from '../src/ui/skins/common.js';
 
 test('resolveSkin: „Passend zur Ausgabe“ wählt das Design der Ausgabe, sonst die Wahl', () => {
   assert.equal(resolveSkin('auto', { edition: 'klassik' }), 'klassik');
@@ -24,7 +25,7 @@ for (const skin of SKIN_IDS) {
     const pre = skinPrefix(skin);
     const defIds = new Set([...defs.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
     for (const id of defIds) assert.ok(id.startsWith(pre), `${id} ohne Kürzel ${pre}`);
-    for (const id of [...new Set([...deckFor('j30'), ...xDeck(5)]), 'BACK']) {
+    for (const id of [...new Set([...deckFor('j30', HOUSE), ...xDeck(5)]), 'BACK']) {
       const svg = id === 'BACK' ? backSVG(skin) : cardSVG(id, skin);
       assert.ok(svg.startsWith('<svg') && svg.trimEnd().endsWith('</svg>'), id + ' ist kein SVG');
       assert.ok(!/undefined|NaN/.test(svg), id + ' enthält undefined/NaN');
@@ -42,3 +43,27 @@ for (const skin of SKIN_IDS) {
     }
   });
 }
+
+test('Hauskarten: eigenes Motiv, Eckzeichen und Name in jedem Design', () => {
+  const NAMES = { EIS: 'EISBLOCK', KOB: 'KOBOLD', SCH: 'SCHATZTRUHE', ELS: 'ELSTER', SWR: 'SCHWUR', DIR: 'DIRIGENT' };
+  assert.deepEqual(HOUSE.map((h) => SPECIAL_LABEL[h]), ['Ei', '6½', '11⅞', 'El', 'S', 'Di']);
+  const c = { ink: '#000', a1: '#111', a2: '#222', a3: '#333', light: '#fff' };
+  const motifs = new Set();
+  for (const h of HOUSE) {
+    assert.equal(SPECIAL_NAME[h], NAMES[h]);
+    const m = emblem(h, c);
+    assert.ok(m.length > 200, h + ': Motiv fehlt');
+    motifs.add(m);
+  }
+  assert.equal(motifs.size, HOUSE.length, 'jedes Motiv ist anders');
+  for (const skin of SKIN_IDS) {
+    const seen = new Set();
+    for (const h of HOUSE) {
+      const svg = cardSVG(h, skin);
+      assert.ok(svg.includes(NAMES[h]), `${skin}/${h}: Name fehlt`);
+      assert.ok(svg.includes('>' + SPECIAL_LABEL[h] + '<'), `${skin}/${h}: Eckzeichen fehlt`);
+      seen.add(svg);
+    }
+    assert.equal(seen.size, HOUSE.length, skin + ': Hauskarten unterscheiden sich');
+  }
+});

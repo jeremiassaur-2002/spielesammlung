@@ -8,7 +8,7 @@ const COB = '#1d4f9c';
 const SUIT = { b: '#2457a8', r: '#bf3329', g: '#2a7a4b', y: '#c98a10', p: '#6a3aa2' };
 
 // dunkle Sonderkarten (Kobaltgrund, weiß gemalt) für die starken Karten
-const DARK = new Set(['Z', 'DRA', 'VAM', 'BOM']);
+const DARK = new Set(['Z', 'DRA', 'VAM', 'BOM', 'SCH', 'DIR']);
 
 export const defs = `<radialGradient id="p-face" cx=".32" cy=".22" r=".95"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#f3f6fb"/><stop offset="1" stop-color="#dfe7f3"/></radialGradient>`
   + `<radialGradient id="p-cob" cx=".35" cy=".25" r="1"><stop offset="0" stop-color="#3767b5"/><stop offset=".6" stop-color="#1d4f9c"/><stop offset="1" stop-color="#123673"/></radialGradient>`

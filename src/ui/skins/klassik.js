@@ -19,6 +19,12 @@ const SP = {
   GES: { t: '#f8f4ea', b: '#e2d9c4', ink: '#5b4a2e', frame: '#a8946a', a1: '#2e2257', a2: '#c0504d', a3: '#f2d98b' },
   VAM: { t: '#5e1a2f', b: '#22080e', ink: '#f2b8c6', frame: '#c45a75', a1: '#b0283f', light: '#fff' },
   HEX: { t: '#3f5836', b: '#151d0e', ink: '#d6f0a8', frame: '#8fbf5c', a1: '#8a5bb0', a2: '#a07a4a', a3: '#e3d27a' },
+  EIS: { t: '#eef8fd', b: '#b4dbee', ink: '#2f6f96', frame: '#7fb8d6', a1: '#f8fdff', a2: '#6fb2d6', a3: '#4f97c2', light: '#ffffff' },
+  KOB: { t: '#3f5a2a', b: '#18240f', ink: '#d2e59a', frame: '#9cbf5c', a1: '#c0453a', a2: '#8a6238', a3: '#e3b341', light: '#18240f', label: '#e8f2c8' },
+  SCH: { t: '#5a1a2a', b: '#22080f', ink: '#b0743a', frame: '#d8b65a', a1: '#e3b341', a2: '#f2d98b', a3: '#f6cf55', light: '#3a1e0a', label: '#f2d98b' },
+  ELS: { t: '#f8fafc', b: '#d5dee7', ink: '#1d2230', frame: '#8a98a8', a1: '#c9a227', a2: '#2b5da8', a3: '#7a5230', light: '#ffffff' },
+  SWR: { t: '#fff6e8', b: '#f0d5ad', ink: '#6b2c1a', frame: '#c98a4a', a1: '#b8322a', a2: '#c98a4a', a3: '#d9962c', light: '#f8e6c8' },
+  DIR: { t: '#2b2350', b: '#110d24', ink: '#f2ead8', frame: '#b79ae0', a1: '#c9a44c', a2: '#9d7bd8', a3: '#f2d98b', light: '#110d24', label: '#f2ead8' },
 };
 
 export const defs = `<linearGradient id="k-face" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffdf6"/><stop offset="1" stop-color="#efe6cf"/></linearGradient>`

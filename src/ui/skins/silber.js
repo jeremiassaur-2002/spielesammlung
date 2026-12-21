@@ -32,6 +32,8 @@ const ENAMEL = {
   FEE: { a1: '#b79ae0', a2: '#e7c55c' }, WER: { a1: '#f3efe0', a2: '#b8b2a0' }, JON: { a1: '#c0303a', a2: '#2a62c4', a3: '#23905a' },
   BOM: { a1: '#e7c55c', a2: '#ff8a3d' }, WOL: { a1: '#e7c55c', a2: '#8fb6da' }, GES: { a1: '#0d1730', a2: '#c0504d', a3: '#e7c55c' },
   VAM: { a1: '#c0283f' }, HEX: { a1: '#8a5bb0', a2: '#b08a5a', a3: '#e7c55c' },
+  EIS: { a1: '#eaf7ff', a2: '#8fc3e6', a3: '#cfeaff' }, KOB: { a1: '#3f8f4a', a2: '#8a6a3a', a3: '#e7c55c' }, SCH: { a1: '#e7c55c', a2: '#c0303a', a3: '#f3d77a' },
+  ELS: { a1: '#e7c55c', a2: '#2a62c4', a3: '#b08a5a', light: '#f3f5f8' }, SWR: { a1: '#c0303a', a2: '#aeb9cb', a3: '#e7c55c' }, DIR: { a1: '#b08a5a', a2: '#8a7bd8', a3: '#e7c55c' },
 };
 
 export function special(key) {

@@ -5,7 +5,10 @@ export const id = 'edel';
 export const prefix = 'e-';
 export const name = 'Edeldruck';
 const SUIT = { b: '#1d3b78', r: '#8e1b24', g: '#1f5a37', y: '#9a6a0a', p: '#4b2a7a' };
-const MED = { Z: '#1d2a5c', N: '#2f4a3d', DRA: '#6b1520', FEE: '#4a2d6b', WER: '#1f2b3b', JON: '#6b4a12', BOM: '#262628', WOL: '#24486b', GES: '#4a3b22', VAM: '#4b0f22', HEX: '#23401f' };
+const MED = {
+  Z: '#1d2a5c', N: '#2f4a3d', DRA: '#6b1520', FEE: '#4a2d6b', WER: '#1f2b3b', JON: '#6b4a12', BOM: '#262628', WOL: '#24486b', GES: '#4a3b22', VAM: '#4b0f22', HEX: '#23401f',
+  EIS: '#1d4a6b', KOB: '#2f4a1d', SCH: '#5a3a12', ELS: '#232a3b', SWR: '#5a1a12', DIR: '#3b2a5c',
+};
 
 // feste „Fasern“ im Papier (deterministisch)
 function fibers() {

@@ -1,7 +1,7 @@
 // Design „Figuren“: Tarot-Stil auf Altpapier. Jede Farbe hat ein Wappentier
 // (Blau Fisch, Rot Salamander, Grün Hirsch, Gelb Löwe, Lila Eule), die Sonderkarten
 // sind Szenen im Scherenschnitt vor farbigem Himmel. Eigene Motive.
-import { glyph, corners, star, SPECIAL_LABEL, SPECIAL_NAME } from './common.js';
+import { glyph, corners, star, emblem, flake, SPECIAL_LABEL, SPECIAL_NAME } from './common.js';
 
 export const id = 'figuren';
 export const prefix = 'f-';
@@ -19,7 +19,11 @@ const SP_SKY = {
   Z: ['#251d58', '#5a47a0'], N: ['#e3f3ee', '#8ec8be'], DRA: ['#ffd77f', '#d4492c'], FEE: ['#f8f0fd', '#cbb3ec'],
   WER: ['#1c2745', '#46587f'], JON: ['#fff4d8', '#f0c165'], BOM: ['#f8e0bb', '#c9673b'], WOL: ['#f0f4f8', '#93a9c2'],
   VAM: ['#f7d6da', '#8f2438'], HEX: ['#edf4d6', '#7ea65e'],
+  EIS: ['#f2fbff', '#8fc7e3'], KOB: ['#f6f1d8', '#a3ba66'], SCH: ['#fff4d6', '#dc9e40'], ELS: ['#f3f5f7', '#9fb0c2'], SWR: ['#fff1e0', '#e0a070'], DIR: ['#f1ebf9', '#8a74b6'],
 };
+// Hauskarten: dasselbe Motiv wie in den anderen Designs, hier als Scherenschnitt vor dem Himmel.
+const houseScene = (key, cut, acc, back = '') => back
+  + `<g transform="translate(50 64) scale(.8) translate(-50 -64)">${emblem(key, { ink: INK, light: cut, ...acc })}</g>`;
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV'];
 
 const ARCH = 'M24 108 V38 A26 26 0 0 1 76 38 V108 Z';
@@ -292,6 +296,19 @@ const SCENES = {
       + P('M45 66 H55 L57.5 99 H42.5 Z') + C(50, 44, 5) + P('M44 50 L39 34 L47 46 Z') + P('M56 50 L61 34 L53 46 Z')
       + C(48.2, 44, 0.75, '#ff4d4d') + C(51.8, 44, 0.75, '#ff4d4d');
   },
+  EIS: (cut) => houseScene('EIS', cut, { a1: '#f6fcff', a2: '#5a7c90', a3: '#ffffff' },
+    flake(30, 26, 3, '#ffffff', 0.9) + flake(71, 70, 2.6, '#ffffff', 0.9) + P('M16 112 C26 99 40 98 50 104 C60 97 74 99 86 110 V112 Z')),
+  KOB: (cut) => houseScene('KOB', cut, { a1: '#a93a2c', a2: '#5a4630', a3: GOLD },
+    P('M16 112 C30 100 70 100 86 112 Z') + P('M26 104 C26 98 32 95 36 97 C38 93 30 92 27 95 C23 97 22 102 26 104 Z') + P('M27.5 101 H30 V108 H27.5 Z') + P('M68 103 C68 98 75 95 79 99 C80 103 74 104 68 103 Z') + P('M72.6 102 H75 V108 H72.6 Z')),
+  SCH: (cut) => houseScene('SCH', cut, { a1: GOLD, a2: '#f6dc8a', a3: GOLD },
+    C(50, 30, 16, '#fff1c4', 'opacity=".55"') + P('M18 100 H82 V112 H18 Z') + S('M18 105 H82 M34 100 V105 M50 105 V112 M66 100 V105', cut, 0.7)),
+  ELS: (cut) => houseScene('ELS', cut, { a1: GOLD, a2: '#3f5f8a', a3: INK },
+    C(36, 30, 9, '#ffffff', 'opacity=".7"') + P('M16 112 C30 102 70 102 86 112 Z')),
+  SWR: (cut) => houseScene('SWR', cut, { a1: '#a93a2c', a2: INK, a3: GOLD },
+    C(50, 50, 22, '#fff3d6', 'opacity=".5"') + P('M18 104 H82 V112 H18 Z')),
+  DIR: (cut) => houseScene('DIR', cut, { a1: GOLD, a2: '#f1ebf9', a3: GOLD },
+    P('M22 12 C38 20 37 42 29 57 C26 73 26 91 23 110 H20 Z') + P('M78 12 C62 20 63 42 71 57 C74 73 74 91 77 110 H80 Z')
+    + S('M27 24 C29 40 28 52 26 62 M73 24 C71 40 72 52 74 62', '#f1ebf9', 0.6, 'opacity=".5"') + P('M18 102 H82 V112 H18 Z')),
   HEX: (cut) => C(50, 42, 18, '#f6f1cf') + stars([[28, 24, 1.6], [72, 26, 1.3], [30, 70, 1.2], [74, 74, 1.5]], '#f6f1cf')
     + P('M16 112 C28 100 44 100 54 106 C62 100 76 100 86 110 V112 Z')
     + S('M26 64 L70 50', INK, 2.1) + P('M68 50.4 L82 42 L84.5 50.5 L80 56.5 Z') + S('M70 51 L82 45 M70 51.6 L83.4 50 M70 52.2 L80 54.6', cut, 0.7)
