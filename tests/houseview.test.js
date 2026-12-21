@@ -59,3 +59,16 @@ test('Wirkung im Stich: Kobold und Schatztruhe zeigen ihre Farbe, auch als Vampi
   assert.equal(effLabel({ card: 'VAM', copy: 'SCH', eff: { k: 'num', suit: 'b', val: 47.5, fx: 'sch' } }), '= Schatztruhe (Blau)');
   assert.equal(effLabel({ card: 'VAM', copy: 'ELS', eff: { k: 'narr', fx: 'els' } }), '= Elster');
 });
+
+test('Letzter Stich der Partie: die Stichansicht bricht den Tisch nicht (Rangliste erscheint)', async () => {
+  const { Table } = await import('../src/ui/table.js');
+  const { createGame, applyAction, legal, botAction } = await import('../src/game.js');
+  for (const game of ['wizard', 'extreme']) {
+    let s = createGame({ seed: 5, players: [0, 1, 2].map((i) => ({ id: 'p' + i, name: 'P' + i, bot: true })), options: { game } });
+    while (s.phase !== 'over') s = applyAction(s, botAction(s, legal(s).seat));
+    const lt = s.events.find((e) => e.e === 'trick');
+    const view = Table.prototype.trickView.call({}, s, lt, true);
+    assert.doesNotThrow(() => legal(view), game);
+    assert.equal(legal(view).seat, null);
+  }
+});

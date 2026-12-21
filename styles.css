@@ -570,6 +570,7 @@ table.rank { font-size: 14px; }
 table.rank th { font-size: 12px; padding: 5px 3px; line-height: 1.2; }
 table.rank td { padding: 7px 3px; }
 table.rank td.pl { white-space: nowrap; font-weight: 700; }
+table.rank th:nth-child(2), table.rank td:nth-child(2) { text-align: left; }
 table.rank tr.top td { font-weight: 700; }
 table.rank tr.me td { background: #fff3cf; }
 .awards { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }

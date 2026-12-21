@@ -189,8 +189,9 @@ export class Table {
     if (!roundEnded) return { ...st, tricks: dec(st.tricks) };
     const h = st.history[st.history.length - 1];
     if (!h) return st;
+    // phase 'show' wie bei Extreme: nach dem letzten Stich der Partie ist niemand mehr am Zug (turn null).
     return {
-      ...st, round: h.round, dealer: h.dealer, phase: 'play', bids: h.bidsBefore || h.bids, tricks: dec(h.tricks),
+      ...st, round: h.round, dealer: h.dealer, phase: 'show', turn: null, bids: h.bidsBefore || h.bids, tricks: dec(h.tricks),
       scores: h.totals.map((t, i) => t - h.delta[i]), hands: st.hands.map(() => []), trumpCard: null, trumpSuit: h.trumpSuit,
       trick: { leader: lt.plays[0].seat, plays: lt.plays }, deck: st.deck,
     };
