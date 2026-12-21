@@ -6,11 +6,11 @@ const suitOf = (c) => c[0];
 const valOf = (c) => Number(c.slice(1));
 // Gewinnchance einer roten Karte nach Zahl der höheren roten Karten, die andere haben könnten.
 const RED = [0.97, 0.82, 0.62, 0.45, 0.3, 0.2, 0.14, 0.1, 0.07, 0.05, 0.04];
-const MAGICIAN_COST = 3.4;
+export const MAGICIAN_COST = 3.4;
 
-// Karten, die noch bei anderen sein können (nicht auf meiner Hand, noch nicht gespielt), je Farbe.
-function unseen(s, seat) {
-  const gone = new Set([...s.hands[seat], ...(s.played || [])]);
+// Karten, die noch bei anderen sein können (nicht auf dieser Hand, noch nicht gespielt), je Farbe.
+function unseen(s, seat, hand = s.hands[seat]) {
+  const gone = new Set([...hand, ...(s.played || [])]);
   const out = { y: [], b: [], p: [], g: [], r: [] };
   for (const c of xDeck(s.players.length)) if (!gone.has(c)) out[suitOf(c)].push(valOf(c));
   return out;
@@ -27,9 +27,9 @@ function winChance(card, hand, out) {
   return 0;
 }
 
-function predict(s, seat, L) {
-  const hand = s.hands[seat];
-  const out = unseen(s, seat);
+// Gewünschte Chips je Farbe und geschätzte Strafpunkte ohne Magier – für eine (auch gedachte) Hand.
+export function wantsFor(s, seat, hand = s.hands[seat]) {
+  const out = unseen(s, seat, hand);
   const want = { y: 0, b: 0, p: 0, g: 0, r: 0 };
   let cost = 0;
   for (const card of hand) {
@@ -37,6 +37,11 @@ function predict(s, seat, L) {
     // Chip lohnt sich ab 40 %: offen gebliebener Chip kostet 2, ungewollter Stich 3.
     if (p > 0.4) { want[suitOf(card)]++; cost += (1 - p) * 2; } else cost += p * 3;
   }
+  return { want, cost };
+}
+
+export function predict(s, seat, L) {
+  const { want, cost } = wantsFor(s, seat);
   if (L.magicianFree && cost > MAGICIAN_COST) return { t: 'predict', seat, magician: true };
   const take = {}; const steal = [];
   let whites = L.supply.w;
@@ -55,12 +60,17 @@ function predict(s, seat, L) {
 function lowest(cards) { return cards.slice().sort((a, b) => valOf(a) - valOf(b) || (a < b ? -1 : 1))[0]; }
 function highest(cards) { return cards.slice().sort((a, b) => valOf(b) - valOf(a) || (a < b ? -1 : 1))[0]; }
 
-function choosePlay(s, seat, L) {
+// voids (Schwer): wer eine Farbe nachweislich nicht hat, kann sie mit Rot stechen – dann ist die höchste Karte nicht sicher.
+export function choosePlay(s, seat, L, voids = null) {
   const plays = L.plays;
   const trick = s.trick.plays;
   const my = s.chips[seat];
   const out = unseen(s, seat);
-  const isTop = (card) => !out[suitOf(card)].some((x) => x > valOf(card));
+  const n = s.players.length;
+  const rest = [];
+  for (let k = trick.length + 1; k < n; k++) rest.push((seat + k - trick.length) % n);
+  const canTrump = (su) => voids && su !== 'r' && out.r.length > 0 && rest.some((q) => voids[q].has(su));
+  const isTop = (card) => !out[suitOf(card)].some((x) => x > valOf(card)) && !canTrump(trick.length ? suitOf(trick[0].card) : suitOf(card));
   const mag = s.magician === seat;
   if (!trick.length) {
     if (!mag) {
@@ -105,3 +115,6 @@ export function xBotAction(s, seat) {
   if (L.phase === 'return') return { t: 'return', seat, chip: L.options[0] };
   throw new Error('Keine Bot-Aktion in Phase ' + L.phase);
 }
+
+// Stufe „Mittel“ für Wizard Extreme.
+export const xMittelAction = xBotAction;
