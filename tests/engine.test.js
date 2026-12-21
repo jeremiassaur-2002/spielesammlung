@@ -388,8 +388,8 @@ function playToEnd(s, onStep) {
   return s;
 }
 
-test('Engine-Version 2.2.0', () => {
-  assert.equal(ENGINE_VERSION, 'zst-2.2.0');
+test('Engine-Version 2.3.0', () => {
+  assert.equal(ENGINE_VERSION, 'zst-2.3.0');
 });
 
 test('Rundenprotokoll: jeder Stich mit Sitz, Karte und Wirkung; neue Runde beginnt leer', () => {
