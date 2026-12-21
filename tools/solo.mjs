@@ -12,7 +12,7 @@ for (const d of ['src', 'icons']) cpSync(d, out + '/' + d, { recursive: true });
 
 const SEARCH = 'Zauberstich ist ein Stichspiel mit Vorhersagen, wie Wizard: Jede Runde sagst du an, wie viele Stiche du machst. '
   + 'In dieser Fassung spielst du im Browser gegen Computer in vier Stufen, auf einem grünen Spieltisch mit illustrierten Karten. '
-  + 'Wizard Extreme mit Chips und ein Spielarchiv sind dabei.';
+  + 'Wizard Extreme mit Chips, zuschaltbare Hauskarten, ein Trainer-Tipp, Spielarchiv und Statistik sind dabei.';
 let html = readFileSync('index.html', 'utf8');
 const swap = (from, to) => { if (!html.includes(from)) throw new Error('nicht gefunden: ' + from); html = html.replace(from, to); };
 swap('<title>Zauberstich</title>', `<title>Zauberstich</title>\n<meta name="claude:search" content="${SEARCH}">`);
