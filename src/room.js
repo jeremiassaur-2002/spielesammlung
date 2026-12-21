@@ -1,5 +1,6 @@
 // Raum: Warteraum, Spielstart, Aktionsprotokoll, Anwesenheit, Computer-Vertretung, Nachladen.
 import { createGame, applyAction, legal, slotFor, botAction, ENGINE_VERSION } from './game.js';
+import { cleanSay, SayLimiter, SEND_GAP_MS } from './say.js';
 import { normalizeLevel } from './levels.js';
 import { BrokerPool, DEFAULT_BROKERS, roomKeys, seal, unseal, payloadText, randomId, randomUint32 } from './net.js';
 import { orderEntries } from './seating.js';
@@ -106,6 +107,9 @@ export class RoomClient {
     this.lastSyncReq = 0;
     this.error = null;
     this.closed = false;
+    // Reaktionen (Emojis und Text): nicht im Spielprotokoll, Flut begrenzt.
+    this.sayLimiter = new SayLimiter(6, 10000);
+    this.lastSay = 0;
   }
 
   on(ev, fn) { (this.listeners[ev] ||= []).push(fn); }
@@ -220,6 +224,7 @@ export class RoomClient {
         break;
       }
       case 'syncreq': this.onSyncReq(msg); break;
+      case 'say': this.onSay(msg); break;
       case 'syncres':
         this.answered.add(msg.rid);
         for (const [slot, a, by] of msg.acts || []) this.onAct(msg.g, slot, a, by);
@@ -363,6 +368,30 @@ export class RoomClient {
       return;
     }
     if (this.sync.ingest(slot, a, by)) this.afterChange();
+  }
+
+  // Reaktion an alle schicken: true, 'wait' (zu schnell) oder false (kein Platz, leer).
+  say(txt) {
+    const g = this.game;
+    if (!g || g.mySeat === null || this.closed) return false;
+    const t = cleanSay(txt);
+    if (!t) return false;
+    const now = Date.now();
+    if (now - this.lastSay < SEND_GAP_MS) return 'wait';
+    this.lastSay = now;
+    this.send('say', { k: 'say', id: this.deviceId, g: g.gameId, txt: t, ts: now });
+    this.emit('say', { id: this.deviceId, seat: g.mySeat, txt: t, mine: true });
+    return true;
+  }
+
+  onSay(msg) {
+    const g = this.game;
+    if (!g || msg.g !== g.gameId || typeof msg.id !== 'string' || msg.id === this.deviceId) return;
+    const seat = g.roster.findIndex((p) => p.id === msg.id && !p.bot);
+    if (seat < 0) return;
+    const txt = cleanSay(msg.txt);
+    if (!txt || !this.sayLimiter.allow(msg.id)) return;
+    this.emit('say', { id: msg.id, seat, txt, mine: false });
   }
 
   act(action) {

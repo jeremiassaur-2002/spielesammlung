@@ -302,3 +302,45 @@ test('online: Computer-Stufen im Warteraum – wählen, ändern (nur Spielleiter
     A.close(); B.close(); await b.close();
   }
 });
+
+test('Reaktionen: Emoji und Text kommen über zwei Broker genau einmal an, mit Platz des Absenders', async () => {
+  const b1 = await startBroker();
+  const b2 = await startBroker();
+  const o = (id, name) => ({ ...opts(b1.url, id, name), brokers: [b1.url, b2.url], code: 'SAY01' });
+  const A = new RoomClient(o('devA', 'Anna'));
+  const B = new RoomClient(o('devB', 'Ben'));
+  const gotA = []; const gotB = [];
+  A.on('say', (x) => gotA.push(x)); B.on('say', (x) => gotB.push(x));
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  try {
+    await A.connect(); await B.connect();
+    await waitFor(() => A.lobby.length === 2 && B.lobby.length === 2, 5000, 'lobby');
+    assert.equal(A.say('😂'), false, 'vor dem Start');
+    A.addBot();
+    await waitFor(() => B.lobby.length === 3, 5000, 'bot');
+    A.startGame();
+    await waitFor(() => A.game && B.game, 5000, 'start');
+    const seatA = A.game.mySeat;
+    assert.equal(A.say('😂'), true);
+    assert.equal(A.say('zu schnell'), 'wait');
+    await waitFor(() => gotB.length >= 1, 5000, 'say at B');
+    await pause(400);
+    assert.deepEqual(gotB, [{ id: 'devA', seat: seatA, txt: '😂', mine: false }]);
+    assert.deepEqual(gotA, [{ id: 'devA', seat: seatA, txt: '😂', mine: true }]);
+    assert.equal(A.say('   '), false, 'leerer Text');
+    await pause(1250);
+    assert.equal(A.say('  Gut\n gespielt!  '), true);
+    await waitFor(() => gotB.length >= 2, 5000, 'text at B');
+    await pause(300);
+    assert.equal(gotB.length, 2);
+    assert.equal(gotB[1].txt, 'Gut gespielt!');
+    B.handle({ k: 'say', id: 'devA', g: 'zzzz', txt: 'alte Partie' });
+    B.handle({ k: 'say', id: 'devX', g: A.game.gameId, txt: 'fremd' });
+    B.handle({ k: 'say', id: A.game.roster.find((p) => p.bot).id, g: A.game.gameId, txt: 'Computer' });
+    assert.equal(gotB.length, 2, 'fremde Partie, Unbekannte und Computer werden verworfen');
+    for (let i = 0; i < 7; i++) B.handle({ k: 'say', id: 'devA', g: A.game.gameId, txt: 'Flut ' + i });
+    assert.equal(gotB.length, 6, 'höchstens 6 je 10 s');
+  } finally {
+    A.close(); B.close(); await b1.close(); await b2.close();
+  }
+});
