@@ -14,8 +14,8 @@ const ART = {
 export function homeHTML({ solo = false } = {}) {
   return HOME_ORDER.map((id) => {
     const g = GAMES[id];
-    const off = !g.ready || (solo && id !== 'wizard');
-    const note = !g.ready ? 'Kommt bald' : solo && id !== 'wizard' ? 'Nur online' : `${g.min} bis ${g.max} Spieler`;
+    const off = !g.ready;
+    const note = !g.ready ? 'Kommt bald' : solo ? (g.bots ? 'Gegen Computer' : 'Mit Testspielern') : `${g.min} bis ${g.max} Spieler`;
     return `<button type="button" class="tile t-${id}" data-game="${id}" ${off ? 'disabled' : ''}>
       <svg viewBox="0 0 120 100" aria-hidden="true">${ART[id]}</svg><b>${esc(g.name)}</b><small>${note}</small></button>`;
   }).join('');

@@ -17,9 +17,10 @@ await A.fill('#nameInput','Anna'); await A.click('#createBtn'); await A.waitForT
 const code=(await A.textContent('#roomCode')).trim(); console.log('code',code);
 await B.goto(base+'#'+code); await B.reload(); await B.waitForTimeout(800); await B.screenshot({path:S+'/join.png'});
 await B.fill('#nameInput','Ben'); console.log('B code',await B.inputValue('#codeInput')); await B.click('#joinBtn'); await B.waitForTimeout(2500);
+if(GAME==='meme'){const C=await mk('C');await C.goto(base+'#'+code);await C.reload();await C.fill('#nameInput','Cleo');await C.click('#joinBtn');await C.waitForTimeout(1500);}
 if(GAME==='wizard'||GAME==='uno'){await A.click('#addBotBtn');await A.waitForTimeout(300);await A.screenshot({path:S+'/levels.png'});await A.click('[data-pick="allwissend"]');await A.waitForTimeout(500);}
 await A.waitForTimeout(500);await A.screenshot({path:S+'/lobbyA.png'});await B.screenshot({path:S+'/lobbyB.png'});
-await A.click('#startBtn'); await A.waitForTimeout(6000); await A.screenshot({path:S+'/gameA.png'});await B.screenshot({path:S+'/gameB.png'});
+await A.click('#startBtn'); await A.waitForTimeout(Number(process.env.WAIT||6000)); await A.screenshot({path:S+'/gameA.png'});await B.screenshot({path:S+'/gameB.png'});
 if(process.env.PLAY){
  const auto=(p)=>p.evaluate(()=>{setInterval(()=>{const q=(x)=>[...document.querySelectorAll(x)].filter(e=>!e.disabled&&e.offsetParent);
   const sheet=q('#overlay [data-close]')[0]; if(sheet){sheet.click();return;}

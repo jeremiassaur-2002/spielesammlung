@@ -456,11 +456,11 @@ function renderLobby() {
   if (!room) return;
   $('#roomCode').textContent = room.code;
   const conn = room.pool ? room.pool.connectedCount() : 0;
-  $('#lobbyConn').innerHTML = SOLO ? '<span class="dot"></span>Ohne Server: Mitspieler sind Computer'
+  const game = gameOf(room.gameId);
+  $('#lobbyConn').innerHTML = SOLO ? '<span class="dot"></span>Ohne Netz: Mitspieler sind ' + (game.bots ? 'Computer' : 'simuliert')
     : conn ? `<span class="dot"></span>Verbunden (${conn} von ${room.urls.length} Servern)` : '<span class="dot off"></span>Verbinde …';
   const lob = room.lobby;
   const admin = room.isAdmin;
-  const game = gameOf(room.gameId);
   const wizard = game.id === 'wizard';
   $('#lobbyGame').innerHTML = `Spiel: <b>${esc(game.name)}</b>${admin ? ' <button type="button" class="linkbtn" id="switchBtn">Wechseln</button>' : ''}`;
   if ($('#switchBtn')) $('#switchBtn').addEventListener('click', openSwitch);
@@ -495,7 +495,7 @@ function renderLobby() {
   else if (room.match && room.match.mySeat === null) note = 'In diesem Raum läuft schon ein Spiel ohne dich.';
   else if (room.match) note = 'Die Partie wird geladen. Dafür muss der Spielleiter da sein.';
   else if (!game.ready) note = game.name + ' kommt bald.';
-  else if (admin) note = SOLO && !game.bots ? 'Testfassung: Drei simulierte Mitspieler spielen mit.' : count < min ? (SOLO ? 'Nimm noch Computer dazu.' : need + (game.bots ? 'Lade Freunde ein oder nimm Computer dazu.' : 'Lade Freunde ein.')) : count > game.max ? `Höchstens ${game.max} Spieler: Die ersten ${game.max} spielen mit.` : 'Alle da? Dann los.';
+  else if (admin) note = SOLO && !game.bots ? 'Drei simulierte Mitspieler spielen mit.' : count < min ? (SOLO ? 'Nimm noch Computer dazu.' : need + (game.bots ? 'Lade Freunde ein oder nimm Computer dazu.' : 'Lade Freunde ein.')) : count > game.max ? `Höchstens ${game.max} Spieler: Die ersten ${game.max} spielen mit.` : 'Alle da? Dann los.';
   else note = leader ? 'Warte, bis ' + leader.name + ' das Spiel startet.' : 'Verbinde …';
   $('#lobbyNote').textContent = note;
   const canBot = admin && game.bots && lob.length < game.max;
