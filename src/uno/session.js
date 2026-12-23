@@ -232,7 +232,8 @@ export class Host {
     // Menschen brauchen Zeit zum Eingreifen: UNO erwischen, Ansagen anzweifeln, dazwischenwerfen.
     if (s.phase === 'claim') ms = this.humanCan((x) => x !== s.claim.seat && x !== believer(s) && inPlay(s, x)) ? 4200 : 1300;
     if (s.open !== null && this.humanCan((x) => legalFor(s, x).catch === s.open || legalFor(s, x).uno)) ms = Math.max(ms, 2800);
-    if (s.cfg.jump && this.humanCan((x) => legalFor(s, x).jump.length > 0)) ms = Math.max(ms, 2000);
+    // Immer gleich lang, sonst verriete die Pause, dass jemand die passende Karte hat.
+    if (s.cfg.jump && this.humanCan((x) => inPlay(s, x))) ms = Math.max(ms, 1700);
     if (quick < Infinity) ms = Math.max(ms, quick + 300);
     // Sind nur noch Computer im Spiel, geht es zügig zu Ende.
     if (!this.humanCan((x) => inPlay(s, x))) ms *= 0.45;

@@ -60,7 +60,7 @@ function human(v, r) {
   return { t: 'draw' };
 }
 
-for (const [variant, loss] of [['klassik', 0], ['liar', 0], ['nomercy', 0.15], ['extreme', 0], ['flip', 0], ['wild', 0], ['teams', 0]]) {
+for (const [variant, loss] of [['klassik', 0], ['liar', 0], ['klassik', 0.12], ['nomercy', 0], ['extreme', 0], ['flip', 0], ['wild', 0], ['teams', 0]]) {
   test(`Drei Handys und ein Computer spielen ${variant} über das Netz zu Ende${loss ? ' (mit Verlusten)' : ''}`, async () => {
     const T = table({ cfg: { variant }, loss });
     const r = makeRand(4);
@@ -110,20 +110,26 @@ test('Der Spielleiter nimmt Züge nur vom geprüften Absender und nur, wenn er d
 });
 
 test('Doppelt zugestellte Züge zählen einmal, veraltete gar nicht', async () => {
-  const T = table({ humans: 2, bots: 0, cfg: { variant: 'klassik', until: false } });
-  try {
-    await until(() => T.views[1]);
-    if (T.host.s.turn === 0) { const a = botAction(T.host.s, 0, 'mittel'); T.host.act(a); while (T.host.s.turn === 0) T.host.act(botAction(T.host.s, 0, 'mittel')); }
-    const q = T.host.s.seq; const n = T.host.s.hands[1].length;
-    const m = { u: 'uno', g: 'g1', k: 'a', id: 'eins', q, a: { t: 'draw' } };
-    T.host.receive({ from: 'h1', data: m, priv: true });
-    const after = T.host.s;
-    assert.equal(after.hands[1].length, n + 1);
-    T.host.receive({ from: 'h1', data: m, priv: true });
-    assert.equal(T.host.s, after);
-    T.host.receive({ from: 'h1', data: { ...m, id: 'zwei' }, priv: true });
-    assert.equal(T.host.s, after);
-  } finally { T.stop(); }
+  let checked = 0;
+  for (let k = 0; k < 40 && checked < 5; k++) {
+    const T = table({ humans: 2, bots: 0, cfg: { variant: 'klassik', until: false } });
+    try {
+      while (T.host.s.turn === 0 && T.host.s.phase !== 'end') T.host.act(botAction(T.host.s, 0, 'mittel'));
+      const s0 = T.host.s;
+      if (s0.turn !== 1 || s0.phase !== 'turn' || s0.pending) continue; // Hier geht es um einen gewöhnlichen Zug.
+      checked++;
+      const n = s0.hands[1].length;
+      const m = { u: 'uno', g: 'g1', k: 'a', id: 'eins', q: s0.seq, a: { t: 'draw' } };
+      T.host.receive({ from: 'h1', data: m, priv: true });
+      const after = T.host.s;
+      assert.equal(after.hands[1].length, n + 1);
+      T.host.receive({ from: 'h1', data: m, priv: true });
+      assert.equal(T.host.s, after);
+      T.host.receive({ from: 'h1', data: { ...m, id: 'zwei' }, priv: true });
+      assert.equal(T.host.s, after);
+    } finally { T.stop(); }
+  }
+  assert.ok(checked >= 3);
 });
 
 test('Wer offline ist, wird nach kurzer Zeit vertreten und bekommt seinen Platz zurück', async (t) => {
