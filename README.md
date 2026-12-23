@@ -129,7 +129,7 @@ verteilen), die eigene Simulation ohne Blick in fremde Karten und in Extreme meh
 
 - **Kein eigener Server.** Die Handys schicken sich ihre Züge über öffentliche MQTT-Broker (WebSocket).
   Alle Nachrichten sind mit einem Schlüssel aus dem Raum-Code verschlüsselt (PBKDF2 mit 600.000 Runden, AES-GCM);
-  wer den Code nicht kennt, kann praktisch nichts mitlesen.
+  wer den Code nicht kennt, müsste ihn mit viel Rechenaufwand erraten. Karten blieben selbst dann verborgen.
 - **Nur das Handy des Spielleiters kennt alle Karten.** Er mischt mit einem geheimen Startwert und prüft jeden Zug.
   Jedes andere Handy bekommt nur seine eigene Sicht: fremde Karten, Stapel und geheime Ansagen fehlen darin und
   lassen sich auch mit Entwicklerwerkzeugen nicht finden. Diese Sicht ist mit einem Schlüssel je Gerätepaar
