@@ -32,5 +32,6 @@ Deutsch und Englisch, wie viel selbst getippt wird, Bildquellen, Ziel, Zeit und 
 
 ## Was der Schutz leistet
 Die Karten der anderen kennt nur das Handy des Spielleiters. An alle geht nur, was alle sehen dürfen, die eigene Hand geht
-verschlüsselt an ein Gerät. Getippte Sprüche und Namen werden immer als Text angezeigt. Nicht verhindert wird, dass jemand
-im Raum mit veränderter App die Partie stört, zum Beispiel sich als Führender ausgibt. Dann werden neue Karten verteilt.
+verschlüsselt an ein Gerät. Getippte Sprüche und Namen werden immer als Text angezeigt. Wer sich mit veränderter App als
+Führender ausgibt, dem folgt niemand: Es zählt, was der Spielleiter des Raums sagt, und er richtet sich nach der Mehrheit.
+Tun sich mehrere zusammen, können sie die Partie weiterhin stören, aber keine fremden Karten sehen.

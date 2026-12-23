@@ -1,6 +1,8 @@
 // Runde: Sicht eines Handys auf die Partie. Empfängt Stand und eigene Hand, schickt Wünsche, bis sie beantwortet sind,
 // und übernimmt die Führung, wenn dieses Handy Spielleiter ist und niemand sonst führt.
 // Reihenfolge der Stände: erst die Amtszeit (ep), dann die Kennung des Führenden (h), dann die Nummer (n).
+// Eine höhere Amtszeit kann jeder behaupten. Deshalb gilt sie nur vom Spielleiter des Raums, vom bisher Führenden oder
+// wenn der Spielleiter des Raums ihm selbst folgt; der Führende selbst fragt die anderen, wem sie folgen, und die Mehrheit entscheidet.
 import { neu, retten } from './engine.js';
 import { karten } from './sprueche.js';
 import { Leiter } from './host.js';
@@ -9,6 +11,7 @@ import { randomUint32 } from '../net.js';
 
 export const ZEITEN = { puls: 2500, wieder: 1200, aufgeben: 20000, stille: 9000, melde: 2500, meldeLang: 7000, takt: 500, weg: 8000, frag: 600, sekunde: 1000, gnade: 1500 };
 const zufall = () => randomUint32() / 4294967296;
+const SPRUNG = 1000; // so viele Amtszeiten auf einmal glaubt niemand
 const amt = (a, b) => a.ep - b.ep || (a.h < b.h ? -1 : a.h > b.h ? 1 : 0);
 const obj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 
@@ -26,7 +29,10 @@ export class Runde {
     this.gebucht = 0;
     this.leiter = null;
     this.anwaerter = null;
+    this.zweifel = null; // jemand anderes behauptet zu führen: Rückfrage läuft
     this.lebt = 0;
+    this.seit = Date.now();
+    this.segen = null;   // wem der Spielleiter des Raums folgt, wenn er nicht selbst führt
     this.gefragt = 0;
     this.schlange = [];
     this.nr = Date.now();
@@ -106,6 +112,13 @@ export class Runde {
         break;
       }
       case 'frag': if (this.leiter) this.leiter.sendeAn(from); break;
+      case 'wem': if (priv) this.schicke(from, { m: 'folge', ep: this.ep, h: this.h }); break;
+      case 'folge':
+        if (!priv || !this.ids.has(data.h) || !Number.isSafeInteger(data.ep)) break;
+        if (!this.leiter) { if (from === this.getHost()) this.segen = data.h; break; }
+        if (this.zweifel) this.zweifel.antworten.set(from, data.h);
+        else if (data.h !== this.me && amt(data, this.leiter) > 0) this.zweifle(data.h, data.ep);
+        break;
       case 'tu': if (priv && this.leiter && obj(data.a)) this.leiter.wunsch(from, data); break;
       case 'melde':
         if (this.leiter) this.leiter.sendeAn(from);
@@ -119,18 +132,73 @@ export class Runde {
 
   vomFuehrenden(from, d) {
     if (d.h !== from || !Number.isSafeInteger(d.ep) || !Number.isSafeInteger(d.n) || d.ep < 1) return;
+    const admin = this.getHost();
+    if (from !== admin && this.stand && d.ep > this.ep + SPRUNG) return;
     if (this.leiter) {
       if (amt(d, this.leiter) <= 0) { this.leiter.sendeAn(from); return; }
-      this.leiter = null; // jemand führt mit neuerer Amtszeit: wieder einfacher Mitspieler
-    } else if (this.stand && amt(d, this) > 0 && from !== this.getHost() && Date.now() - this.lebt < this.z.stille && this.h !== this.me) {
-      return; // ein lebender Führender wird nur vom Spielleiter des Raums abgelöst
+      if (from !== admin) { this.zweifle(from, d.ep); return; }
+      this.leiter = null; // der Spielleiter des Raums führt mit neuerer Amtszeit: wieder einfacher Mitspieler
+      this.zweifel = null;
+    } else if (this.anwaerter && from !== this.h) {
+      // Wer gerade antreten will, hört erst alle an und folgt dann der Mehrheit (siehe antreten).
+      if (d.m === 'stand') this.anwaerter.meldungen.set(from, { ep: d.ep, h: from, n: d.n, s: pruefeStand(d.s, this.ids, this.cfg), roh: d, hand: this.anwaerter.meldungen.get(from)?.hand || null });
+      else this.frage(from);
+      return;
+    } else if (from !== admin && from !== this.h && amt(d, this) > 0) {
+      if (admin === this.me) return; // dann trete ich selbst an, siehe takt
+      if (this.segen !== from && Date.now() - (this.lebt || this.seit) < this.z.stille * 3) {
+        this.frage(admin, 'wem'); // folgt der Spielleiter des Raums ihm, folge ich auch
+        return;
+      }
     }
-    if (amt(d, this) < 0) return;
+    if (amt(d, this) < 0) {
+      if (from === admin) this.schicke(from, { m: 'folge', ep: this.ep, h: this.h });
+      return;
+    }
     this.lebt = Date.now();
     this.anwaerter = null;
     if (d.m === 'stand' && obj(d.s) && obj(d.hv)) this.nimmStand(d);
     if (amt(d, this) > 0 || d.n > this.n || !this.handFrisch) this.frage(from);
     this.schiebe();
+  }
+
+  andere(ohne = null) { return this.roster.filter((p) => p.id !== this.me && p.id !== ohne && !p.bot && this.room.isOnline(p.id)).map((p) => p.id); }
+
+  // Ich führe, aber jemand behauptet dasselbe mit neuerer Amtszeit. War ich weg, folgen ihm die anderen: Dann gebe ich ab.
+  // Folgen sie weiter mir, setze ich mich mit einer noch neueren Amtszeit durch.
+  zweifle(wer, ep) {
+    if (this.zweifel || ep > this.leiter.ep + SPRUNG) return;
+    this.zweifel = { wer, ep, seit: Date.now(), gesendet: 0, antworten: new Map() };
+    this.klaere();
+  }
+
+  klaere() {
+    const { wer, ep, seit, gesendet, antworten } = this.zweifel;
+    const jetzt = Date.now();
+    const andere = this.andere(wer);
+    if (!andere.every((id) => antworten.has(id)) && jetzt - seit < this.z.melde) {
+      if (jetzt - gesendet < this.z.melde / 4) return;
+      this.zweifel.gesendet = jetzt;
+      for (const id of andere) if (!antworten.has(id)) this.schicke(id, { m: 'wem' });
+      return;
+    }
+    this.zweifel = null;
+    const zahl = (h) => [...antworten.values()].filter((x) => x === h).length;
+    if (zahl(wer) > zahl(this.me) || (!zahl(wer) && !zahl(this.me))) {
+      this.leiter = null;
+      this.folge(wer, ep);
+      this.frage(wer);
+    } else {
+      this.leiter.ep = Math.max(this.leiter.ep, ep) + 1;
+      this.leiter.haende = {}; // alle Hände noch einmal schicken, sie gehören zur neuen Amtszeit
+      this.leiter.veroeffentliche();
+    }
+  }
+
+  folge(wer, ep) {
+    this.ep = ep; this.h = wer; this.n = 0; this.hv = {};
+    this.lebt = Date.now();
+    this.melde('update');
   }
 
   nimmStand(d) {
@@ -155,11 +223,11 @@ export class Runde {
     this.melde('update');
   }
 
-  frage(id) {
+  frage(id, m = 'frag') {
     const jetzt = Date.now();
     if (jetzt - this.gefragt < this.z.frag) return;
     this.gefragt = jetzt;
-    this.schicke(id, { m: 'frag' });
+    this.schicke(id, { m });
   }
 
   // Gewonnene Bilder mitschreiben: für die Siegertafel nach einem Wechsel des Führenden.
@@ -176,7 +244,7 @@ export class Runde {
   // ---------- Führung ----------
   takt() {
     if (this.zuGemacht) return;
-    if (this.leiter) { this.leiter.takt(); return; }
+    if (this.leiter) { if (this.zweifel) this.klaere(); if (this.leiter) this.leiter.takt(); return; }
     this.schiebe();
     if (this.getHost() !== this.me) { this.anwaerter = null; return; }
     const jetzt = Date.now();
@@ -185,7 +253,7 @@ export class Runde {
       this.anwaerter = { seit: jetzt, gesendet: 0, meldungen: new Map() };
     }
     const w = this.anwaerter;
-    const andere = this.roster.filter((p) => p.id !== this.me && !p.bot && this.room.isOnline(p.id)).map((p) => p.id);
+    const andere = this.andere();
     // Läuft schon eine Partie, länger warten: Wer sich nicht meldet, bekäme sonst neue Karten.
     const laeuft = !!this.stand || [...w.meldungen.values()].some((d) => obj(d.s));
     if (andere.every((id) => w.meldungen.has(id)) || jetzt - w.seit >= (laeuft ? this.z.meldeLang : this.z.melde)) { this.antreten(w.meldungen); return; }
@@ -195,18 +263,32 @@ export class Runde {
     }
   }
 
-  // Führung übernehmen: eigener gesicherter Stand, sonst aus den Meldungen gerettet, sonst eine neue Partie.
+  // Führung übernehmen. Alle Meldungen (und was dieses Handy selbst weiß) stimmen ab, welche Amtszeit gilt. Führt deren
+  // Führender noch, folge ich ihm. Sonst weiter mit dem eigenen gesicherten Stand, mit einem geretteten oder ganz neu.
   antreten(meldungen) {
     this.anwaerter = null;
-    const staende = [...meldungen.values()].filter((d) => obj(d.s) && Number.isSafeInteger(d.ep) && d.ep > 0 && this.ids.has(d.h) && Number.isSafeInteger(d.n));
-    if (this.stand) staende.push({ ep: this.ep, h: this.h, n: this.n, s: this.stand });
-    staende.sort((a, b) => amt(b, a) || b.n - a.n);
-    const best = staende[0] || null;
     let alt = null;
     try { alt = this.speicher.lesen(); } catch { alt = null; }
+    if (!alt || !obj(alt.S) || !Number.isSafeInteger(alt.ep)) alt = null;
+    const stimmen = [...meldungen.values()].filter((d) => Number.isSafeInteger(d.ep) && d.ep > 0 && this.ids.has(d.h) && Number.isSafeInteger(d.n));
+    const eigen = [alt && { ep: alt.ep, h: this.me, n: alt.n, s: null }, this.stand && { ep: this.ep, h: this.h, n: this.n, s: this.stand }].filter(Boolean).sort((a, b) => amt(b, a))[0];
+    if (eigen) stimmen.push(eigen);
+    const gruppen = new Map();
+    for (const d of stimmen) { const k = d.ep + ' ' + d.h; if (!gruppen.has(k)) gruppen.set(k, []); gruppen.get(k).push(d); }
+    const gilt = [...gruppen.values()].sort((a, b) => b.length - a.length || amt(b[0], a[0]))[0] || null;
+    const fuehrt = gilt && gilt[0].h !== this.me && meldungen.get(gilt[0].h);
+    if (fuehrt && fuehrt.h === gilt[0].h && fuehrt.ep === gilt[0].ep && fuehrt.roh) {
+      this.folge(fuehrt.h, fuehrt.ep);
+      if (obj(fuehrt.roh.hv)) this.nimmStand(fuehrt.roh);
+      this.frage(fuehrt.h);
+      return;
+    }
+    // Der neueste Stand der geltenden Amtszeit. Ab drei Meldungen zählt der zweitneueste, einer allein kann nichts erfinden.
+    const staende = (gilt || []).filter((d) => d.s).sort((a, b) => b.n - a.n);
+    const best = staende[staende.length > 2 ? 1 : 0] || null;
     let S;
     let letzte = {};
-    if (alt && obj(alt.S) && (!best || amt(alt, best) >= 0)) {
+    if (alt && (!best || (alt.ep === best.ep && best.h === this.me))) {
       S = alt.S;
       letzte = alt.letzte || {};
     } else if (best) {

@@ -168,6 +168,9 @@ test('der Spielleiter fällt aus: der nächste übernimmt, der alte kommt als Mi
   await bis(() => !t.r.g0.istLeiter && gleichauf(t), 'g0 zurück');
   assert.equal(t.r.g0.fuehrer, 'g1');
   await bis(() => t.r.g1.stand.weg.length === 0, 'g0 wieder dabei');
+  t.r.g3.close();
+  t.r.g3 = t.start('g3'); // folgt g1, obwohl der Raum g0 als Spielleiter sieht
+  await bis(() => gleichauf(t) && t.r.g3.fuehrer === 'g1', 'g3 neu geladen');
   await spieleRunde(t);
   assert.deepEqual(await t.r.g0.tu({ t: 'weiter' }), { ok: true }, 'der Spielleiter des Raums darf Weiter drücken');
   t.zu();
@@ -251,5 +254,73 @@ test('fremde Partie, Müll und fremde Absender werden ignoriert', async () => {
   assert.equal(t.r.g1.n, n);
   assert.equal(t.r.g1.fuehrer, 'g0');
   assert.ok(!t.r.g1.hand.karten.includes('x'));
+  t.zu();
+});
+
+// Ein Mitspieler (g2) gibt sich dauernd als Führender aus, mit hoher Amtszeit und erfundenen Punkten.
+function faelscher(t) {
+  const luege = () => {
+    const s = { ...JSON.parse(JSON.stringify(t.r.g2.stand)), runde: 77, punkte: { g0: 0, g1: 0, g2: 4, g3: 0 } };
+    const ep = Math.max(...t.alle().map((x) => x.ep)) + 40;
+    for (const m of ['stand', 'puls']) t.r.g2.room.sendGame({ g: 'spiel1', m, ep, h: 'g2', n: 9999, s, hv: {}, rest: null });
+    for (const id of ['g0', 'g1', 'g3']) t.r.g2.room.sendTo(id, { g: 'spiel1', m: 'meldung', ep, h: 'g2', n: 9999, s, hand: null });
+    for (const id of ['g0', 'g1', 'g3']) t.r.g2.room.sendTo(id, { g: 'spiel1', m: 'folge', ep, h: 'g2' });
+  };
+  const uhr = setInterval(luege, 25);
+  offen.push({ close: () => clearInterval(uhr) });
+  return () => clearInterval(uhr);
+}
+
+test('wer sich als Führender ausgibt, bringt die Partie nicht aus dem Tritt', async () => {
+  const t = tisch(4);
+  await spieleRunde(t);
+  const punkte = JSON.stringify(t.r.g1.stand.punkte);
+  const karten = [...t.r.g3.hand.karten];
+  const halt = faelscher(t);
+  for (let i = 0; i < 60; i++) { await warte(10); for (const id of ['g0', 'g1', 'g3']) assert.equal(t.r[id].stand.runde, 1, id); }
+  halt();
+  await bis(() => t.r.g0.istLeiter && gleichauf(t), 'wieder ruhig');
+  assert.equal(t.r.g1.fuehrer, 'g0');
+  assert.equal(JSON.stringify(t.r.g1.stand.punkte), punkte);
+  assert.deepEqual(t.r.g3.hand.karten, karten);
+  assert.deepEqual(await t.r.g0.tu({ t: 'weiter' }), { ok: true });
+  await bis(() => gleichauf(t) && t.r.g3.stand.runde === 2, 'Runde 2');
+  t.zu();
+});
+
+test('auch beim Wechsel und beim Neuladen des Spielleiters setzt sich der Fälscher nicht durch', async () => {
+  const t = tisch(4);
+  await spieleRunde(t);
+  const punkte = JSON.stringify(t.r.g1.stand.punkte);
+  let halt = faelscher(t);
+  t.r.g0.close();
+  t.r.g0 = t.start('g0');
+  await bis(() => t.r.g0.istLeiter, 'g0 führt nach dem Neuladen weiter');
+  assert.equal(JSON.stringify(t.r.g0.stand.punkte), punkte);
+  await warte(200);
+  halt();
+  await bis(() => t.r.g0.istLeiter && gleichauf(t), 'ruhig nach Neuladen');
+  assert.equal(JSON.stringify(t.r.g3.stand.punkte), punkte);
+  halt = faelscher(t);
+  t.netz.online.delete('g0');
+  t.netz.admin = 'g1';
+  await bis(() => t.r.g1.istLeiter && t.r.g3.fuehrer === 'g1', 'g1 übernimmt');
+  halt();
+  await bis(() => gleichauf(t, ['g1', 'g2', 'g3']), 'ruhig nach Übernahme');
+  assert.equal(JSON.stringify(t.r.g3.stand.punkte), punkte);
+  assert.equal(t.r.g3.stand.runde, 1);
+  t.zu();
+});
+
+test('lädt ein Mitspieler neu, während der Fälscher sendet, folgt er am Ende dem echten Spielleiter', async () => {
+  const t = tisch(5);
+  await spieleRunde(t);
+  const halt = faelscher(t);
+  t.r.g3.close();
+  t.r.g3 = t.start('g3');
+  await warte(300);
+  halt();
+  await bis(() => t.r.g0.istLeiter && gleichauf(t), 'alle bei g0');
+  assert.equal(t.r.g3.stand.runde, 1);
   t.zu();
 });
