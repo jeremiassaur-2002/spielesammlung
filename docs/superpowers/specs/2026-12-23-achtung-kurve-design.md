@@ -30,15 +30,16 @@ Computergegner, KI-Modelle, mehrere Spieler an einem Gerät. Verdeckte Informati
 ## Ansätze für das Zusammenspiel
 1. *Ein Handy rechnet alles.* Einfach, aber jede Lenkung der anderen kommt um einen Hin- und Rückweg zu spät.
 2. *Alle rechnen im Gleichtakt.* Alle warten auf das langsamste Handy.
-3. *Gewählt: Jedes Handy rechnet die eigene Linie* und schickt ihren Verlauf. Die eigene Lenkung wirkt sofort,
-   man scheidet nur an Linien aus, die man sieht. Das Handy des Spielleiters ist Schiedsrichter: Runden, Punkte,
-   Powerups und wer eins zuerst hatte.
+3. *Gewählt: Jedes Handy rechnet die eigene Linie, das Handy des Spielleiters rechnet sie nach.* Die eigene
+   Lenkung wirkt sofort. Der Spielleiter prüft jeden Schritt, führt Runden, Punkte und Powerups und gibt nur
+   Geprüftes an die anderen weiter.
 
 ## Aufbau (`src/kurve/`)
 | Datei | Aufgabe |
 |---|---|
 | `rules.js` | Maße, Powerups, Wirkungen, Schritt der eigenen Linie, Linienspeicher mit Berührungstest |
 | `referee.js` | Schiedsrichter: Startplätze, Runden, Punkte, Powerups |
+| `guard.js` | Prüfer beim Spielleiter: rechnet jede fremde Linie nach |
 | `session.js` | Zustand eines Handys, Pakete bauen und verarbeiten, fremde Linien abspielen |
 | `check.js` | Eingangskontrolle für alles, was andere Handys schicken |
 | `link.js` | WebRTC-Verbindungen, Ersatzweg über den Raum |
@@ -49,6 +50,7 @@ Computergegner, KI-Modelle, mehrere Spieler an einem Gerät. Verdeckte Informati
 | `main.js` | Einstieg für die App (`mount`, `unmount`, `settings`) |
 
 ## Pakete
+Die Verbindung ist ein Stern: Mitspieler reden nur mit dem Spielleiter, er schickt allen die geprüften Linien.
 Verluste sind erlaubt. Jedes Paket nennt, wie weit man die Linie des Empfängers schon hat; der Absender schickt
 alles danach noch einmal. Der Stand des Schiedsrichters (Runde, Punkte, Powerups, Wirkungen) geht als Ganzes
 mit, bis der Empfänger ihn bestätigt hat. So heilt jeder Verlust von selbst, und ein neu geladenes Handy holt
@@ -63,11 +65,46 @@ beliebige Nachrichten schicken.
 | Gefahr | Schutz |
 |---|---|
 | Fremder Text landet als HTML im Bildschirm | `check.js` baut jedes Paket neu auf, nur Zahlen in Grenzen und bekannte Powerups. Namen werden beim Anzeigen entschärft. |
-| Gefälschter Spielstand | Angenommen wird er nur vom Spielleiter. Wer neu lädt oder die Leitung nach einem Ausfall zurückbekommt, darf ihn kurz von anderen holen. |
+| Gefälschter Spielstand | Mitspieler nehmen ihn nur vom Spielleiter an. Der Spielleiter speichert ihn selbst und liest ihn nach einem Neuladen vom eigenen Gerät. War er länger weg und wurde vertreten, müssen zwei Handys denselben neueren Stand melden. |
+| Sich zum Spielleiter machen | Schiedsrichter bleibt das Gerät, das die Partie gestartet hat, solange es verbunden ist. |
+| Umgebaute App fährt durch Linien, zu schnell, mit erfundenen Lücken … | Der Prüfer rechnet nach und stoppt sie, siehe unten. |
+| Einem Mitspieler falsche Linien vorsetzen | Linien kommen nur vom Spielleiter, also geprüft und für alle gleich. Nach dem Ausscheiden wird nichts mehr angenommen. |
 | Powerup aus der Ferne beanspruchen | Der Schiedsrichter prüft, ob die Linie dort war. |
 | Handy überlasten (riesige Listen, Striche quer übers Feld) | Obergrenzen für Pakete, Listen, Rundendauer und Strichlänge; Angebote für neue Verbindungen werden gebremst. |
 | Mitlesen der direkten Verbindung | WebRTC verschlüsselt immer (DTLS). Der Aufbau läuft über `sendTo`, nur für das Zielgerät lesbar. |
-| IP-Adresse | Direkte Verbindungen zeigen Mitspielern und den STUN-Servern (Google, Cloudflare) die IP-Adresse. Der Warteraum nennt die Verbindungsart, der Spielleiter kann auf „Über Vermittler“ stellen. |
+| IP-Adresse | Direkte Verbindungen bestehen nur mit dem Spielleiter. Er sieht die IP-Adressen der Mitspieler und sie seine; dazu die STUN-Server (Google, Cloudflare). Der Warteraum nennt die Verbindungsart, der Spielleiter kann auf „Über Vermittler“ stellen. |
 
-**Grenze:** Jedes Handy meldet die eigene Linie und den eigenen Crash. Wer die App umbaut, könnte also weiterfahren,
-obwohl er eine Linie berührt hat. Das zu prüfen hieße, dass wieder ein Handy für alle rechnet (Ansatz 1).
+## Der Prüfer (`guard.js`)
+Jeder darf den Quelltext klonen und umbauen. Deshalb zählt nicht, was ein Handy behauptet, sondern was der
+Spielleiter nachrechnet. Geprüft wird jeder gemeldete Schritt:
+
+| Was | Wie |
+|---|---|
+| Tempo, Sprünge | Schrittlänge muss zu den Powerups passen, die gerade wirken können. |
+| Lenkung | Drehung über 12 Schritte höchstens so groß wie erlaubt. |
+| Liniendicke, Lücken | Lücken folgen aus einem Startwert je Runde (`S.sd`), den der Spielleiter vorgibt. Eine Lücke außer der Reihe gilt nicht, die Berührung zählt trotzdem. |
+| Crash | Dieselben Fühler wie beim Fahrer, gegen alle Linien und die Wand. |
+| Zeit | Höchstens 1 Sekunde voraus, höchstens 4 Sekunden zurück. |
+| Powerups | Nur, wer nach dem Erscheinen wirklich dort war. „Platz tauschen“ muss ausgeführt werden. |
+
+Wer auffällt, ist raus. Sein letzter gültiger Schritt steht im Spielstand (`S.dt`), alle Handys kürzen die Linie
+dorthin. Der Grund (`S.why`) steht am Rundenende bei allen.
+
+**Fair bei schlechter Leitung.** Im Zweifel gilt es für den Fahrer:
+- Punkte sind auf Zehntel gerundet. Eine Berührung zählt nur, wenn sie auch mit dem größten Rundungsfehler sicher ist.
+- Linien, die jünger als etwa 0,7 Sekunden sind, muss niemand gesehen haben. Bis 1,5 Sekunden gibt es einmal in
+  20 Sekunden Nachsicht. Gemessen wird am üblichen Rückstand des Handys, nicht an dem, was es behauptet.
+- Wirkungen dürfen bis 1,5 Sekunden später anfangen und 1 Sekunde nachlaufen.
+- Einzelne unpassende Schritte kosten nichts, erst 30 davon.
+- Nach einem Ruckler holt ein Handy die verlorene Zeit mit 10 % mehr Tempo auf.
+
+Gemessen in `tests/kurve-guard.test.js` und mit einer größeren Reihe simulierter Runden (Verlust, Verzögerung bis
+0,4 s, Aussetzer von 1 s, Ruckler von 0,7 s).
+
+**Was offen bleibt**
+- Das Handy des Spielleiters wird von niemandem geprüft. Wer es umbaut, kann alles bestimmen. Dagegen hilft nur
+  ein eigener Server oder ein Spielleiter, dem alle vertrauen.
+- Automatisches Lenken: Eine App, die selbst gut lenkt, hält alle Regeln ein und ist nicht zu unterscheiden.
+- Die Nachsicht lässt sich ausnutzen: ganz frische Linien durchfahren (rund 0,7 Sekunden hinter einem Kopf),
+  „Einfrieren“ und den Anfang schlechter Wirkungen mit angeblicher Verzögerung überspringen, „Umkehren“ von der
+  App ausgleichen lassen, kommende Lücken anzeigen.
