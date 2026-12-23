@@ -51,6 +51,7 @@ export class RoomClient {
     this.store = keepInMemory(o.store);
     // Testfassung ohne Netz: Spiele ohne Computergegner starten auch allein und bringen Testspieler selbst mit.
     this.solo = !!o.solo;
+    this.makePool = o.makePool || ((x) => new BrokerPool(x)); // die Testfassung bringt ihre eigene Verbindung mit
     this.localGame = o.game || null;
     this.gameMsg = null;
     this.gcfg = new Map();
@@ -214,7 +215,8 @@ export class RoomClient {
     this.pubs.set(this.deviceId, this.ident.pub);
     const will = { topic: topic + '/p', payload: await this.pack({ k: 'hb', id: this.deviceId, off: true }) };
     if (this.closed) return;
-    this.pool = new BrokerPool({
+    this.pool = this.makePool({
+      scope: topic,
       urls: this.urls, mqttLib: this.lib, clientId: 'zst-' + randomId(5), will,
       onMessage: (t, p) => this.onRaw(t, p),
       onStatus: () => {
@@ -477,7 +479,10 @@ export class RoomClient {
   }
 
   // So viele Mitspieler braucht ein Spiel hier mindestens.
-  minPlayers(g = gameOf(this.gameId)) { return this.solo && !g.bots ? 1 : g.min; }
+  minPlayers(g = gameOf(this.gameId)) { return this.alone && !g.bots ? 1 : g.min; }
+
+  // Testfassung ohne zweites Gerät
+  get alone() { return this.solo && this.lobby.filter((e) => !e.bot && e.online).length <= 1; }
 
   startGame() {
     if (!this.isAdmin) return false;

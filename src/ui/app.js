@@ -8,6 +8,7 @@ import { chipsHTML } from './xview.js';
 import { publicLevelName } from '../levels.js';
 import { levelChipHTML, levelSheetHTML } from './levelview.js';
 import { isSolo, showApkLink } from './mode.js';
+import { PagePool } from '../pagepool.js';
 import { randomId } from '../net.js';
 import { moved, shuffled, versionMismatch } from '../seating.js';
 import { normalizeCfg, cfgChips, EDITIONS } from '../config.js';
@@ -186,6 +187,18 @@ $('#joinBtn').addEventListener('click', () => {
 codeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#joinBtn').click(); });
 // Fassung ohne Server (Seite auf claude.ai): kein Beitreten, keine Einladung, Mitspieler sind Computer.
 const SOLO = isSolo(window);
+let page = null; // Testfassung: Verbindung zu anderen Geräten, die dieselbe Seite offen haben
+let pageReady = Promise.resolve();
+if (SOLO && window.claude && window.claude.use) {
+  pageReady = window.claude.use('room').then((p) => {
+    if (!p) return;
+    page = p;
+    $('.join-row').hidden = false;
+    $('#createBtn').textContent = 'Raum erstellen';
+    $('#soloNote').textContent = 'Testfassung. Mit mehreren Geräten: Öffne diese Seite auch auf dem zweiten Gerät und tritt dort mit dem Code bei.';
+    for (const el of [$('#roomCode'), $('.lobby-label')]) el.hidden = false;
+  }).catch((e) => console.warn(e));
+}
 if (SOLO) {
   $('.join-row').hidden = true;
   $('#soloNote').hidden = false;
@@ -202,6 +215,8 @@ $('#lookBtn').addEventListener('click', () => openLook());
 async function enterRoom(code, game = null) {
   unlockAudio();
   startMsg('');
+  // Testfassung: kurz warten, ob die Seite andere Geräte erreichen kann.
+  if (SOLO && !page) await Promise.race([pageReady, new Promise((r) => { setTimeout(r, 3000); })]);
   closePlugin();
   if (room) { room.close(); room = null; }
   const saved = store.get('room');
@@ -209,7 +224,7 @@ async function enterRoom(code, game = null) {
   store.set('room', { code, joinTs });
   const opts = { code, deviceId, name: store.get('name', 'Gast'), mqttLib: window.mqtt, joinTs, cfg: store.get('cfg', null), store, game, joining: !game && !(saved && saved.code === code) };
   if (testBroker) { opts.brokers = [testBroker]; opts.botDelay = [250, 500]; }
-  if (SOLO) { opts.brokers = []; opts.solo = true; }
+  if (SOLO) { opts.brokers = []; opts.solo = true; if (page) opts.makePool = (o) => new PagePool(page, o.scope, o); }
   // ?ts=0.1 (nur zum Testen): Zugzeit verkürzt
   const ts = Number(params.get('ts'));
   if (ts > 0 && ts < 1) { opts.timerScale = ts; opts.timerGraceMs = 300; table.timerScale = ts; }
@@ -314,7 +329,7 @@ function openArchiveRound(id, round) {
 let versionShown = null;
 // ---------- Reaktionen (Emojis und Text) ----------
 let sayLog = [];
-const sayOn = () => !SOLO && store.get('say', true) !== false;
+const sayOn = () => (!SOLO || !!page) && store.get('say', true) !== false;
 function updateSayBtn() {
   const g = room && room.game;
   $('#sayBtn').hidden = !sayOn() || !g || g.mySeat === null || g.state.phase === 'over';
@@ -361,6 +376,7 @@ function openSay() {
 }
 $('#sayBtn').addEventListener('click', openSay);
 
+const paged = () => !!room && room.pool instanceof PagePool;
 function onUpdate() {
   if (!room) return;
   updateSayBtn();
@@ -414,7 +430,7 @@ function openPlugin(m) {
   const r = room;
   const ctx = {
     room: r, me: deviceId, host: m.host, isHost: m.host === deviceId, gameId: m.gameId, cfg: m.cfg,
-    solo: SOLO,
+    solo: SOLO && m.roster.filter((p) => !p.bot).length === 1,
     roster: m.roster.map((p) => ({ id: p.id, name: p.name, bot: p.bot, ...(p.bot ? { lvl: p.lvl } : {}) })),
     toLobby: () => r.stopGame(), leave: () => confirmLeave(), toast,
     save: (x) => r.saveMatch(x), load: () => r.loadMatch(),
@@ -458,7 +474,7 @@ function renderLobby() {
   $('#roomCode').textContent = room.code;
   const conn = room.pool ? room.pool.connectedCount() : 0;
   const game = gameOf(room.gameId);
-  $('#lobbyConn').innerHTML = SOLO ? '<span class="dot"></span>Ohne Netz: Mitspieler sind ' + (game.bots ? 'Computer' : 'simuliert')
+  $('#lobbyConn').innerHTML = paged() ? '<span class="dot"></span>Testfassung: Geräte mit dieser Seite können beitreten' : SOLO ? '<span class="dot"></span>Ohne Netz: Mitspieler sind ' + (game.bots ? 'Computer' : 'simuliert')
     : conn ? `<span class="dot"></span>Verbunden (${conn} von ${room.urls.length} Servern)` : '<span class="dot off"></span>Verbinde …';
   const lob = room.lobby;
   const admin = room.isAdmin;
@@ -496,7 +512,7 @@ function renderLobby() {
   else if (room.match && room.match.mySeat === null) note = 'In diesem Raum läuft schon ein Spiel ohne dich.';
   else if (room.match) note = 'Die Partie wird geladen. Dafür muss der Spielleiter da sein.';
   else if (!game.ready) note = game.name + ' kommt bald.';
-  else if (admin) note = SOLO && !game.bots ? 'Drei simulierte Mitspieler spielen mit.' : count < min ? (SOLO ? 'Nimm noch Computer dazu.' : need + (game.bots ? 'Lade Freunde ein oder nimm Computer dazu.' : 'Lade Freunde ein.')) : count > game.max ? `Höchstens ${game.max} Spieler: Die ersten ${game.max} spielen mit.` : 'Alle da? Dann los.';
+  else if (admin) note = room.alone && !game.bots ? 'Allein spielen drei simulierte Mitspieler mit.' : count < min ? (SOLO && !page ? 'Nimm noch Computer dazu.' : need + (game.bots ? 'Lade Freunde ein oder nimm Computer dazu.' : 'Lade Freunde ein.')) : count > game.max ? `Höchstens ${game.max} Spieler: Die ersten ${game.max} spielen mit.` : 'Alle da? Dann los.';
   else note = leader ? 'Warte, bis ' + leader.name + ' das Spiel startet.' : 'Verbinde …';
   $('#lobbyNote').textContent = note;
   const canBot = admin && game.bots && lob.length < game.max;
@@ -618,7 +634,7 @@ function openMenu() {
     <button type="button" data-m="look">Aussehen</button>
     <button type="button" data-m="invite">Einladen (Code ${esc(room.code)})</button>
     <button type="button" data-m="sound">Ton: ${soundOn() ? 'an' : 'aus'}</button>
-    ${SOLO ? '' : `<button type="button" data-m="say">Reaktionen: ${sayOn() ? 'an' : 'aus'}</button>`}
+    ${SOLO && !page ? '' : `<button type="button" data-m="say">Reaktionen: ${sayOn() ? 'an' : 'aus'}</button>`}
     ${room.isHost || (room.isAdmin && room.hostGone) ? '<button type="button" data-m="stop">Partie beenden, zurück in den Warteraum</button>' : ''}
     <button type="button" data-m="leave">Spiel verlassen</button></div>
     <button type="button" class="btn" data-close>Zurück zum Tisch</button>`, (sh) => {
