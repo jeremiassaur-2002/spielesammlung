@@ -29,9 +29,11 @@ const CODE_RE = /^[A-HJ-NP-Z2-9]{5}$/;
 const params = new URLSearchParams(location.search);
 // ?p=2 usw.: getrenntes Profil auf demselben Gerät (zum Testen mit zwei Tabs)
 const NS = 'zst' + (/^\w{1,8}$/.test(params.get('p') || '') ? '-' + params.get('p') : '') + '.';
+// In der Testfassung ist jeder Tab ein eigenes Gerät, damit man auch allein mit mehreren Tabs testen kann.
+const box = (k) => (window.ZST_SOLO && !['archive', 'look', 'sound', 'botLvl', 'say'].includes(k) ? sessionStorage : localStorage);
 const store = {
-  get(k, d) { try { const v = localStorage.getItem(NS + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { if (v === null) localStorage.removeItem(NS + k); else localStorage.setItem(NS + k, JSON.stringify(v)); } catch { /* egal */ } },
+  get(k, d) { try { const v = box(k).getItem(NS + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { if (v === null) box(k).removeItem(NS + k); else box(k).setItem(NS + k, JSON.stringify(v)); } catch { /* egal */ } },
 };
 // ?broker= nur für Tests auf dem eigenen Rechner, damit kein Link jemanden auf einen fremden Server lenkt.
 const testBroker = /^ws:\/\/(127\.0\.0\.1|localhost):\d+$/.test(params.get('broker') || '') ? params.get('broker') : null;
