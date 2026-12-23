@@ -1,0 +1,64 @@
+/* Achtung die Kurve: schwarzes Feld, gelber Rand, Tasten in der eigenen Farbe. */
+.g-kurve .kv-root {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  background: #000; color: #fff; font-family: Sarabun, system-ui, sans-serif; overflow: hidden;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.g-kurve .kv-root > * { width: 100%; max-width: 620px; margin-inline: auto; }
+.g-kurve .kv-root [hidden] { display: none; }
+.g-kurve .kv-top { display: grid; grid-template-columns: 104px 1fr 104px; align-items: center; min-height: 58px; padding: 7px 10px; }
+.g-kurve .kv-title { grid-column: 2; text-align: center; line-height: 1.2; }
+.g-kurve .kv-title b { display: block; font-size: 18px; font-weight: 600; }
+.g-kurve .kv-title span { font-size: 14px; color: #ccc; }
+.g-kurve .kv-btn { grid-column: 1; height: 44px; border-radius: 12px; border: 1.5px solid #ff0; background: #000; color: #ff0; font: 600 16px Sarabun, system-ui, sans-serif; cursor: pointer; touch-action: manipulation; }
+.g-kurve .kv-btn[data-a=next] { grid-column: 3; }
+.g-kurve .kv-btn.go { background: #ff0; color: #000; }
+.g-kurve .kv-btn.sure { border-color: #f33; background: #f33; color: #fff; }
+.g-kurve .kv-btn:disabled { opacity: .4; cursor: default; }
+.g-kurve .kv-btn:focus-visible, .g-kurve .kv-card button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.g-kurve .kv-scores { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; padding: 0 16px 6px; font-size: 17px; font-weight: 600; line-height: 1.4; }
+.g-kurve .kv-scores div { display: flex; justify-content: space-between; gap: 8px; }
+.g-kurve .kv-scores span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-kurve .kv-scores .me span::after { content: " (du)"; font-weight: 400; }
+.g-kurve .kv-scores .out { opacity: .45; }
+.g-kurve .kv-field { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; margin-block: 2px; }
+.g-kurve .kv-square { position: relative; }
+.g-kurve .kv-square canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.g-kurve .kv-card {
+  box-sizing: border-box; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(80%, 320px); padding: 14px 16px;
+  background: rgba(0, 0, 0, .78); border: 2px solid #ff0; border-radius: 6px; text-align: center;
+}
+.g-kurve .kv-card b { display: block; font-size: 21px; font-weight: 600; }
+.g-kurve .kv-card p { margin: 4px 0 0; font-size: 16px; color: #ddd; }
+.g-kurve .kv-card p.win { font-size: 22px; font-weight: 700; }
+.g-kurve .kv-card p.stop { font-size: 14px; color: #fb8; }
+.g-kurve .kv-card small { display: block; margin-top: 8px; font-size: 13px; color: #aaa; }
+.g-kurve .kv-card button { margin-top: 6px; min-height: 40px; padding: 0 12px; border: 0; background: none; color: #ff0; font: 15px Sarabun, system-ui, sans-serif; text-decoration: underline; cursor: pointer; touch-action: manipulation; }
+.g-kurve .kv-keys { height: 20%; min-height: 96px; flex-shrink: 0; display: flex; gap: 4px; padding: 0 4px 4px; touch-action: none; cursor: pointer; }
+.g-kurve .kv-keys.off { visibility: hidden; }
+.g-kurve .kv-key { flex: 1; display: flex; align-items: center; justify-content: center; border: 2px solid var(--me); border-radius: 14px; background: #1c1c1c; background: color-mix(in srgb, var(--me) 20%, #000); color: #fff; }
+.g-kurve .kv-key:first-child { border-bottom-left-radius: 30px; }
+.g-kurve .kv-key:last-child { border-bottom-right-radius: 30px; }
+.g-kurve .kv-key.on { background: #666; background: color-mix(in srgb, var(--me) 60%, #000); }
+.g-kurve .kv-key svg { width: 56px; height: 56px; pointer-events: none; }
+
+/* Handy quer: Kopfzeile und Punkte links neben dem Feld, Tasten bleiben unten. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .g-kurve .kv-root { display: grid; grid-template: auto 1fr 20% / minmax(220px, 1fr) auto minmax(0, 1fr); }
+  .g-kurve .kv-root > * { max-width: none; }
+  .g-kurve .kv-top { grid-area: 1 / 1; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .g-kurve .kv-title { grid-column: 1 / 3; grid-row: 2; }
+  .g-kurve .kv-btn[data-a=next] { grid-column: 2; }
+  .g-kurve .kv-scores { grid-area: 2 / 1; grid-template-columns: 1fr; align-content: start; }
+  .g-kurve .kv-field { grid-area: 1 / 2 / 3 / 3; width: calc(80dvh - 8px); }
+  .g-kurve .kv-keys { grid-area: 3 / 1 / 4 / 4; height: 100%; min-height: 0; }
+}
+
+/* Einstellungen im Blatt der App */
+.kv-cfg .kv-pows { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.kv-cfg .kv-pows button { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 5px 10px 5px 6px; border: 1px solid #d3c08f; border-radius: 12px; background: #fffaf0; color: #2a1d08; text-align: left; font-size: 15px; line-height: 1.15; opacity: .5; cursor: pointer; }
+.kv-cfg .kv-pows button.on { opacity: 1; background: #f3e2b0; border-color: #a9822f; }
+.kv-cfg .kv-pows canvas { width: 40px; height: 40px; flex-shrink: 0; }
+.kv-cfg a { color: #7a5a1c; }
+.kv-cfg .hint { margin: 8px 0 0; font-size: 13px; }
