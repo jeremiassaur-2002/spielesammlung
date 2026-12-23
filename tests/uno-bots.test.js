@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, applyMut, applyAction, waiting, clone, legalFor, face } from '../src/uno/engine.js';
-import { botAction, botReaction, botCallsUno, botThink, levelKind, makeRand } from '../src/uno/bots.js';
+import { botAction, botReaction, botCallsUno, botThink, levelKind, makeRand, guess, hiddenIds } from '../src/uno/bots.js';
 import { VARIANTS } from '../src/uno/config.js';
 
 const LEVELS = ['leicht', 'mittel', 'schwer', 'allwissend'];
@@ -46,11 +46,20 @@ test('faire Stufen entscheiden ohne fremde Karten: andere Verteilung, gleicher Z
     const seat = waiting(s)[0];
     const t = clone(s);
     // Alles tauschen, was der Platz nicht sieht: fremde Hände und Stapel.
-    const slots = [];
-    for (let i = 0; i < t.n; i++) if (i !== seat) t.hands[i].forEach((_, j) => slots.push([t.hands[i], j]));
-    t.pile.forEach((_, j) => slots.push([t.pile, j]));
-    const ids = slots.map(([a, j]) => a[j]).reverse();
-    slots.forEach(([a, j], k) => { a[j] = ids[k]; });
+    if (t.dark) {
+      // Flip: Bei den anderen sieht jeder die unbenutzte Seite, und nach einem Flip kennt man sie noch.
+      t.faces = t.faces.slice(); t.dark = t.dark.slice();
+      const [front, back, bit] = t.side ? [t.dark, t.faces, 2] : [t.faces, t.dark, 1];
+      const turn = (a, ids) => { const f = ids.map((id) => a[id]).reverse(); ids.forEach((id, k) => { a[id] = f[k]; }); };
+      turn(front, [...t.hands.flatMap((h, i) => (i === seat ? [] : h.filter((id) => !(t.seen[id] & bit)))), ...t.pile]);
+      turn(back, t.pile);
+    } else {
+      const slots = [];
+      for (let i = 0; i < t.n; i++) if (i !== seat) t.hands[i].forEach((_, j) => slots.push([t.hands[i], j]));
+      t.pile.forEach((_, j) => slots.push([t.pile, j]));
+      const ids = slots.map(([a, j]) => a[j]).reverse();
+      slots.forEach(([a, j], k) => { a[j] = ids[k]; });
+    }
     // Verdeckt liegende Lügenkarte und verdeckter Bluff gehören auch dazu.
     if (t.pending && t.pending.doubt) t.pending.bluff = !t.pending.bluff;
     for (const lvl of ['leicht', 'mittel', 'schwer']) {
@@ -96,4 +105,26 @@ test('Stufennamen des Raums', () => {
   assert.equal(levelKind('allwissend'), 'alle');
   assert.equal(levelKind('unbekannt'), 'mittel');
   assert.equal(levelKind('constructor'), 'mittel');
+});
+
+test('Flip: Schwer denkt sich Hände aus, die zu den sichtbaren Rückseiten passen', () => {
+  const r = makeRand(7); let kept = 0; let changed = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const s = table('flip', 4, seed * 5);
+    for (let i = 0; i < 40 && s.phase !== 'end'; i++) applyMut(s, botAction(s, waiting(s)[0], 'mittel', { rand: r }));
+    if (s.phase === 'end') continue;
+    const seat = waiting(s)[0];
+    const t = guess(s, seat, hiddenIds(s, seat), r);
+    const [front, back, gf, gb, bit] = s.side ? [s.dark, s.faces, t.dark, t.faces, 2] : [s.faces, s.dark, t.faces, t.dark, 1];
+    const all = (a) => a.slice().sort().join();
+    assert.equal(all(gf), all(front)); assert.equal(all(gb), all(back));
+    for (const id of s.hands[seat]) assert.ok(gf[id] === front[id] && gb[id] === back[id]);
+    for (const d of s.disc) assert.ok(gf[d.id] === front[d.id] && gb[d.id] === back[d.id]);
+    s.hands.forEach((h, i) => {
+      if (i === seat) return;
+      assert.deepEqual(t.hands[i].map((id) => gb[id]), h.map((id) => back[id]));
+      for (const id of h) if (s.seen[id] & bit) { assert.equal(gf[id], front[id]); kept++; } else if (gf[id] !== front[id]) changed++;
+    });
+  }
+  assert.ok(kept > 5 && changed > 40, `gemerkt ${kept}, geraten ${changed}`);
 });

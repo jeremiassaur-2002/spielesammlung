@@ -279,7 +279,8 @@ export function looksRight(v) {
   const seat = (i) => int(i) && i >= 0 && i < v.n;
   const seats = (a) => Array.isArray(a) && a.every(seat);
   return !!v && typeof v === 'object' && int(v.seq) && int(v.n) && v.n >= 2 && v.n <= 16
-    && Array.isArray(v.players) && v.players.length === v.n && v.players.every((p) => p && typeof p.name === 'string' && int(p.count) && int(p.score) && int(p.wins))
+    && Array.isArray(v.players) && v.players.length === v.n && v.players.every((p) => p && typeof p.name === 'string' && int(p.count) && int(p.score) && int(p.wins)
+      && (p.backs === undefined || (Array.isArray(p.backs) && p.backs.length === p.count && p.backs.every(isFace))))
     && (v.me === null || seat(v.me)) && (v.turn === null || seat(v.turn)) && (v.side === 0 || v.side === 1) && (v.dir === 1 || v.dir === -1)
     && isFace(v.top) && hue(v.color) && seats(v.waiting) && (v.winners === null || seats(v.winners))
     && some(v.pending, (p) => hue(p.color)) && some(v.press, (p) => seat(p.by) && seat(p.to))

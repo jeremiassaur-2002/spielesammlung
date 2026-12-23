@@ -64,5 +64,5 @@ test('Fremde Namen werden entschärft, kaputte Sichten abgelehnt', () => {
   const s = createGame({ seed: 1, players: [{ id: 'a', name: '<b>' }, { id: 'b', name: 'B' }], cfg: {} });
   const v = viewFor(s, 0);
   assert.ok(looksRight(v));
-  for (const bad of [{ top: '<svg onload=1>' }, { n: 3 }, { hand: [{ id: 1, f: 'r:"><script>' }] }, { me: 9 }, { players: null }, { ev: 'x' }, { color: '"><b>' }, { color: 'constructor' }, { turn: 7 }, { claim: { seat: 0, f: 'r:99', color: null } }, { ev: [{ i: 1, e: 'play', seat: 0, f: '<b>' }] }, { ev: [{ i: 1, e: 'draw', seat: 5, n: 1 }] }, { legal: {} }, { history: [{ winners: [4] }] }]) assert.ok(!looksRight({ ...v, ...bad }));
+  for (const bad of [{ top: '<svg onload=1>' }, { n: 3 }, { hand: [{ id: 1, f: 'r:"><script>' }] }, { me: 9 }, { players: null }, { ev: 'x' }, { color: '"><b>' }, { color: 'constructor' }, { turn: 7 }, { claim: { seat: 0, f: 'r:99', color: null } }, { ev: [{ i: 1, e: 'play', seat: 0, f: '<b>' }] }, { ev: [{ i: 1, e: 'draw', seat: 5, n: 1 }] }, { legal: {} }, { players: v.players.map((p) => ({ ...p, backs: ['<b>'] })) }, { players: v.players.map((p) => ({ ...p, backs: 'p:1' })) }, { history: [{ winners: [4] }] }]) assert.ok(!looksRight({ ...v, ...bad }));
 });

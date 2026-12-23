@@ -22,10 +22,12 @@ test('Sicht bleibt gleich, wenn man alle verdeckten Karten vertauscht', () => {
           if (s.claim && s.claim.seat !== seat) hidden.push(s.claim.id);
           if (s.lc) for (const [k, id] of Object.entries(s.lc.cards)) if (Number(k) !== seat) hidden.push(id);
           const t = { ...s, faces: s.faces.slice(), dark: s.dark && s.dark.slice(), mark: s.mark && s.mark.slice() };
-          for (let k = hidden.length - 1; k > 0; k--) {
-            const j = r(k + 1);
-            for (const a of [t.faces, t.dark, t.mark]) if (a) [a[hidden[k]], a[hidden[j]]] = [a[hidden[j]], a[hidden[k]]];
-          }
+          const mixAll = (ids, arrays) => { for (let k = ids.length - 1; k > 0; k--) { const j = r(k + 1); for (const a of arrays) if (a) [a[ids[k]], a[ids[j]]] = [a[ids[j]], a[ids[k]]]; } };
+          if (s.dark) {
+            // Flip: Die Seite, die gerade nicht gespielt wird, sieht man bei den anderen, im Stapel aber nicht.
+            mixAll(hidden, [s.side ? t.dark : t.faces]);
+            mixAll([...s.pile, ...s.aside], [s.side ? t.faces : t.dark]);
+          } else mixAll(hidden, [t.faces, t.mark]);
           // Bereits gezogene Ereignisse zeigen dem Platz nur seine eigenen Karten; die können inzwischen weitergewandert sein.
           const strip = (v) => JSON.stringify({ ...v, ev: v.ev.map(({ fs, ...e }) => ({ ...e, own: !!fs })) });
           assert.equal(strip(viewFor(t, seat)), strip(viewFor(s, seat)), `${variant}, Zug ${i}, Platz ${seat}`);
@@ -46,4 +48,29 @@ test('Sicht verrät weder Startwert noch Stapel noch Geräte-Kennungen, und frem
     for (const e of v.ev) if (e.fs) assert.ok(e.seat === seat || e.to === seat);
     assert.equal(v.hand.length, seat < 0 ? 0 : s.hands[seat].length);
   }
+});
+
+test('Flip: Von den anderen sieht man genau die Seite, die gerade nicht gespielt wird', () => {
+  const r = lcg(5);
+  let flips = 0;
+  for (let g = 0; g < 12; g++) {
+    let s = createGame({ seed: g + 40, players: people(4), cfg: { variant: 'flip' } });
+    for (let i = 0; i < 120 && s.phase !== 'end'; i++) {
+      const side = s.side;
+      s = applyAction(s, randomAction(s, r));
+      if (s.side !== side) flips++;
+      const idle = s.side ? s.faces : s.dark;
+      for (const seat of [0, 1, 2, 3, null]) {
+        const v = viewFor(s, seat);
+        v.players.forEach((p, k) => {
+          if (k === seat) { assert.equal(p.backs, undefined); return; }
+          assert.deepEqual(p.backs, s.hands[k].map((id) => idle[id]).sort());
+          // Die Reihenfolge verrät nicht, welche Karte zuletzt dazukam, und Nummern stehen keine dabei.
+          assert.ok(p.backs.every((f) => typeof f === 'string'));
+        });
+      }
+    }
+  }
+  assert.ok(flips > 10, 'zu selten gedreht: ' + flips);
+  for (const variant of VARIANTS) if (variant !== 'flip') assert.ok(viewFor(createGame({ seed: 1, players: people(4), cfg: { variant } }), 0).players.every((p) => !('backs' in p)));
 });

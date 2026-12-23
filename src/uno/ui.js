@@ -1,7 +1,7 @@
 // Uno: der Spieltisch. Zeichnet nur, was in der eigenen Sicht steht (view.js), und meldet Wünsche an die Spielleitung.
 import { CLAIMS, LIGHT, DARK, COLOR_NAMES, colorOf, symOf, isWild, isNum, faceName } from './cards.js';
 import { VARIANT_INFO } from './config.js';
-import { cardSVG, backSVG, flipBackSVG, shapeSVG, cardLabel, cardText, TONES } from './art.js';
+import { cardSVG, miniSVG, backSVG, flipBackSVG, shapeSVG, cardLabel, cardText, TONES } from './art.js';
 import { esc, cards, colorName, eventText, winnerText, rulesHTML } from './text.js';
 import { sfx, soundOn, setSound } from '../ui/sound.js';
 
@@ -9,6 +9,10 @@ const calm = () => window.matchMedia && window.matchMedia('(prefers-reduced-moti
 const num = (x) => (Number.isFinite(x) ? Math.trunc(x) : 0);
 const NEED_COLOR = (v, f) => isWild(f) && v.cfg.variant !== 'wild' && symOf(f) !== 'wroul';
 const NEED_TARGET = (v, f) => { const y = symOf(f); return y === 'whit' || y === 'at2' || y === 'aswap' || (y === '7' && v.cfg.seven0 && v.hand.length > 1); };
+
+// Reihenfolge zum Ansehen: nach Farbe, dann Zahlen, dann Zeichen, Joker am Schluss.
+const rank = (f) => { const y = symOf(f); const c = colorOf(f); return (c ? [...LIGHT, ...DARK].indexOf(c) : 9) * 1000 + (isNum(f) ? Number(y) : 20 + y.charCodeAt(0) + y.length); };
+const sorted = (faces) => faces.slice().sort((a, b) => rank(a) - rank(b));
 
 const ICON = {
   menu: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
@@ -19,7 +23,7 @@ const ICON = {
 export class Table {
   constructor(root, ctx) {
     this.root = root; this.ctx = ctx; this.session = null;
-    this.v = null; this.seen = 0; this.stack = []; this.log = []; this.sel = new Set(); this.pick = null; this.sheet = null;
+    this.v = null; this.seen = 0; this.stack = []; this.log = []; this.sel = new Set(); this.pick = null; this.peek = null;
     this.html = {}; this.timers = new Set(); this.fresh = new Set(); this.lost = false; this.over = false; this.held = null;
     root.innerHTML = `<div class="ut" data-tone="w">
       <header class="uh"><button type="button" class="ub" data-ui="menu" aria-label="Menü">${ICON.menu}</button><div class="ui"></div><button type="button" class="ub" data-ui="rules" aria-label="Regeln">${ICON.rules}</button></header>
@@ -74,6 +78,8 @@ export class Table {
     if (!v.legal || !v.legal.give) this.sel.clear();
     else for (const id of [...this.sel]) if (!v.hand.some((c) => c.id === id)) this.sel.delete(id);
     if (this.pick && !this.usable(this.pick.card)) this.closeLay();
+    const p0 = this.peek; // offenes Blatt eines Mitspielers mitziehen, wenn sich dort etwas geändert hat
+    if (p0 !== null && old && JSON.stringify(old.players[p0]) !== JSON.stringify(v.players[p0])) { if (v.phase === 'end') this.closeLay(); else this.seat(p0, true); }
     this.away = null;
     this.render();
     if (!first) this.effects(evs, old);
@@ -146,8 +152,11 @@ export class Table {
       const k = Math.min(num(p.count), 5);
       // Verdeckte Karte vor dem Spieler: in der unteren Zeile, damit der Name lesbar bleibt
       const row = placed ? `<span class="tg put"><i>${back}</i>${judge ? (list.length > 6 ? 'Lüge?' : 'Aufdecken') : 'verdeckt'}</span>` : tag ? `<span class="tg">${esc(tag)}</span>` : '';
-      return `<button type="button" class="foe${wait ? ' turn' : ''}${p.out ? ' out' : ''}${i === nx && !wait ? ' nx' : ''}${v.partner === i ? ' mate' : ''}${judge ? ' judge' : ''}" data-seat="${i}" aria-label="${esc(p.name)}, ${cards(num(p.count))}${wait ? ', ist dran' : ''}${tag ? ', ' + esc(tag) : ''}">
-        <span class="fan k${k}">${`<i>${back}</i>`.repeat(k)}</span><b class="cnt${p.count === 1 ? ' one' : ''}">${p.out ? '×' : num(p.count)}</b><span class="nm">${esc(p.name)}</span>${row}${wait ? this.clock() : ''}</button>`;
+      // Flip: die andere Seite der Karten, wie man sie am Tisch von gegenüber sieht
+      const seen = p.backs && !p.out ? sorted(p.backs) : null;
+      const fan = seen ? `<span class="strip">${seen.map((f) => `<i>${miniSVG(f, v.side ? 0 : 1)}</i>`).join('')}</span>` : `<span class="fan k${k}">${`<i>${back}</i>`.repeat(k)}</span>`;
+      return `<button type="button" class="foe${seen ? ' see' : ''}${wait ? ' turn' : ''}${p.out ? ' out' : ''}${i === nx && !wait ? ' nx' : ''}${v.partner === i ? ' mate' : ''}${judge ? ' judge' : ''}" data-seat="${i}" aria-label="${esc(p.name)}, ${cards(num(p.count))}${wait ? ', ist dran' : ''}${tag ? ', ' + esc(tag) : ''}${seen ? ', andere Seite: ' + esc(seen.map(faceName).join(', ')) : ''}">
+        ${fan}<b class="cnt${p.count === 1 ? ' one' : ''}">${p.out ? '×' : num(p.count)}</b><span class="nm">${esc(p.name)}</span>${row}${wait ? this.clock() : ''}</button>`;
     }).join('');
     this.foesEl.className = 'foes ' + (list.length <= 3 ? 'big3' : list.length <= 6 ? 'few' : list.length <= 8 ? 'some' : 'many');
     this.set('foes', h);
@@ -249,9 +258,7 @@ export class Table {
     const v = this.v;
     const L = v.legal || {};
     const free = !!(L.give || L.place);
-    const order = [...(v.side ? DARK : LIGHT), null];
-    const rank = (c) => { const y = symOf(c.f); return order.indexOf(colorOf(c.f)) * 1000 + (isNum(c.f) ? Number(y) : 20 + y.charCodeAt(0) + y.length); };
-    const list = v.hand.slice().sort((a, b) => rank(a) - rank(b) || a.id - b.id);
+    const list = v.hand.slice().sort((a, b) => rank(a.f) - rank(b.f) || a.id - b.id);
     const lie = v.cfg.variant === 'liar'; const swap = v.cfg.variant === 'teams';
     this.set('hand', list.map((c) => {
       const ok = free || this.usable(c.id);
@@ -356,13 +363,15 @@ export class Table {
     }
   }
   act(a) { this.hideTip(); if (this.session) this.session.act({ ...a, q: this.v.seq, ...(a.t === 'catch' ? { who: this.v.open } : {}) }); }
-  seat(i) {
+  seat(i, again = false) {
     const v = this.v;
-    if (v.legal && v.legal.judge && v.legal.judge.includes(i)) { this.act({ t: 'accuse', target: i }); return; }
+    if (!again && v.legal && v.legal.judge && v.legal.judge.includes(i)) { this.act({ t: 'accuse', target: i }); return; }
     const p = v.players[i];
     const host = this.session && this.session.isHost && !p.bot;
-    this.open(`<h3>${esc(p.name)}</h3><p>${p.out ? 'Ausgeschieden.' : cards(num(p.count)) + ' auf der Hand.'} ${num(p.wins)} ${p.wins === 1 ? 'Runde' : 'Runden'} gewonnen${v.cfg.length === 'punkte' ? `, ${num(p.score)} Punkte` : ''}.</p>`
+    const seen = p.backs && !p.out && p.backs.length ? `<p>Die andere Seite dieser Karten:</p><div class="bk">${sorted(p.backs).map((f) => `<span role="img" aria-label="${esc(faceName(f))}">${cardSVG(f, { side: v.side ? 0 : 1 })}</span>`).join('')}</div>` : '';
+    this.open(`<h3>${esc(p.name)}</h3><p>${p.out ? 'Ausgeschieden.' : cards(num(p.count)) + ' auf der Hand.'} ${num(p.wins)} ${p.wins === 1 ? 'Runde' : 'Runden'} gewonnen${v.cfg.length === 'punkte' ? `, ${num(p.score)} Punkte` : ''}.</p>` + seen
       + (host ? `<button type="button" class="ab" data-ui="proxy" data-who="${i}" data-on="${p.away === 'computer' ? 0 : 1}">${p.away === 'computer' ? esc(p.name) + ' wieder selbst spielen lassen' : 'Computer für ' + esc(p.name) + ' spielen lassen'}</button>` : '') + CLOSE);
+    this.peek = i;
   }
   card(id, el) {
     const v = this.v;
@@ -447,13 +456,14 @@ export class Table {
   // ---------- Blätter ----------
   open(html, step = false) {
     if (!step) this.pick = null;
+    this.peek = null;
     this.layEl.innerHTML = `<div class="sh" role="dialog" aria-modal="true">${html}</div>`;
     this.layEl.hidden = false;
     const b = this.layEl.querySelector('button');
     if (b) b.focus({ preventScroll: true });
     this.layEl.onclick = (e) => { if (e.target === this.layEl) this.closeLay(); };
   }
-  closeLay() { this.pick = null; this.layEl.hidden = true; this.layEl.innerHTML = ''; }
+  closeLay() { this.pick = null; this.peek = null; this.layEl.hidden = true; this.layEl.innerHTML = ''; }
   menu() {
     const host = this.session && this.session.isHost;
     const m = (ui, label) => `<button type="button" data-ui="${ui}">${label}</button>`;

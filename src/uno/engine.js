@@ -58,12 +58,15 @@ export function clone(s) {
     hands: s.hands.map((h) => h.slice()), out: s.out.slice(), pile: s.pile.slice(), disc: s.disc.map((d) => ({ ...d })), aside: s.aside.slice(),
     pending: s.pending && { ...s.pending }, press: s.press && { ...s.press }, claim: s.claim && { ...s.claim }, lc: byteCopy(s.lc),
     give: byteCopy(s.give), team: s.team && { ...s.team }, said: s.said.slice(), lack: s.lack.map((l) => ({ ...l })), scores: s.scores.slice(), wins: s.wins.slice(),
-    history: s.history.slice(), winners: s.winners && s.winners.slice(), ev: s.ev.slice(),
+    history: s.history.slice(), winners: s.winners && s.winners.slice(), ev: s.ev.slice(), seen: s.seen && s.seen.slice(),
   };
 }
 
 export const face = (s, id) => (s.side ? s.dark[id] : s.faces[id]);
 export const otherFace = (s, id) => (s.dark ? (s.side ? s.faces[id] : s.dark[id]) : null);
+// Flip: Die unbenutzte Seite einer Handkarte sehen alle. seen merkt sich je Karte, welche Seite schon so zu sehen war
+// (1 = hell, 2 = dunkel); nach einem Flip weiß man das noch.
+function show(s, ids) { if (s.seen) for (const id of ids) s.seen[id] |= s.side ? 1 : 2; }
 export const topOf = (s) => { const d = s.disc[s.disc.length - 1]; return d.as || face(s, d.id); };
 export const colorsNow = (s) => (s.side ? DARK : LIGHT);
 export const partner = (s, i) => (i + s.n / 2) % s.n;
@@ -114,6 +117,8 @@ function deal(s) {
   s.side = 0;
   s.pile = shuffleIn(s, s.faces.map((_, i) => i));
   s.hands = Array.from({ length: n }, () => s.pile.splice(-HAND));
+  s.seen = s.dark ? zeros(s.faces.length) : null;
+  for (const h of s.hands) show(s, h);
   s.out = Array(n).fill(false);
   s.disc = []; s.aside = [];
   s.dir = 1;
@@ -165,6 +170,7 @@ function refill(s) {
   const top = s.disc.splice(-keep);
   s.pile = s.disc.map((d) => d.id).concat(s.aside);
   s.disc = top; s.aside = [];
+  if (s.seen) for (const id of s.pile) s.seen[id] = 0;
   shuffleIn(s, s.pile);
   if (s.pile.length) emit(s, 'reshuffle');
 }
@@ -198,6 +204,7 @@ function drawUntil(s, seat, ok, why) {
 
 function took(s, seat, ids, why) {
   s.hands[seat].push(...ids);
+  show(s, ids);
   if (ids.length) { s.said[seat] = false; s.lack[seat] = {}; if (s.open === seat) s.open = null; }
   emit(s, 'draw', { seat, n: ids.length, ids, why });
   mercy(s, seat);
@@ -607,6 +614,7 @@ function flipAll(s) {
   s.side = s.side ? 0 : 1;
   s.disc.reverse();
   s.pile.reverse();
+  for (const h of s.hands) show(s, h);
   s.color = colorOf(topOf(s));
   s.lack = s.lack.map(() => ({}));
   emit(s, 'flip', { side: s.side });

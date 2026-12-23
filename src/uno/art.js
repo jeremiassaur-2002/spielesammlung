@@ -120,6 +120,20 @@ export function cardSVG(f, { side = 0, o = '', color = '', mark = '' } = {}) {
   return out;
 }
 
+// Kleine Karte nur mit Zeichen und Farbform, für die sichtbare andere Seite bei Flip. Das Zeichen sitzt links,
+// damit es auch lesbar bleibt, wenn die Karten überlappen.
+export function miniSVG(f, side = 0) {
+  const key = 'mini' + side + f;
+  if (cache.has(key)) return cache.get(key);
+  const c = colorOf(f); const T = TONES[c]; const y = symOf(f);
+  const bg = T ? T.base : side ? '#2a2338' : '#26222e';
+  const mark = y === 'w' ? `<g transform="translate(17 32)">${four(side).map((k, i) => `<g transform="translate(${i % 2 ? 7 : -7} ${i > 1 ? 9 : -9}) scale(.19)" fill="${TONES[k].base}">${SHAPES[k]}</g>`).join('')}</g>`
+    : `<g transform="translate(17 ${T ? 23 : 32}) scale(${isNum(f) ? 1.15 : 0.98})">${edge(y, T ? T.mark : '#fff', bg)}</g>` + (T ? `<g transform="translate(17 48) scale(.19)" fill="${T.mark}">${SHAPES[c]}</g>` : '');
+  const out = `<svg viewBox="0 0 46 64" class="cs" aria-hidden="true"><rect width="46" height="64" rx="8" fill="${side ? NIGHT : PAPER}"/><rect x="3" y="3" width="40" height="58" rx="5.5" fill="${bg}"/>${mark}</svg>`;
+  cache.set(key, out);
+  return out;
+}
+
 // Rückseite: die Formen der Farben als Muster, ohne Schriftzug.
 export function backSVG(side = 0) {
   const key = 'back' + side;

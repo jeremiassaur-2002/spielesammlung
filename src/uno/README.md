@@ -42,7 +42,8 @@ Wo die Anleitungen nichts sagen oder die App abweicht:
 - **Kartenwerfer:** Mattel nennt keine Wahrscheinlichkeiten. Hier kommt in 56 % der Fälle nichts, sonst 1 bis 6 Karten.
 - **No Mercy:** Die Anleitung nennt nur die Gesamtzahl von 168 Karten. Die Aufteilung stammt von zwei Regelseiten, die
   dieselben Zahlen angeben.
-- **Flip:** Die Rückseiten der anderen sieht man nicht. Am echten Tisch könnte man sie sehen.
+- **Flip:** Von den anderen sieht man die Seite, die gerade nicht gespielt wird, wie am echten Tisch. Wer sie sich merkt,
+  kennt nach einem Flip ihre Karten. Die Karten sind sortiert, und vom Stapel sieht man die andere Seite nicht.
 
 ## Computer-Spieler
 
@@ -53,7 +54,8 @@ Wo die Anleitungen nichts sagen oder die App abweicht:
 | Schwer | merkt sich, wer welche Farbe nicht hatte, und spielt mögliche Verteilungen durch |
 | Allwissend | kennt alle Hände, aber nicht die Reihenfolge im Stapel |
 
-Leicht, Mittel und Schwer kennen nur, was ein Mensch an ihrem Platz auch weiß. Tests tauschen dafür die verdeckten
+Leicht, Mittel und Schwer kennen nur, was ein Mensch an ihrem Platz auch weiß. Schwer merkt sich bei Flip auch die
+sichtbaren Seiten der anderen. Tests tauschen dafür die verdeckten
 Karten aus und prüfen, dass sich nichts ändert. Dass ein Computer die Karten kennt, sieht nur der Spielleiter.
 
 Uno ist zu einem großen Teil Glück, deshalb liegen die Stufen enger beisammen als bei Wizard. Gemessen mit
@@ -79,6 +81,7 @@ in All Wild 50,8 ± 6,9 %.
 Der volle Stand liegt nur auf dem Handy des Spielleiters (`Host` in `session.js`). Alle anderen bekommen allein ihre
 eigene Sicht aus `view.js`: die eigene Hand, die Ablage und die Kartenzahlen der anderen. Fremde Karten, der Stapel
 und verdeckte Lügenkarten kommen darin nicht vor, sie lassen sich also auch mit Entwicklerwerkzeugen nicht finden.
+Nur bei Flip gehört die unbenutzte Seite der anderen dazu, weil sie am Tisch jeder sieht.
 Der Spielleiter selbst könnte sie auf seinem Handy finden.
 
 - Züge sind nur Wünsche. Der Spielleiter prüft Absender, Reihenfolge und Regel und lehnt alles andere ab.

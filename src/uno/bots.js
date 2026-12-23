@@ -1,5 +1,5 @@
 // Uno: Computer-Spieler. Leicht, Mittel und Schwer rechnen nur mit dem, was ein Mensch an ihrem Platz weiß
-// (eigene Hand, Ablage, Kartenzahlen, wer welche Farbe nicht hatte). Nur die Stufe „kennt alle Karten“ sieht
+// (eigene Hand, Ablage, Kartenzahlen, wer welche Farbe nicht hatte, bei Flip die sichtbaren Rückseiten der anderen). Nur die Stufe „kennt alle Karten“ sieht
 // fremde Hände; die Reihenfolge im Stapel kennt auch sie nicht.
 import { clone, applyMut, legalFor, face, inPlay, next, partner, claimsNow, needsTarget, colorsNow, believer, waiting, alive, seedRng } from './engine.js';
 import { colorOf, symOf, isWild, isNum, pointsOf, SYMS } from './cards.js';
@@ -229,7 +229,7 @@ function options(s, seat, r) {
 const targets = (s, seat) => foes(s, seat).sort((a, b) => cnt(s, a) - cnt(s, b)).slice(0, 3);
 
 // Alles, was der Platz nicht kennt, in einer Reihenfolge, die nichts über die echte Lage verrät.
-function hiddenIds(s, seat) {
+export function hiddenIds(s, seat) {
   const a = [...s.pile, ...s.aside];
   for (let i = 0; i < s.n; i++) if (i !== seat) a.push(...s.hands[i]);
   const key = (id) => s.faces[id] + (s.dark ? s.dark[id] : '') + (s.mark ? s.mark[id] : '');
@@ -240,6 +240,7 @@ function mix(a, r) { for (let i = a.length - 1; i > 0; i--) { const j = Math.flo
 export function guess(s, seat, hidden, r) {
   const t = clone(s);
   t.ev = []; t.history = [];
+  if (t.dark) return guessFlip(t, seat, r);
   const pool = mix(hidden.slice(), r);
   let k = 0;
   for (let i = 0; i < t.n; i++) {
@@ -257,6 +258,31 @@ export function guess(s, seat, hidden, r) {
   }
   t.pile = pool.slice(k, k + t.pile.length);
   t.aside = pool.slice(k + t.pile.length);
+  if (t.pending && t.pending.doubt) t.pending.bluff = r() < 0.3;
+  return t;
+}
+// Flip: Bei den anderen ist die unbenutzte Seite zu sehen, sie bleibt also stehen. Geraten wird nur, was noch niemand
+// sehen konnte. Welche Seiten zusammengehören, ist dabei ebenfalls geraten.
+function guessFlip(t, seat, r) {
+  const bit = t.side ? 2 : 1;
+  const front = (t.side ? t.dark : t.faces).slice(); const back = (t.side ? t.faces : t.dark).slice();
+  const rest = [...t.pile, ...t.aside];
+  const open = []; // [Platz, Karte], deren Vorderseite unbekannt ist
+  for (let i = 0; i < t.n; i++) if (i !== seat) for (const id of t.hands[i]) if (!(t.seen && t.seen[id] & bit)) open.push([i, id]);
+  const slots = [...open, ...rest.map((id) => [-1, id])];
+  const pool = mix(slots.map(([, id]) => front[id]).sort(), r);
+  slots.forEach(([i, id], k) => {
+    for (let tr = 0; tr < 5 && i >= 0; tr++) {
+      const c = colorOf(pool[k]);
+      if (!c || !t.lack[i][c]) break;
+      const x = k + Math.floor(r() * (pool.length - k));
+      [pool[k], pool[x]] = [pool[x], pool[k]];
+    }
+    front[id] = pool[k];
+  });
+  const under = mix(rest.map((id) => back[id]).sort(), r);
+  rest.forEach((id, k) => { back[id] = under[k]; });
+  if (t.side) { t.dark = front; t.faces = back; } else { t.faces = front; t.dark = back; }
   if (t.pending && t.pending.doubt) t.pending.bluff = r() < 0.3;
   return t;
 }

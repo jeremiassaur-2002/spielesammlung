@@ -62,6 +62,21 @@
 .g-uno .foes.many .fan i { width: 13px; margin-left: -10px; }
 .g-uno .foes.many .fan i:first-child { margin-left: 0; }
 .g-uno .foes.many .fan i:nth-child(n+4) { display: none; }
+/* Flip: die sichtbare andere Seite. Alle Karten in einer Reihe, bei vielen überlappen sie. */
+.g-uno .foe.see { grid-template-columns: minmax(0, 1fr) auto; }
+.g-uno .foe.see .strip { grid-column: 1 / -1; grid-row: 2; }
+.g-uno .foe.see .nm { grid-column: 1; grid-row: 1; text-align: left; }
+.g-uno .foe.see .cnt { grid-column: 2; grid-row: 1; font-size: 17px; }
+.g-uno .strip { --w: 20px; display: flex; justify-content: center; gap: 1px; min-width: 0; padding-top: 3px; }
+.g-uno .strip i { flex: 0 1 var(--w); min-width: 0; }
+.g-uno .strip i:last-child { flex-shrink: 0; }
+.g-uno .strip .cs { width: var(--w); max-width: none; height: auto; }
+.g-uno .foes.some .strip { --w: 17px; }
+.g-uno .foes.many .strip { --w: 14px; gap: 0; }
+.g-uno .foes.big3 .see .cnt { font-size: 20px; }
+.g-uno .foes.many .see .cnt { font-size: 13px; }
+.g-uno .bk { display: flex; flex-wrap: wrap; gap: 6px; }
+.g-uno .bk span { width: 56px; }
 .g-uno .cnt { font-size: 22px; line-height: 1.1; }
 .g-uno .foes.big3 .cnt { font-size: 28px; }
 .g-uno .foes.many .cnt { font-size: 15px; }
