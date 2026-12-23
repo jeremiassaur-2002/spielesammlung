@@ -1,7 +1,7 @@
-// Doppel-Duell: ein Kandidat (Ultra mit Optionen) gegen lauter Experten, auf denselben Verteilungen wie eine
+// Doppel-Duell: ein Kandidat (Ultra oder Allwissend, mit Optionen) gegen lauter Experten, auf denselben Verteilungen wie eine
 // Partie mit nur Experten. Gemessen wird der Vorsprung des Kandidaten-Platzes gegenüber demselben Platz in der
 // Experten-Partie (gepaart, daher wenig Streuung).
-// Aufruf: node tools/duel.mjs [deals=20] [start=0] [--n=4] [--extreme] [--house] [--o='{"sigma":0}'] [--json]
+// Aufruf: node tools/duel.mjs [deals=20] [start=0] [--n=4] [--extreme] [--house] [--o='{"sigma":0}'] [--allwissend] [--json]
 //         node tools/duel.mjs --merge a.json b.json
 // Wizard: Punkte (mehr ist besser). Extreme: Strafpunkte (weniger ist besser, Vorsprung = gesparte Strafpunkte).
 import { readFileSync } from 'node:fs';
@@ -17,6 +17,7 @@ const start = Number(args[1] || 0);
 const n = Number(flag('n', 4));
 const extreme = process.argv.includes('--extreme');
 const house = process.argv.includes('--house');
+const all = process.argv.includes('--allwissend');
 const json = process.argv.includes('--json');
 const opts = JSON.parse(flag('o', '{}'));
 
@@ -27,8 +28,10 @@ if (process.argv.includes('--merge')) {
 
 const options = extreme ? { game: 'extreme' } : house ? { house: ['EIS', 'KOB', 'SCH', 'ELS', 'SWR', 'DIR'] } : {};
 const players = Array.from({ length: n }, (_, i) => ({ id: 'c' + i, name: 'E' + i, bot: true, lvl: 'experte' }));
-const mod = extreme ? await import('../src/ai/xultra.js') : await import('../src/ai/ultra.js');
-const cand = extreme
+const mod = all ? { ...(await import('../src/ai/allwissend.js')), ...(await import('../src/ai/xallwissend.js')) } : extreme ? await import('../src/ai/xultra.js') : await import('../src/ai/ultra.js');
+const cand = all
+  ? (s, seat) => (extreme ? mod.xAllwissendAction(s, seat, { ...mod.X_ALLES, ...opts }) : mod.allwissendAction(s, seat, { ...mod.ALLES, ...opts }))
+  : extreme
   ? (s, seat) => mod.xUltraAction(s, seat, { ...mod.X_ULTRA, ...opts })
   : (s, seat) => mod.ultraAction(s, seat, { ...mod.ULTRA, ...opts });
 

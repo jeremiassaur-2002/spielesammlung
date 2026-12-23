@@ -201,6 +201,7 @@ const elsterTakes = (need, count) => Math.abs(need - count) < Math.abs(need);
 
 // Spielt die Runde mit offenen Karten zu Ende.
 // w = { n, trump, trumpCard, rule, hands, bids, tricks, wolke, oath?, leader, plays, first?: {card, o}, trace?: [] }
+// w.hook(p, stand): darf den Zug eines Platzes selbst bestimmen ({card, eff}); null = übliche Spielweise.
 // Ergebnis: { tricks, wolke, oath } (oath: wer in dieser Runde den Schwur gespielt hat).
 export function simulate(w) {
   const n = w.n;
@@ -249,7 +250,7 @@ export function simulate(w) {
     if (!hands[p].length) break;
     let c;
     if (first) { c = { card: first.card, eff: effFor(first.card, first.o || {}, w.trumpCard) }; first = null; }
-    else c = choose(sw, hands, plays, p);
+    else c = (w.hook && w.hook(p, { hands, plays, tricks, wolke, oath, leader })) || choose(sw, hands, plays, p);
     const h = hands[p];
     h.splice(h.indexOf(c.card), 1);
     plays.push({ seat: p, card: c.card, eff: c.eff });

@@ -1,6 +1,9 @@
-// Ultra rechnet, ohne den Tisch anzuhalten: im Web Worker, sonst in kleinen Stücken im Vordergrund.
+// Ultra und Allwissend rechnen, ohne den Tisch anzuhalten: im Web Worker, sonst in kleinen Stücken im Vordergrund.
 // Frist: nach budgetMs zählt das bis dahin Gerechnete (die Generatoren fragen ctx.timeUp()).
 import { isExtreme } from '../game.js';
+import { levelOf } from '../levels.js';
+import { allwissendGen, ALLES } from './allwissend.js';
+import { xAllwissendGen, X_ALLES } from './xallwissend.js';
 import { ultraGen, ULTRA } from './ultra.js';
 import { xUltraGen, X_ULTRA } from './xultra.js';
 
@@ -9,6 +12,7 @@ export const THINK_MS = 2800;
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 export function ultraGenFor(s, seat, ctx) {
+  if (levelOf(s, seat) === 'allwissend') return isExtreme(s) ? xAllwissendGen(s, seat, X_ALLES, ctx) : allwissendGen(s, seat, ALLES, ctx);
   return isExtreme(s) ? xUltraGen(s, seat, X_ULTRA, ctx) : ultraGen(s, seat, ULTRA, ctx);
 }
 

@@ -50,10 +50,9 @@ test('think: Frist 0 → trotzdem ein gültiger Zug', async () => {
 function offlineRoom(state, opts = {}) {
   const rc = new RoomClient({ code: 'TEST7', deviceId: 'devA', name: 'Anna', brokers: [], botDelay: [5, 10], thinkMs: 60, ...opts });
   const published = [];
-  rc.startMsg = { gameId: 'g1', roster: state.players.map((p) => ({ ...p })) };
-  rc.sync = { state };
-  rc.amDriver = () => true;
-  rc.publishAct = (slot, a) => published.push({ slot, a });
+  rc.startMsg = { host: 'devA', gameId: 'g1', roster: state.players.map((p) => ({ ...p })) };
+  rc.host = { state, waiting: () => false };
+  rc.hostOffer = (slot, a) => published.push({ slot, a });
   return { rc, published };
 }
 const settle = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -76,7 +75,7 @@ test('Raum: Ergebnis kommt nach einem Zustandswechsel oder einer neuen Partie an
   const moved = applyAction(s, ultraAction(s, seat));
   const a = offlineRoom(s, { thinkMs: 150 });
   a.rc.driveBots();
-  a.rc.sync = { state: moved };
+  a.rc.host = { ...a.rc.host, state: moved };
   const b = offlineRoom(s, { thinkMs: 150 });
   b.rc.driveBots();
   b.rc.startMsg = { ...b.rc.startMsg, gameId: 'g2' };
