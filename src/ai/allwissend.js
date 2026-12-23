@@ -9,7 +9,7 @@ import { mittelAction, optionsFor } from '../bot.js';
 import { simulate, legalCards, needOf, effFor } from './sim.js';
 import { scoreOf, publicBids, guess, ruleOf } from './experte.js';
 
-export const ALLES = { budget: 45000, maxRuns: 24, minRuns: 3, eps: 0.12 };
+export const ALLES = { budget: 45000, maxRuns: 24, minRuns: 3, eps: 0.06 };
 
 const optsOf = (need) => (need === 'suit' ? SUITS.map((suit) => ({ suit })) : need === 'mode' ? [{ mode: 'wiz' }, { mode: 'narr' }] : [{}]);
 

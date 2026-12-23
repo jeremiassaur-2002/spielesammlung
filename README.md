@@ -46,7 +46,7 @@ Spielarchiv, Statistik).
 
 Verliert jemand die Verbindung, können die anderen mit einem Tipp den Computer für ihn spielen lassen (die
 **Vertretung**); mit Zugzeit übernimmt der Computer nach Ablauf von selbst. Kommt er zurück, holt sein Handy den
-Stand nach und er spielt weiter.
+Stand nach und er spielt weiter. Ist der Spielleiter weg, wartet die Partie auf ihn.
 
 ## Was die App kann
 
@@ -55,7 +55,7 @@ Stand nach und er spielt weiter.
 - **Wizard Extreme:** Vorhersage mit Chips, Rot ist Trumpf, Schwarzer Magier, Strafpunkte.
 - **Hauskarten:** sechs eigene Zusatzkarten (Eisblock, Kobold, Schatztruhe, Elster, Schwur, Dirigent), einzeln
   zuschaltbar.
-- **Computer in fünf Stufen:** Leicht, Mittel, Schwer, Experte, Ultra.
+- **Computer in sechs Stufen:** Leicht, Mittel, Schwer, Experte, Ultra und Allwissend.
 - **Trainer-Tipp:** Der Spielleiter erlaubt ihn für alle oder einzelne Spieler; dann zeigt ein Knopf, was der
   Experte spielen würde.
 - **Tipps:** im Warteraum und im Menü, passend zu den Regeln der Partie.
@@ -94,7 +94,7 @@ hat, gewinnt.
 
 ## Computer-Spieler
 
-Alle Stufen spielen **fair**: Sie kennen nur, was ein Mensch an ihrem Platz auch weiß, also die eigene Hand,
+Alle Stufen außer Allwissend spielen **fair**: Sie kennen nur, was ein Mensch an ihrem Platz auch weiß, also die eigene Hand,
 die gespielten Karten, die Ansagen bzw. Chips und wer welche Farbe nicht bedienen konnte. Ein Test tauscht
 die Karten der anderen aus und prüft, dass der Computer trotzdem genau gleich spielt.
 
@@ -105,6 +105,7 @@ die Karten der anderen aus und prüft, dass der Computer trotzdem genau gleich s
 | Schwer | merkt sich jede gespielte Karte und wer welche Farbe nicht mehr hat |
 | Experte | spielt vor jedem Zug viele mögliche Kartenverteilungen bis zum Rundenende durch |
 | Ultra | denkt bis zu 3 Sekunden nach: in Wizard mit gut sechsmal so viel Rechnung wie Experte, in Extreme mit einer gründlicheren Suche nach der besten Vorhersage |
+| Allwissend | kennt die Karten aller Spieler und spielt die Runde damit durch. Nur der Spielleiter sieht die Stufe, bei den anderen steht nur „Computer“. |
 
 Ultra rechnet in einem Web Worker, der Tisch bleibt also bedienbar. Seine Bedenkzeit läuft gleichzeitig mit der
 üblichen kurzen Pause der Computer; in kleinen Runden merkt man sie kaum. Läuft bei einem Menschen die Zugzeit ab
@@ -127,13 +128,19 @@ verteilen), die eigene Simulation ohne Blick in fremde Karten und in Extreme meh
 ## Fair Play und Datenschutz
 
 - **Kein eigener Server.** Die Handys schicken sich ihre Züge über öffentliche MQTT-Broker (WebSocket).
-  Alle Nachrichten sind mit einem Schlüssel aus dem Raum-Code verschlüsselt (AES-GCM); wer den Code nicht
-  kennt, kann nichts mitlesen.
-- **Jedes Handy rechnet das Spiel selbst.** Aus Startwert, Regeln und der Liste der Züge ergibt sich der
-  Spielstand auf allen Geräten gleich. Ein Zug, der nicht erlaubt ist, wird von jedem Gerät abgelehnt.
-- **Ehrlicher Hinweis:** Weil es keinen Server gibt, liegt die Kartenverteilung technisch auf jedem Handy.
-  Die App zeigt fremde Karten nie an, aber wer mit Entwicklerwerkzeugen im Browser sucht, könnte sie finden.
-  Gegen Freunde, die schummeln wollen, schützt also nur Vertrauen.
+  Alle Nachrichten sind mit einem Schlüssel aus dem Raum-Code verschlüsselt (PBKDF2 mit 600.000 Runden, AES-GCM);
+  wer den Code nicht kennt, kann praktisch nichts mitlesen.
+- **Nur das Handy des Spielleiters kennt alle Karten.** Er mischt mit einem geheimen Startwert und prüft jeden Zug.
+  Jedes andere Handy bekommt nur seine eigene Sicht: fremde Karten, Stapel und geheime Ansagen fehlen darin und
+  lassen sich auch mit Entwicklerwerkzeugen nicht finden. Diese Sicht ist mit einem Schlüssel je Gerätepaar
+  (ECDH) verschlüsselt, andere Mitspieler können sie also ebenfalls nicht lesen. Nach dem Spielende werden
+  Startwert und Züge offengelegt, damit jeder die Partie im Archiv nachspielen und nachprüfen kann.
+- **Unterschriften:** Jedes Gerät unterschreibt seine Nachrichten (ECDSA). Niemand kann im Namen eines anderen
+  spielen, das Spiel starten oder Regeln ändern.
+- **Die Folge davon:** Der Spielleiter selbst könnte mit Entwicklerwerkzeugen alle Karten finden. Und ist sein Handy
+  weg oder die App im Hintergrund, pausiert die Partie, bis er zurück ist; ein Neuladen übersteht sie.
+- **Grenzen:** Beim ersten Beitritt vertrauen die Geräte dem, was sie im Raum zuerst sehen. Den Raum-Code also nur an
+  die Mitspieler geben.
 - **Keine Werbung, keine Analyse, keine Konten.** Gespeichert wird nur lokal im Browser.
 
 ## Technik
@@ -141,10 +148,14 @@ verteilen), die eigene Simulation ohne Blick in fremde Karten und in Extreme meh
 - **Reines HTML, CSS und JavaScript** (ES-Module), ohne Build-Schritt und ohne Framework. Einzige fremde
   Bibliothek ist `vendor/mqtt.min.js`.
 - **Deterministische Spiel-Engine:** `src/engine.js` (Wizard) und `src/extreme.js` (Extreme) berechnen den
-  Zustand aus Startwert, Regeln und Zügen. Jeder Zug hat eine fortlaufende Nummer (Slot); kommen Nachrichten
-  doppelt oder in falscher Reihenfolge an, sortiert `GameSync` sie.
-- **Computer-Züge** rechnet nur ein Gerät (das erste anwesende Menschen-Handy) und schickt sie wie normale
-  Züge. Ultra rechnet in einem Web Worker, damit der Tisch flüssig bleibt; geht das nicht, in kleinen Stücken.
+  Zustand aus Startwert, Regeln und Zügen. Sie laufen beim Spielleiter (`HostMatch` in
+  `src/match.js`). Jeder Zug hat eine fortlaufende Nummer (Slot); die anderen Geräte bekommen je Zug nur die
+  Änderungen ihrer Sicht (`src/view.js`) und holen Fehlendes selbst nach.
+- **Computer-Züge** rechnet das Gerät des Spielleiters. Ultra und Allwissend rechnen in einem Web Worker, damit der Tisch flüssig bleibt; geht das nicht, in kleinen Stücken.
+- **Mehrere Spiele:** Startbildschirm, Raum und Verbindung sind gemeinsam, jedes weitere Spiel ist ein eigenes Modul
+  in `src/<spiel>/` (siehe [Schnittstelle](docs/spiele-schnittstelle.md)).
+- **Sicherheitsregel (CSP)** in `index.html`: Die Seite führt nur eigene Scripts aus und spricht nur mit den
+  eingetragenen Adressen.
 - **Versionsstempel:** `tools/stamp.mjs` schreibt eine Import-Map mit `?v=` in `index.html`, damit nach einem
   Update alle Geräte frische Dateien laden. Haben Mitspieler eine ältere Fassung, zeigt der Warteraum einen
   Hinweis und der Start wartet, bis alle neu geladen haben.
@@ -166,7 +177,7 @@ Hilfreiche Adress-Zusätze beim Testen:
 | Zusatz | Wirkung |
 |---|---|
 | `?p=anna` | eigenes Profil in diesem Tab (Name, Raum, Archiv getrennt), so kann man mit mehreren Tabs spielen |
-| `?broker=ws://127.0.0.1:1884` | eigenen MQTT-Broker statt der öffentlichen nehmen |
+| `?broker=ws://127.0.0.1:1884` | eigenen MQTT-Broker nehmen (nur auf `localhost` bzw. `127.0.0.1`) |
 | `?ts=0.3` | Zugzeit verkürzt (nur zum Testen) |
 
 Werkzeuge in `tools/`:
@@ -177,6 +188,7 @@ Werkzeuge in `tools/`:
 | `levels.mjs` | Turnier der Computer-Stufen gegeneinander (`--extreme`, `--house`) |
 | `duel.mjs` | Doppel-Duell: ein Kandidat gegen lauter Experten auf denselben Kartenverteilungen |
 | `decide.mjs` | Entscheidungs-Duell: vergleicht einzelne Züge mit dem Experten (wenig Streuung) |
+| `browser.mjs` | zwei Handys im Browser mit lokalem Broker: Raum, Beitritt, Start, Bilder |
 | `solo.mjs` | baut eine Fassung nur gegen Computer, ohne Netz (`node tools/solo.mjs <Zielordner>`) |
 
 **Ausliefern:** Tests grün, `node tools/stamp.mjs`, dann auf `main` pushen. GitHub Pages veröffentlicht den
@@ -196,9 +208,12 @@ src/
   config.js           Regel-Einstellungen und ihre Prüfung
   game.js             wählt je nach Spielart die passende Engine und Computer-Stufe
   room.js             Raum: Warteraum, Spielstart, Züge, Vertretung, Reaktionen
-  net.js              MQTT-Verbindung zu mehreren Brokern, Verschlüsselung
+  net.js              MQTT-Verbindung zu mehreren Brokern, Verschlüsselung, Unterschriften
+  match.js, view.js   Partie beim Spielleiter und die Sicht jedes Platzes
+  games.js            Liste der Spiele auf dem Startbildschirm
+  clean.js            prüft und entschärft, was von anderen Geräten kommt
   bot.js, xbot.js     Stufe Mittel (Wizard, Extreme)
-  ai/                 Stufen Leicht, Schwer, Experte, Ultra; Simulation; Worker
+  ai/                 Stufen Leicht, Schwer, Experte, Ultra, Allwissend; Simulation; Worker
   tips.js             Tipps zu Regeln und Karten
   ranking.js          Rangliste am Spielende
   stats.js            Statistik aus dem Archiv

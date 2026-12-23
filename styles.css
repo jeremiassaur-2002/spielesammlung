@@ -544,8 +544,8 @@ body.theme-kerze .center .slot.sp:not(.win):not(.bombed) .card { filter: drop-sh
 .xsum td.xleft small { display: block; font-size: 11px; color: #7a6a52; }
 
 /* Computer-Stufe im Warteraum */
-.players .lvl { font: inherit; font-weight: 700; color: #5a4210; }
-.players button.lvl { margin-left: 2px; padding: 1px 9px; min-height: 26px; border-radius: 13px; border: 1px solid #c9a44c; background: #fff6d8; cursor: pointer; }
+.players .lvl { font: inherit; font-weight: 700; }
+.players button.lvl { color: #5a4210; margin-left: 2px; padding: 1px 9px; min-height: 26px; border-radius: 13px; border: 1px solid #c9a44c; background: #fff6d8; cursor: pointer; }
 .players button.lvl::after { content: ' ▾'; font-size: 11px; }
 .players button.lvl:focus-visible { outline: 3px solid #7a5a1c; outline-offset: 1px; }
 body.theme-kerze .players .lvl { color: #f0d79a; }
