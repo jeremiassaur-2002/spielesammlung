@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-O5wyjv78Im3sdNwA0vAfXNV0EkwaBY+pEnOCUHhb850='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://i.imgflip.com; media-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' https://api.imgflip.com wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884 wss://public.cloud.shiftr.io ws://127.0.0.1:* ws://localhost:*; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-WdsOWslZ2yROh9+Omnj8o1XKWx2M4Ruv1x7cFjvfTjA='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://i.imgflip.com; media-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' https://api.imgflip.com wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884 wss://public.cloud.shiftr.io ws://127.0.0.1:* ws://localhost:*; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Zauberstich</title>
@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Caveat:wght@600&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=8f3f4cab55">
+<link rel="stylesheet" href="styles.css?v=10f0ffd6c6">
 </head>
 <body>
 
@@ -40,7 +40,7 @@
       </div>
       <p class="form-msg" id="startMsg" role="alert"></p>
     </form>
-    <p class="solo-note" id="soloNote" hidden>Mit Freunden online spielen: <a href="https://jeremiassaur-2002.github.io/wizard/" target="_blank" rel="noopener">jeremiassaur-2002.github.io/wizard</a></p>
+    <p class="solo-note" id="soloNote" hidden>Fassung ohne Netz. Mit Freunden online spielen: <a href="https://jeremiassaur-2002.github.io/wizard/" target="_blank" rel="noopener">jeremiassaur-2002.github.io/wizard</a></p>
     <div class="start-links"><button type="button" class="linkbtn" id="rulesBtn">Regeln ansehen</button><button type="button" class="linkbtn" id="archiveBtn">Spielarchiv</button><button type="button" class="linkbtn" id="statsBtn">Statistik</button><button type="button" class="linkbtn" id="lookBtn">Aussehen</button><a class="linkbtn" id="apkLink" href="zauberstich.apk" download hidden>Android-App laden</a></div>
   </div>
 </section>
@@ -94,86 +94,87 @@
 
 <!--stamp--><script type="importmap">{
  "imports": {
-  "./src/ai/allwissend.js": "./src/ai/allwissend.js?v=8f3f4cab55",
-  "./src/ai/experte.js": "./src/ai/experte.js?v=8f3f4cab55",
-  "./src/ai/know.js": "./src/ai/know.js?v=8f3f4cab55",
-  "./src/ai/leicht.js": "./src/ai/leicht.js?v=8f3f4cab55",
-  "./src/ai/schwer.js": "./src/ai/schwer.js?v=8f3f4cab55",
-  "./src/ai/sim.js": "./src/ai/sim.js?v=8f3f4cab55",
-  "./src/ai/think.js": "./src/ai/think.js?v=8f3f4cab55",
-  "./src/ai/ultra.js": "./src/ai/ultra.js?v=8f3f4cab55",
-  "./src/ai/worker.js": "./src/ai/worker.js?v=8f3f4cab55",
-  "./src/ai/xallwissend.js": "./src/ai/xallwissend.js?v=8f3f4cab55",
-  "./src/ai/xexperte.js": "./src/ai/xexperte.js?v=8f3f4cab55",
-  "./src/ai/xknow.js": "./src/ai/xknow.js?v=8f3f4cab55",
-  "./src/ai/xleicht.js": "./src/ai/xleicht.js?v=8f3f4cab55",
-  "./src/ai/xschwer.js": "./src/ai/xschwer.js?v=8f3f4cab55",
-  "./src/ai/xsim.js": "./src/ai/xsim.js?v=8f3f4cab55",
-  "./src/ai/xultra.js": "./src/ai/xultra.js?v=8f3f4cab55",
-  "./src/archive.js": "./src/archive.js?v=8f3f4cab55",
-  "./src/bot.js": "./src/bot.js?v=8f3f4cab55",
-  "./src/cards.js": "./src/cards.js?v=8f3f4cab55",
-  "./src/clean.js": "./src/clean.js?v=8f3f4cab55",
-  "./src/config.js": "./src/config.js?v=8f3f4cab55",
-  "./src/engine.js": "./src/engine.js?v=8f3f4cab55",
-  "./src/extreme.js": "./src/extreme.js?v=8f3f4cab55",
-  "./src/game.js": "./src/game.js?v=8f3f4cab55",
-  "./src/games.js": "./src/games.js?v=8f3f4cab55",
-  "./src/levels.js": "./src/levels.js?v=8f3f4cab55",
-  "./src/match.js": "./src/match.js?v=8f3f4cab55",
-  "./src/meme/bilder.js": "./src/meme/bilder.js?v=8f3f4cab55",
-  "./src/meme/client.js": "./src/meme/client.js?v=8f3f4cab55",
-  "./src/meme/config.js": "./src/meme/config.js?v=8f3f4cab55",
-  "./src/meme/engine.js": "./src/meme/engine.js?v=8f3f4cab55",
-  "./src/meme/flicken.js": "./src/meme/flicken.js?v=8f3f4cab55",
-  "./src/meme/frei.js": "./src/meme/frei.js?v=8f3f4cab55",
-  "./src/meme/host.js": "./src/meme/host.js?v=8f3f4cab55",
-  "./src/meme/main.js": "./src/meme/main.js?v=8f3f4cab55",
-  "./src/meme/probe.js": "./src/meme/probe.js?v=8f3f4cab55",
-  "./src/meme/pruefung.js": "./src/meme/pruefung.js?v=8f3f4cab55",
-  "./src/meme/settings.js": "./src/meme/settings.js?v=8f3f4cab55",
-  "./src/meme/sprueche.js": "./src/meme/sprueche.js?v=8f3f4cab55",
-  "./src/meme/stapel/de-derb.js": "./src/meme/stapel/de-derb.js?v=8f3f4cab55",
-  "./src/meme/stapel/de-harmlos.js": "./src/meme/stapel/de-harmlos.js?v=8f3f4cab55",
-  "./src/meme/stapel/en-derb.js": "./src/meme/stapel/en-derb.js?v=8f3f4cab55",
-  "./src/meme/stapel/en-harmlos.js": "./src/meme/stapel/en-harmlos.js?v=8f3f4cab55",
-  "./src/meme/view.js": "./src/meme/view.js?v=8f3f4cab55",
-  "./src/net.js": "./src/net.js?v=8f3f4cab55",
-  "./src/ranking.js": "./src/ranking.js?v=8f3f4cab55",
-  "./src/rng.js": "./src/rng.js?v=8f3f4cab55",
-  "./src/room.js": "./src/room.js?v=8f3f4cab55",
-  "./src/say.js": "./src/say.js?v=8f3f4cab55",
-  "./src/seating.js": "./src/seating.js?v=8f3f4cab55",
-  "./src/stats.js": "./src/stats.js?v=8f3f4cab55",
-  "./src/tips.js": "./src/tips.js?v=8f3f4cab55",
-  "./src/ui/app.js": "./src/ui/app.js?v=8f3f4cab55",
-  "./src/ui/cardart.js": "./src/ui/cardart.js?v=8f3f4cab55",
-  "./src/ui/effects.js": "./src/ui/effects.js?v=8f3f4cab55",
-  "./src/ui/home.js": "./src/ui/home.js?v=8f3f4cab55",
-  "./src/ui/houseview.js": "./src/ui/houseview.js?v=8f3f4cab55",
-  "./src/ui/levelview.js": "./src/ui/levelview.js?v=8f3f4cab55",
-  "./src/ui/look.js": "./src/ui/look.js?v=8f3f4cab55",
-  "./src/ui/mode.js": "./src/ui/mode.js?v=8f3f4cab55",
-  "./src/ui/sayview.js": "./src/ui/sayview.js?v=8f3f4cab55",
-  "./src/ui/seatview.js": "./src/ui/seatview.js?v=8f3f4cab55",
-  "./src/ui/settings.js": "./src/ui/settings.js?v=8f3f4cab55",
-  "./src/ui/skins/common.js": "./src/ui/skins/common.js?v=8f3f4cab55",
-  "./src/ui/skins/edel.js": "./src/ui/skins/edel.js?v=8f3f4cab55",
-  "./src/ui/skins/figuren.js": "./src/ui/skins/figuren.js?v=8f3f4cab55",
-  "./src/ui/skins/klassik.js": "./src/ui/skins/klassik.js?v=8f3f4cab55",
-  "./src/ui/skins/obsidian.js": "./src/ui/skins/obsidian.js?v=8f3f4cab55",
-  "./src/ui/skins/perlmutt.js": "./src/ui/skins/perlmutt.js?v=8f3f4cab55",
-  "./src/ui/skins/porzellan.js": "./src/ui/skins/porzellan.js?v=8f3f4cab55",
-  "./src/ui/skins/silber.js": "./src/ui/skins/silber.js?v=8f3f4cab55",
-  "./src/ui/sound.js": "./src/ui/sound.js?v=8f3f4cab55",
-  "./src/ui/table.js": "./src/ui/table.js?v=8f3f4cab55",
-  "./src/ui/tip.js": "./src/ui/tip.js?v=8f3f4cab55",
-  "./src/ui/xview.js": "./src/ui/xview.js?v=8f3f4cab55",
-  "./src/view.js": "./src/view.js?v=8f3f4cab55",
-  "./src/xbot.js": "./src/xbot.js?v=8f3f4cab55"
+  "./src/ai/allwissend.js": "./src/ai/allwissend.js?v=10f0ffd6c6",
+  "./src/ai/experte.js": "./src/ai/experte.js?v=10f0ffd6c6",
+  "./src/ai/know.js": "./src/ai/know.js?v=10f0ffd6c6",
+  "./src/ai/leicht.js": "./src/ai/leicht.js?v=10f0ffd6c6",
+  "./src/ai/schwer.js": "./src/ai/schwer.js?v=10f0ffd6c6",
+  "./src/ai/sim.js": "./src/ai/sim.js?v=10f0ffd6c6",
+  "./src/ai/think.js": "./src/ai/think.js?v=10f0ffd6c6",
+  "./src/ai/ultra.js": "./src/ai/ultra.js?v=10f0ffd6c6",
+  "./src/ai/worker.js": "./src/ai/worker.js?v=10f0ffd6c6",
+  "./src/ai/xallwissend.js": "./src/ai/xallwissend.js?v=10f0ffd6c6",
+  "./src/ai/xexperte.js": "./src/ai/xexperte.js?v=10f0ffd6c6",
+  "./src/ai/xknow.js": "./src/ai/xknow.js?v=10f0ffd6c6",
+  "./src/ai/xleicht.js": "./src/ai/xleicht.js?v=10f0ffd6c6",
+  "./src/ai/xschwer.js": "./src/ai/xschwer.js?v=10f0ffd6c6",
+  "./src/ai/xsim.js": "./src/ai/xsim.js?v=10f0ffd6c6",
+  "./src/ai/xultra.js": "./src/ai/xultra.js?v=10f0ffd6c6",
+  "./src/archive.js": "./src/archive.js?v=10f0ffd6c6",
+  "./src/bot.js": "./src/bot.js?v=10f0ffd6c6",
+  "./src/cards.js": "./src/cards.js?v=10f0ffd6c6",
+  "./src/clean.js": "./src/clean.js?v=10f0ffd6c6",
+  "./src/config.js": "./src/config.js?v=10f0ffd6c6",
+  "./src/engine.js": "./src/engine.js?v=10f0ffd6c6",
+  "./src/extreme.js": "./src/extreme.js?v=10f0ffd6c6",
+  "./src/game.js": "./src/game.js?v=10f0ffd6c6",
+  "./src/games.js": "./src/games.js?v=10f0ffd6c6",
+  "./src/levels.js": "./src/levels.js?v=10f0ffd6c6",
+  "./src/match.js": "./src/match.js?v=10f0ffd6c6",
+  "./src/meme/bilder.js": "./src/meme/bilder.js?v=10f0ffd6c6",
+  "./src/meme/client.js": "./src/meme/client.js?v=10f0ffd6c6",
+  "./src/meme/config.js": "./src/meme/config.js?v=10f0ffd6c6",
+  "./src/meme/engine.js": "./src/meme/engine.js?v=10f0ffd6c6",
+  "./src/meme/flicken.js": "./src/meme/flicken.js?v=10f0ffd6c6",
+  "./src/meme/frei.js": "./src/meme/frei.js?v=10f0ffd6c6",
+  "./src/meme/host.js": "./src/meme/host.js?v=10f0ffd6c6",
+  "./src/meme/main.js": "./src/meme/main.js?v=10f0ffd6c6",
+  "./src/meme/probe.js": "./src/meme/probe.js?v=10f0ffd6c6",
+  "./src/meme/pruefung.js": "./src/meme/pruefung.js?v=10f0ffd6c6",
+  "./src/meme/settings.js": "./src/meme/settings.js?v=10f0ffd6c6",
+  "./src/meme/sprueche.js": "./src/meme/sprueche.js?v=10f0ffd6c6",
+  "./src/meme/stapel/de-derb.js": "./src/meme/stapel/de-derb.js?v=10f0ffd6c6",
+  "./src/meme/stapel/de-harmlos.js": "./src/meme/stapel/de-harmlos.js?v=10f0ffd6c6",
+  "./src/meme/stapel/en-derb.js": "./src/meme/stapel/en-derb.js?v=10f0ffd6c6",
+  "./src/meme/stapel/en-harmlos.js": "./src/meme/stapel/en-harmlos.js?v=10f0ffd6c6",
+  "./src/meme/view.js": "./src/meme/view.js?v=10f0ffd6c6",
+  "./src/net.js": "./src/net.js?v=10f0ffd6c6",
+  "./src/pagepool.js": "./src/pagepool.js?v=10f0ffd6c6",
+  "./src/ranking.js": "./src/ranking.js?v=10f0ffd6c6",
+  "./src/rng.js": "./src/rng.js?v=10f0ffd6c6",
+  "./src/room.js": "./src/room.js?v=10f0ffd6c6",
+  "./src/say.js": "./src/say.js?v=10f0ffd6c6",
+  "./src/seating.js": "./src/seating.js?v=10f0ffd6c6",
+  "./src/stats.js": "./src/stats.js?v=10f0ffd6c6",
+  "./src/tips.js": "./src/tips.js?v=10f0ffd6c6",
+  "./src/ui/app.js": "./src/ui/app.js?v=10f0ffd6c6",
+  "./src/ui/cardart.js": "./src/ui/cardart.js?v=10f0ffd6c6",
+  "./src/ui/effects.js": "./src/ui/effects.js?v=10f0ffd6c6",
+  "./src/ui/home.js": "./src/ui/home.js?v=10f0ffd6c6",
+  "./src/ui/houseview.js": "./src/ui/houseview.js?v=10f0ffd6c6",
+  "./src/ui/levelview.js": "./src/ui/levelview.js?v=10f0ffd6c6",
+  "./src/ui/look.js": "./src/ui/look.js?v=10f0ffd6c6",
+  "./src/ui/mode.js": "./src/ui/mode.js?v=10f0ffd6c6",
+  "./src/ui/sayview.js": "./src/ui/sayview.js?v=10f0ffd6c6",
+  "./src/ui/seatview.js": "./src/ui/seatview.js?v=10f0ffd6c6",
+  "./src/ui/settings.js": "./src/ui/settings.js?v=10f0ffd6c6",
+  "./src/ui/skins/common.js": "./src/ui/skins/common.js?v=10f0ffd6c6",
+  "./src/ui/skins/edel.js": "./src/ui/skins/edel.js?v=10f0ffd6c6",
+  "./src/ui/skins/figuren.js": "./src/ui/skins/figuren.js?v=10f0ffd6c6",
+  "./src/ui/skins/klassik.js": "./src/ui/skins/klassik.js?v=10f0ffd6c6",
+  "./src/ui/skins/obsidian.js": "./src/ui/skins/obsidian.js?v=10f0ffd6c6",
+  "./src/ui/skins/perlmutt.js": "./src/ui/skins/perlmutt.js?v=10f0ffd6c6",
+  "./src/ui/skins/porzellan.js": "./src/ui/skins/porzellan.js?v=10f0ffd6c6",
+  "./src/ui/skins/silber.js": "./src/ui/skins/silber.js?v=10f0ffd6c6",
+  "./src/ui/sound.js": "./src/ui/sound.js?v=10f0ffd6c6",
+  "./src/ui/table.js": "./src/ui/table.js?v=10f0ffd6c6",
+  "./src/ui/tip.js": "./src/ui/tip.js?v=10f0ffd6c6",
+  "./src/ui/xview.js": "./src/ui/xview.js?v=10f0ffd6c6",
+  "./src/view.js": "./src/view.js?v=10f0ffd6c6",
+  "./src/xbot.js": "./src/xbot.js?v=10f0ffd6c6"
  }
 }</script><!--/stamp-->
 <script src="vendor/mqtt.min.js"></script>
-<script type="module" src="src/ui/app.js?v=8f3f4cab55"></script>
+<script type="module" src="src/ui/app.js?v=10f0ffd6c6"></script>
 </body>
 </html>

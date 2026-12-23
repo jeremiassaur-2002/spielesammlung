@@ -15,7 +15,7 @@ Deutsch und Englisch, wie viel selbst getippt wird, Bildquellen, Ziel, Zeit und 
 ## Bilder
 - **Eigene Memes** werden auf dem Handy neu gezeichnet, dabei fallen Aufnahmeort und andere Angaben weg. Sie liegen nur
   auf diesem Handy. Verschickt werden sie verschlüsselt, und nur wenn sie vorgeschlagen oder gezeigt werden. Das
-  Vorschlagen lässt sich unter „Meine Memes“ abschalten.
+  Vorschlagen ist anfangs aus. Man schaltet es unter „Meine Memes“ ein, und es gilt nur für diesen Raum.
 - **Freie Bilder** liegen in `bilder/`, Herkunft und Lizenz in `bilder/quellen.md`. Bekannte Meme-Vorlagen gehören nicht
   hierher, weil sie geschützt sind.
 - **Imgflip-Vorlagen** lädt jedes Handy selbst, wenn die Quelle eingeschaltet ist. Der Link zu imgflip.com ist Pflicht.
