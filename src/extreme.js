@@ -1,7 +1,7 @@
 // Regel-Engine nach Wizard Extreme: Vorhersage mit Chips statt Ansagen, Rot ist immer Trumpf, Strafpunkte.
 // Rein und deterministisch wie engine.js, mit derselben Schnittstelle (createGame, legal, slotFor, applyAction).
 import { X_SUITS, xDeck, xMaxValue } from './cards.js';
-import { hash32, makeRng, shuffle } from './rng.js';
+import { dealRng, shuffle, splitSeed } from './rng.js';
 import { normalizeCfg, numRoundsFor } from './config.js';
 import { playerEntry } from './levels.js';
 import { ENGINE_VERSION, RuleError } from './engine.js';
@@ -54,24 +54,25 @@ export function createGame({ seed, players, options = {} }) {
   const n = players.length;
   if (n < 3 || n > 5) throw new RuleError('Wizard Extreme braucht 3 bis 5 Spieler');
   const opts = normalizeCfg({ ...options, game: 'extreme' }, n);
+  const sd = splitSeed(seed);
   const s = {
     v: ENGINE_VERSION,
     kind: 'extreme',
-    seed: seed >>> 0,
+    ...sd,
     players: players.map(playerEntry),
     opts,
     numRounds: numRoundsFor(opts, n),
     maxValue: xMaxValue(n),
     trumpSuit: 'r', trumpCard: null, deck: [], blind: false,
     round: 1,
-    dealer: (seed >>> 0) % n,
+    dealer: sd.seed % n,
     phase: 'predict',
     hands: [], played: [], supply: { ...SUPPLY }, chips: [], magician: null, predicted: [], won: [], pen: [],
     turn: null, trick: null, pending: null, lastTrick: null,
     history: [], scores: Array(n).fill(0),
     actionCount: 0, events: [],
   };
-  const deck = shuffle(xDeck(n), makeRng(hash32(s.seed, s.round, 0x5eed)));
+  const deck = shuffle(xDeck(n), dealRng(s, 0x5eed));
   beginRound(s, Array.from({ length: n }, (_, i) => deck.slice(i * HAND, (i + 1) * HAND)));
   return s;
 }
@@ -111,6 +112,7 @@ function stealFrom(s, me) {
 
 function legalPlays(s, seat) {
   const hand = s.hands[seat] || [];
+  if (hand.includes('?')) return []; // Sicht eines Mitspielers: fremde Karten sind unbekannt
   if (!s.trick.plays.length) return hand.slice();
   const led = suitOf(s.trick.plays[0].card);
   const same = hand.filter((c) => suitOf(c) === led);
@@ -252,6 +254,6 @@ function endRound(s) {
   }
   s.round++;
   s.dealer = (s.dealer + 1) % n;
-  const deck = shuffle(xDeck(n), makeRng(hash32(s.seed, s.round, 0x5eed)));
+  const deck = shuffle(xDeck(n), dealRng(s, 0x5eed));
   beginRound(s, Array.from({ length: n }, (_, i) => deck.slice(i * HAND, (i + 1) * HAND)));
 }

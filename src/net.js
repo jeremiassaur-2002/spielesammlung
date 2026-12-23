@@ -38,13 +38,13 @@ function fromB64(str) {
   return u8;
 }
 
-// Topic und Schlüssel werden aus dem Raum-Code abgeleitet: Fremde am Broker sehen nur Datensalat.
-export async function roomKeys(code) {
-  const c = code.trim().toUpperCase();
-  const t = await crypto.subtle.digest('SHA-256', enc.encode('zauberstich/topic/v1/' + c));
-  const k = await crypto.subtle.digest('SHA-256', enc.encode('zauberstich/key/v1/' + c));
-  const key = await crypto.subtle.importKey('raw', k, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
-  return { topic: 'zst1/' + hex(t).slice(0, 24), key };
+// Topic und Schlüssel werden aus dem Raum-Code abgeleitet: Fremde am Broker sehen nur Datensalat. Der Code ist kurz,
+// deshalb ist die Ableitung absichtlich langsam (PBKDF2), damit sich Codes nicht schnell durchprobieren lassen.
+export async function roomKeys(code, iterations = 600000) {
+  const base = await crypto.subtle.importKey('raw', enc.encode(code.trim().toUpperCase()), 'PBKDF2', false, ['deriveBits']);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('spielesammlung/raum/v2'), iterations }, base, 512));
+  const key = await crypto.subtle.importKey('raw', bits.slice(0, 32), { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+  return { topic: 'zst2/' + hex(bits.slice(32, 44)), key };
 }
 
 export async function seal(key, obj) {
@@ -66,6 +66,71 @@ export async function unseal(key, text) {
   } catch {
     return null;
   }
+}
+
+// ---------- Post an ein einzelnes Gerät ----------
+// Jedes Gerät hat ein eigenes Schlüsselpaar (ECDH P-256). Aus dem eigenen geheimen und dem fremden öffentlichen
+// Schlüssel entsteht für je zwei Geräte ein gemeinsamer Schlüssel; der Raum-Code reicht zum Mitlesen nicht.
+const EC = { name: 'ECDH', namedCurve: 'P-256' };
+
+const SIG = { name: 'ECDSA', namedCurve: 'P-256' };
+const SIGN = { name: 'ECDSA', hash: 'SHA-256' };
+
+// saved: früher gespeicherte Schlüssel dieses Geräts; ohne (oder defekt) entstehen neue.
+// pub = öffentlicher Teil zum Verschlüsseln und zum Prüfen der Unterschrift, mit Punkt getrennt.
+export async function loadIdentity(saved) {
+  if (saved && saved.pub && saved.jwk && saved.sigJwk) {
+    try {
+      return {
+        ...saved,
+        priv: await crypto.subtle.importKey('jwk', saved.jwk, EC, false, ['deriveBits']),
+        sig: await crypto.subtle.importKey('jwk', saved.sigJwk, SIG, false, ['sign']),
+      };
+    } catch { /* neu anlegen */ }
+  }
+  const a = await crypto.subtle.generateKey(EC, true, ['deriveBits']);
+  const b = await crypto.subtle.generateKey(SIG, true, ['sign', 'verify']);
+  const raw = async (k) => toB64(new Uint8Array(await crypto.subtle.exportKey('raw', k)));
+  return {
+    pub: (await raw(a.publicKey)) + '.' + (await raw(b.publicKey)),
+    jwk: await crypto.subtle.exportKey('jwk', a.privateKey), sigJwk: await crypto.subtle.exportKey('jwk', b.privateKey),
+    priv: a.privateKey, sig: b.privateKey,
+  };
+}
+
+export async function sign(ident, text) {
+  return toB64(new Uint8Array(await crypto.subtle.sign(SIGN, ident.sig, enc.encode(text))));
+}
+
+const verifiers = new Map();
+export async function verify(pub, text, sig) {
+  try {
+    if (!verifiers.has(pub)) {
+      if (verifiers.size > 200) verifiers.clear();
+      verifiers.set(pub, crypto.subtle.importKey('raw', fromB64(pub.split('.')[1]), SIG, false, ['verify']));
+    }
+    return await crypto.subtle.verify(SIGN, await verifiers.get(pub), fromB64(sig), enc.encode(text));
+  } catch {
+    return false;
+  }
+}
+
+export async function pairKey(priv, pub) {
+  const other = await crypto.subtle.importKey('raw', fromB64(pub.split('.')[0]), EC, false, []);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: other }, priv, 256));
+  const label = enc.encode('zauberstich/pair/v1/');
+  const mix = new Uint8Array(label.length + bits.length);
+  mix.set(label);
+  mix.set(bits, label.length);
+  const k = await crypto.subtle.digest('SHA-256', mix);
+  return crypto.subtle.importKey('raw', k, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+}
+
+// Geheimer Startwert einer Partie: 256 Bit, damit niemand ihn aus den eigenen Karten durchprobieren kann.
+export function randomKey() {
+  const a = new Uint32Array(8);
+  crypto.getRandomValues(a);
+  return [...a];
 }
 
 export function payloadText(payload) {

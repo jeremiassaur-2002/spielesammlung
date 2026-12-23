@@ -1,11 +1,11 @@
 // Regel-Engine nach Wizard (Klassik, 20/25/30 Jahre) mit den offiziellen Varianten.
 // Rein und deterministisch: Zustand = Ergebnis von createGame + applyAction(…) in Reihenfolge.
 import { SUITS, cardInfo, deckFor, BASE_DECK } from './cards.js';
-import { hash32, makeRng, shuffle } from './rng.js';
+import { dealRng, shuffle, splitSeed } from './rng.js';
 import { normalizeCfg, numRoundsFor } from './config.js';
 import { playerEntry } from './levels.js';
 
-export const ENGINE_VERSION = 'zst-2.5.0';
+export const ENGINE_VERSION = 'zst-3.0.0';
 
 export class RuleError extends Error {}
 
@@ -18,16 +18,17 @@ export function createGame({ seed, players, options = {} }) {
   const n = players.length;
   if (n < 3 || n > 6) throw new RuleError('Es braucht 3 bis 6 Spieler');
   const opts = normalizeCfg(options, n);
+  const sd = splitSeed(seed);
   const s = {
     v: ENGINE_VERSION,
-    seed: seed >>> 0,
+    ...sd,
     players: players.map(playerEntry),
     opts,
     numRounds: numRoundsFor(opts, n),
     handSize: 0,
     blind: false,
     round: 1,
-    dealer: (seed >>> 0) % n,
+    dealer: sd.seed % n,
     phase: 'deal',
     hands: [], deck: [], trumpCard: null, trumpSuit: null, aside: [],
     bids: [], tricks: [], taken: [], voidPile: [], wolkeCount: [], pen: [],
@@ -51,14 +52,14 @@ function startRound(s) {
     for (let i = 0; i < 4; i++) {
       const own = [...Array.from({ length: 13 }, (_, k) => SUITS[i] + (k + 1)), 'Z' + (i + 1), 'N' + (i + 1)];
       if (i >= n) { rest.push(...own); continue; }
-      const mixed = shuffle(own, makeRng(hash32(s.seed, s.round, 0xef00 + i)));
+      const mixed = shuffle(own, dealRng(s, 0xef00 + i));
       hands[i] = mixed.slice(0, s.round + 3);
       rest.push(...mixed.slice(s.round + 3));
     }
     setup(s, hands, rest, { trump: null });
     return;
   }
-  const deck = shuffle(s.opts.variant === 'maximus' ? BASE_DECK : deckFor(s.opts.edition, s.opts.house), makeRng(hash32(s.seed, s.round, 0x5eed)));
+  const deck = shuffle(s.opts.variant === 'maximus' ? BASE_DECK : deckFor(s.opts.edition, s.opts.house), dealRng(s, 0x5eed));
   const each = s.opts.variant === 'maximus' ? Math.floor(60 / n) : s.round;
   let pos = 0;
   for (let k = 0; k < each; k++) for (let i = 1; i <= n; i++) hands[(s.dealer + i) % n].push(deck[pos++]);
@@ -155,6 +156,7 @@ export function leadSuit(plays) {
 
 function legalPlays(s, seat) {
   const hand = s.hands[seat];
+  if (hand.includes('?')) return []; // Sicht eines Mitspielers: fremde Karten sind unbekannt
   if (s.opts.variant === 'einfarbig') return hand.slice();
   const lead = leadSuit(s.trick.plays);
   if (!lead) return hand.slice();

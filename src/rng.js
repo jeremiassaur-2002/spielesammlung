@@ -48,3 +48,42 @@ export function shuffle(arr, rng) {
   }
   return a;
 }
+
+const rotl = (x, n) => (x << n) | (x >>> (32 - n));
+
+// ChaCha20 als Zufallsquelle, liefert uint32. key: 8 Wörter (256 Bit), nonce: bis zu 3 Wörter.
+// Anders als bei mulberry32 lässt sich aus den eigenen Karten nicht auf die übrigen schließen.
+export function chachaRng(key, ...nonce) {
+  const base = [0x61707865, 0x3320646e, 0x79622d32, 0x6b206574, ...key.map((x) => x | 0), 0, nonce[0] | 0, nonce[1] | 0, nonce[2] | 0];
+  let buf = []; let ctr = 0;
+  const block = () => {
+    base[12] = ctr++;
+    const x = base.slice();
+    const q = (a, b, c, d) => {
+      x[a] = (x[a] + x[b]) | 0; x[d] = rotl(x[d] ^ x[a], 16);
+      x[c] = (x[c] + x[d]) | 0; x[b] = rotl(x[b] ^ x[c], 12);
+      x[a] = (x[a] + x[b]) | 0; x[d] = rotl(x[d] ^ x[a], 8);
+      x[c] = (x[c] + x[d]) | 0; x[b] = rotl(x[b] ^ x[c], 7);
+    };
+    for (let i = 0; i < 10; i++) {
+      q(0, 4, 8, 12); q(1, 5, 9, 13); q(2, 6, 10, 14); q(3, 7, 11, 15);
+      q(0, 5, 10, 15); q(1, 6, 11, 12); q(2, 7, 8, 13); q(3, 4, 9, 14);
+    }
+    buf = x.map((v, i) => (v + base[i]) >>> 0);
+  };
+  return function next() {
+    if (!buf.length) block();
+    return buf.shift();
+  };
+}
+
+// Startwert einer Partie: eine Zahl (ältere Partien im Archiv, Tests) oder 8 Zufallswörter.
+// seed = kleine Zahl für Geber und Computer-Zufall; key = geheimer Schlüssel fürs Mischen.
+export function splitSeed(seed) {
+  if (Array.isArray(seed)) return { seed: chachaRng(seed, 0xb07)(), key: seed.map((x) => x >>> 0) };
+  return { seed: seed >>> 0 };
+}
+
+export function dealRng(s, salt) {
+  return s.key ? chachaRng(s.key, s.round, salt) : makeRng(hash32(s.seed, s.round, salt));
+}
