@@ -1,6 +1,6 @@
 // Statistik aus dem Spielarchiv dieses Geräts (rein). Menschen werden nach Gerät gezählt,
 // Computer nach Stufe zusammengefasst. Wizard: Punkte (mehr ist besser), Extreme: Strafpunkte (weniger ist besser).
-import { LEVELS, LEVEL_NAMES, normalizeLevel } from './levels.js';
+import { BOT_LEVELS, publicLevelName, normalizeLevel } from './levels.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -9,7 +9,7 @@ function keyOf(p) { return p.bot ? 'c:' + normalizeLevel(p.lvl) : 'h:' + p.id; }
 function blank(p, key, me) {
   return {
     key, me, bot: !!p.bot, lvl: p.bot ? normalizeLevel(p.lvl) : null,
-    name: p.bot ? `Computer (${LEVEL_NAMES[normalizeLevel(p.lvl)]})` : p.name,
+    name: p.bot ? `Computer (${publicLevelName(normalizeLevel(p.lvl))})` : p.name,
     games: 0, wins: 0, rounds: 0, total: 0, best: null, ts: -1,
     // Wizard
     hits: 0, high: 0, low: 0, sumRound: 0,
@@ -27,7 +27,7 @@ function finish(rows) {
   }));
   // Du zuerst, dann Menschen nach Partien, dann Computer nach Stufe.
   const rank = (r) => (r.me ? 0 : r.bot ? 2 : 1);
-  return out.sort((a, b) => rank(a) - rank(b) || (a.bot && b.bot ? LEVELS.indexOf(a.lvl) - LEVELS.indexOf(b.lvl) : b.games - a.games || a.name.localeCompare(b.name)));
+  return out.sort((a, b) => rank(a) - rank(b) || (a.bot && b.bot ? BOT_LEVELS.indexOf(a.lvl) - BOT_LEVELS.indexOf(b.lvl) : b.games - a.games || a.name.localeCompare(b.name)));
 }
 
 export function computeStats(archive, myId) {

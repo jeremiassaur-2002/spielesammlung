@@ -388,8 +388,8 @@ function playToEnd(s, onStep) {
   return s;
 }
 
-test('Engine-Version 2.5.0 (Ultra: alte Geräte sollen neu laden)', () => {
-  assert.equal(ENGINE_VERSION, 'zst-2.5.0');
+test('Engine-Version 3.0.0 (Kartenschutz: alte Geräte sollen neu laden)', () => {
+  assert.equal(ENGINE_VERSION, 'zst-3.0.0');
 });
 
 test('Hauskarten kommen zusätzlich in den Stapel', () => {

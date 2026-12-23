@@ -4,45 +4,59 @@ import http from 'node:http';
 import aedesFactory from 'aedes';
 import { WebSocketServer, createWebSocketStream } from 'ws';
 import mqtt from 'mqtt';
-import { createGame, applyAction, legal, slotFor } from '../src/engine.js';
+import { legal, slotFor } from '../src/engine.js';
 import { botAction } from '../src/bot.js';
-import { GameSync, RoomClient } from '../src/room.js';
+import { roomKeys, seal, unseal, loadIdentity, sign } from '../src/net.js';
+import { HostMatch, ViewMatch } from '../src/match.js';
+import { viewFor } from '../src/view.js';
+import { RoomClient } from '../src/room.js';
 
 const START = (n, bots = []) => ({
-  gameId: 'g1', seed: 4242, v: 'zst-1.0.0', ts: 1,
+  gameId: 'g1', seed: 4242, cfg: {},
   roster: Array.from({ length: n }, (_, i) => ({ id: 'dev' + i, name: 'P' + i, bot: bots.includes(i) })),
 });
 
-test('GameSync applies actions in slot order and buffers future slots', () => {
-  const st = START(3);
-  const ref = createGame({ seed: st.seed, players: st.roster });
-  const a0 = botAction(ref, legal(ref).seat);
-  const s1 = applyAction(ref, a0);
-  const a1 = botAction(s1, legal(s1).seat);
-  const g = new GameSync(st);
-  assert.equal(g.ingest(1, a1, 'devX'), false, 'future slot only buffered');
-  assert.equal(g.log.length, 0);
-  assert.equal(g.ingest(0, a0, 'devY'), true);
-  assert.equal(g.log.length, 2);
-  assert.equal(g.ingest(0, a0, 'devY'), false, 'duplicate ignored');
+test('HostMatch: Züge gelten der Reihe nach, der erste gültige zählt, Vorgriffe nur bei gleichzeitigen Phasen', () => {
+  const h = new HostMatch(START(3));
+  const seat = legal(h.state).seat;
+  const a0 = botAction(h.state, seat);
+  assert.equal(h.offer(1, { ...a0, seat: (seat + 1) % 3 }), false, 'Vorgriff abgelehnt');
+  assert.equal(h.offer(0, { ...a0, seat: (seat + 1) % 3 }), false, 'falscher Platz');
+  assert.equal(h.offer(0, a0), true);
+  assert.equal(h.offer(0, a0), false, 'schon gespielt');
+  assert.deepEqual(h.log, [a0]);
 });
 
-test('GameSync: an action by the seat owner beats a takeover action for the same slot, in any arrival order', () => {
-  const st = START(3);
-  const ref = createGame({ seed: st.seed, players: st.roster });
-  const L = legal(ref);
-  const owner = st.roster[L.seat].id;
-  // two different legal actions for the same slot
-  let alt;
-  if (L.phase === 'bid') alt = [{ t: 'bid', seat: L.seat, n: 0 }, { t: 'bid', seat: L.seat, n: 1 }].filter((a) => a.n !== L.bid.forbidden);
-  else alt = [{ t: 'trump', seat: L.seat, suit: 'b' }, { t: 'trump', seat: L.seat, suit: 'r' }];
-  const [mine, other] = [alt[0], alt[alt.length - 1]];
-  assert.notDeepEqual(mine, other);
-  const g1 = new GameSync(st); g1.ingest(0, other, 'devHelper'); g1.ingest(0, mine, owner);
-  const g2 = new GameSync(st); g2.ingest(0, mine, owner); g2.ingest(0, other, 'devHelper');
-  assert.deepEqual(g1.log[0], mine);
-  assert.deepEqual(g2.log[0], mine);
-  assert.deepEqual(g1.state, g2.state);
+test('HostMatch: verdeckte Ansagen in beliebiger Reihenfolge, nach Neuladen geht es weiter', () => {
+  const st = { ...START(3), cfg: { bid: 'hidden', edition: 'klassik' } };
+  let h = new HostMatch(st);
+  while (h.state.phase !== 'bid') h.offer(h.log.length, botAction(h.state, legal(h.state).seat));
+  const order = legal(h.state).multi;
+  const bid = (seat, n) => h.offer(slotFor(h.state, seat), { t: 'bid', seat, n });
+  bid(order[2], 1); bid(order[1], 0);
+  assert.equal(h.state.bids.every((b) => b === null), true);
+  h = new HostMatch(st, JSON.parse(JSON.stringify(h.dump())));
+  assert.equal(h.waiting(slotFor(h.state, order[2]), order[2]), true);
+  bid(order[0], 1);
+  assert.equal(h.state.phase, 'play');
+  assert.deepEqual(order.map((p) => h.state.bids[p]), [1, 0, 1]);
+});
+
+test('ViewMatch: Schritte ergeben dieselbe Sicht wie beim Spielleiter, auch verspätet und mit Lücke', () => {
+  const h = new HostMatch(START(4));
+  const v = new ViewMatch(); const late = new ViewMatch();
+  v.full(0, h.views[2]); late.full(0, h.views[2]);
+  for (let k = 0; k < 45; k++) {
+    h.offer(h.log.length, botAction(h.state, legal(h.state).seat));
+    for (const s of h.since(2, v.n)) v.step(JSON.parse(JSON.stringify(s)));
+    assert.deepEqual(v.state, JSON.parse(JSON.stringify(viewFor(h.state, 2))));
+  }
+  const steps = h.since(2, 0);
+  late.step(steps[1]);
+  assert.equal(late.gap, true);
+  late.step(steps[0]);
+  assert.equal(late.n, 2);
+  assert.equal(late.gap, false);
 });
 
 async function startBroker() {
@@ -62,6 +76,14 @@ const opts = (url, id, name) => ({
   code: 'TEST7', deviceId: id, name, brokers: [url], mqttLib: mqtt,
   botDelay: [2, 6], hbMs: 100, offlineMs: 500, syncDelayMs: 150,
 });
+
+// Beide sehen denselben Tisch; Hände und Startwert unterscheiden sich je Sicht.
+const sameTable = (A, B) => {
+  const open = ({ hands, ...s }) => ({ ...s, sizes: hands.map((h) => h.length) });
+  assert.deepEqual(open(B.game.state), JSON.parse(JSON.stringify(open(A.game.state))));
+};
+
+const memStore = () => { const m = new Map(); return { get: (k) => (m.has(k) ? JSON.parse(m.get(k)) : null), set: (k, v) => m.set(k, JSON.stringify(v)) }; };
 
 const waitFor = async (fn, ms = 30000, what = 'condition') => {
   const t0 = Date.now();
@@ -102,7 +124,7 @@ test('online: 2 humans + 2 bots play a complete game over a local broker and end
     A.startGame();
     await waitFor(() => A.game && B.game, 5000, 'start');
     await waitFor(() => A.game.state.phase === 'over' && B.game.state.phase === 'over', 60000, 'game over');
-    assert.deepEqual(A.game.state, B.game.state);
+    sameTable(A, B);
     assert.equal(A.game.state.history.length, 15);
   } finally {
     A.close(); B.close(); await b.close();
@@ -112,7 +134,8 @@ test('online: 2 humans + 2 bots play a complete game over a local broker and end
 test('online: a player who drops out is covered by the computer and catches up after rejoining', async () => {
   const b = await startBroker();
   const A = new RoomClient(opts(b.url, 'devA', 'Anna'));
-  const B = new RoomClient(opts(b.url, 'devB', 'Ben'));
+  const store = memStore(); // dasselbe Handy: behält sein Schlüsselpaar
+  const B = new RoomClient({ ...opts(b.url, 'devB', 'Ben'), store });
   let B2 = null;
   try {
     await A.connect(); await B.connect();
@@ -128,19 +151,19 @@ test('online: a player who drops out is covered by the computer and catches up a
     A.setTakeover(bSeat, true);
     const mark = A.game.state.actionCount;
     await waitFor(() => A.game.state.actionCount > mark + 60, 20000, 'game continues without B');
-    B2 = new RoomClient(opts(b.url, 'devB', 'Ben'));
+    B2 = new RoomClient({ ...opts(b.url, 'devB', 'Ben'), store });
     await B2.connect();
     await waitFor(() => B2.game && B2.game.state.actionCount >= A.game.state.actionCount - 1, 10000, 'B2 caught up');
     await waitFor(() => !A.takeover[bSeat], 5000, 'takeover cleared after return');
     autoplay(B2);
     await waitFor(() => A.game.state.phase === 'over' && B2.game.state.phase === 'over', 60000, 'game over');
-    assert.deepEqual(A.game.state, B2.game.state);
+    sameTable(A, B2);
   } finally {
     A.close(); B.close(); if (B2) B2.close(); await b.close();
   }
 });
 
-test('online: a player whose app is in the background stops driving the computer players', async () => {
+test('online: Vertretung – wer im Hintergrund ist, wird vertreten; wer da ist, bestimmt selbst', async () => {
   const b = await startBroker();
   const A = new RoomClient(opts(b.url, 'devA', 'Anna'));
   const B = new RoomClient(opts(b.url, 'devB', 'Ben'));
@@ -151,20 +174,19 @@ test('online: a player whose app is in the background stops driving the computer
     await waitFor(() => B.lobby.length === 3, 5000, 'bot');
     A.startGame();
     await waitFor(() => A.game && B.game, 5000, 'start');
-    assert.equal(A.amDriver(), true);
-    assert.equal(B.amDriver(), false);
+    const bSeat = B.game.mySeat;
+    A.send('tk/' + bSeat, { k: 'tk', g: A.game.gameId, seat: bSeat, on: true, ts: Date.now() });
+    await new Promise((r) => setTimeout(r, 200));
+    assert.ok(!B.takeover[bSeat], 'B ist da');
+    B.setAway(true);
+    await waitFor(() => A.isAway('devB'), 3000, 'away');
+    assert.equal(A.isOnline('devB'), true);
+    A.setTakeover(bSeat, true);
+    await waitFor(() => B.takeover[bSeat] === true, 3000, 'takeover reaches B');
+    B.setAway(false);
+    await waitFor(() => !A.takeover[bSeat], 3000, 'stand-in ends when B is back');
     A.setAway(true);
-    await waitFor(() => B.amDriver() && !A.amDriver(), 3000, 'driver handover');
-    assert.equal(A.isOnline('devA'), true, 'away still counts as online');
-    assert.equal(B.isAway('devA'), true);
-    const aSeat = A.game.mySeat;
-    B.setTakeover(aSeat, true);
-    await waitFor(() => A.takeover[aSeat] === true, 3000, 'takeover reaches A');
-    await new Promise((r) => setTimeout(r, 400));
-    assert.equal(B.takeover[aSeat], true, 'away player keeps the computer stand-in');
-    A.setAway(false);
-    await waitFor(() => A.amDriver() && !B.amDriver(), 3000, 'driver back');
-    await waitFor(() => !B.takeover[aSeat], 3000, 'stand-in ends when A is back');
+    await waitFor(() => B.hostGone, 3000, 'Spielleiter weg');
   } finally {
     A.close(); B.close(); await b.close();
   }
@@ -243,7 +265,7 @@ test('online: verdeckte Ansage – 2 Menschen und 2 Computer spielen bis zum End
     A.startGame();
     await waitFor(() => A.game && B.game, 5000, 'start');
     await waitFor(() => A.game.state.phase === 'over' && B.game.state.phase === 'over', 60000, 'game over');
-    assert.deepEqual(A.game.state, B.game.state);
+    sameTable(A, B);
   } finally {
     A.close(); B.close(); await b.close();
   }
@@ -265,7 +287,7 @@ test('online: Zugzeit – ist ein Spieler weg, spielt nach Ablauf der Computer f
     await waitFor(() => B.game, 5000, 'start');
     const bSeat = B.game.mySeat;
     B.close();
-    await waitFor(() => A.game.log.some((a, i) => a.seat === bSeat && a.auto === true && A.game.state.actionCount > i), 20000, 'computer plays for B');
+    await waitFor(() => A.host.log.some((a, i) => a.seat === bSeat && a.auto === true && A.game.state.actionCount > i), 20000, 'computer plays for B');
     const mark = A.game.state.actionCount;
     await waitFor(() => A.game.state.actionCount > mark + 10, 20000, 'game goes on');
   } finally {
@@ -291,7 +313,7 @@ test('online: Computer-Stufen im Warteraum – wählen, ändern (nur Spielleiter
     assert.equal(A.setBotLevel('devB', 'leicht'), false, 'nur Computer');
     await waitFor(() => bots().some((e) => e.lvl === 'leicht'), 5000, 'Stufe geändert');
     // Alter Eintrag ohne Stufe (älteres Gerät) gilt als Mittel.
-    A.handle({ k: 'lobby', id: 'bot-alt', name: 'Alt', joinTs: 1, bot: true, ts: Date.now() });
+    A.handle({ k: 'lobby', from: 'devA', id: 'bot-alt', name: 'Alt', joinTs: 1, bot: true, ts: Date.now() });
     assert.equal(A.lobby.find((e) => e.id === 'bot-alt').lvl, 'mittel');
     A.removeBot('bot-alt');
     A.startGame();
@@ -334,13 +356,150 @@ test('Reaktionen: Emoji und Text kommen über zwei Broker genau einmal an, mit P
     await pause(300);
     assert.equal(gotB.length, 2);
     assert.equal(gotB[1].txt, 'Gut gespielt!');
-    B.handle({ k: 'say', id: 'devA', g: 'zzzz', txt: 'alte Partie' });
-    B.handle({ k: 'say', id: 'devX', g: A.game.gameId, txt: 'fremd' });
-    B.handle({ k: 'say', id: A.game.roster.find((p) => p.bot).id, g: A.game.gameId, txt: 'Computer' });
+    B.handle({ k: 'say', from: 'devA', id: 'devA', g: 'zzzz', txt: 'alte Partie' });
+    B.handle({ k: 'say', from: 'devX', id: 'devX', g: A.game.gameId, txt: 'fremd' });
+    B.handle({ k: 'say', from: A.game.roster.find((p) => p.bot).id, id: A.game.roster.find((p) => p.bot).id, g: A.game.gameId, txt: 'Computer' });
     assert.equal(gotB.length, 2, 'fremde Partie, Unbekannte und Computer werden verworfen');
-    for (let i = 0; i < 7; i++) B.handle({ k: 'say', id: 'devA', g: A.game.gameId, txt: 'Flut ' + i });
+    for (let i = 0; i < 7; i++) B.handle({ k: 'say', from: 'devA', id: 'devA', g: A.game.gameId, txt: 'Flut ' + i });
     assert.equal(gotB.length, 6, 'höchstens 6 je 10 s');
   } finally {
     A.close(); B.close(); await b1.close(); await b2.close();
+  }
+});
+
+
+test('Kartenschutz: Mitspieler bekommen fremde Karten, Stapel und Startwert nie; der Raum-Code reicht nicht zum Mitlesen', async () => {
+  const b = await startBroker();
+  const A = new RoomClient(opts(b.url, 'devA', 'Anna'));
+  const B = new RoomClient(opts(b.url, 'devB', 'Ben'));
+  // Lauscher mit Raum-Code: entschlüsselt alles, was der Raum-Schlüssel hergibt.
+  const { topic, key } = await roomKeys('TEST7');
+  const heard = [];
+  const spy = mqtt.connect(b.url);
+  const up = new Promise((r) => spy.on('connect', r));
+  try {
+    await up;
+    await new Promise((r) => spy.subscribe(topic + '/#', r));
+    spy.on('message', (t, p) => { if (p.length) heard.push(unseal(key, p.toString()).then((x) => (x.m ? x.m : JSON.stringify(x)))); });
+    await A.connect(); await B.connect();
+    await waitFor(() => A.lobby.length === 2 && B.lobby.length === 2, 5000, 'lobby');
+    A.addBot('allwissend');
+    await waitFor(() => B.lobby.length === 3, 5000, 'bot');
+    autoplay(A); autoplay(B);
+    A.startGame();
+    await waitFor(() => B.game && B.game.state.round >= 4, 20000, 'Runde 4');
+    const st = B.game.state;
+    const me = B.game.mySeat;
+    st.hands.forEach((h, i) => { if (i !== me) assert.ok(h.every((c) => c === '?')); });
+    assert.ok(st.deck.length && st.deck.every((c) => c === '?'));
+    assert.equal(st.seed, 0);
+    assert.equal(st.key, undefined);
+    assert.equal(B.host, null);
+    assert.equal(B.startMsg.seed, undefined);
+    A.game.state.hands.forEach((h, i) => { if (i !== A.game.mySeat) assert.ok(h.every((c) => c === '?'), 'auch die Anzeige des Spielleiters'); });
+    const texts = await Promise.all(heard);
+    assert.ok(texts.length > 30);
+    for (const t of texts) { const m = JSON.parse(t); assert.ok(!('seed' in m) && !('st' in m) && !('steps' in m) && !('a' in m), t.slice(0, 80)); }
+  } finally {
+    spy.end(true); A.close(); B.close(); await b.close();
+  }
+});
+
+test('Sicherheit: gefälschte Absender, fremde Spielleiter und Raumnachrichten ohne Unterschrift zählen nicht', async () => {
+  const b = await startBroker();
+  const A = new RoomClient(opts(b.url, 'devA', 'Anna'));
+  const B = new RoomClient(opts(b.url, 'devB', 'Ben'));
+  const evil = mqtt.connect(b.url);
+  const up = new Promise((r) => evil.on('connect', r));
+  const { topic, key } = await roomKeys('TEST7');
+  const ident = await loadIdentity(null);
+  const put = async (sub, msg) => {
+    const m = JSON.stringify({ mid: Math.random().toString(36), pk: ident.pub, ts: Date.now() + 5000, ...msg });
+    evil.publish(topic + '/' + sub, await seal(key, { m, s: await sign(ident, topic + m) }));
+  };
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  try {
+    await up;
+    await A.connect(); await B.connect();
+    await waitFor(() => A.lobby.length === 2 && B.lobby.length === 2, 5000, 'lobby');
+    A.connectedAt -= 6000; B.connectedAt -= 6000;
+    const got = [];
+    B.on('game', (x) => got.push(x));
+    await put('x', { k: 'x', from: 'devA', data: 'falsch' });
+    await put('lobby/devA', { k: 'lobby', from: 'devA', id: 'devA', name: 'Falsch', joinTs: 1, bot: false });
+    await put('lobby/devA', { k: 'bye', from: 'devA', id: 'devA' });
+    await put('cfg', { k: 'cfg', from: 'devX', cfg: { edition: 'klassik' } });
+    await put('start', { k: 'start', from: 'devX', host: 'devX', game: 'wizard', gameId: 'evil', roster: [{ id: 'devB', name: 'Ben' }], v: 'zst-3.0.0' });
+    evil.publish(topic + '/lobby/devA', '', { retain: true });
+    evil.publish(topic + '/x', await seal(key, { k: 'x', from: 'devA', data: 'ohne' }));
+    await pause(300);
+    assert.deepEqual(got, []);
+    assert.equal(B.lobby.find((e) => e.id === 'devA').name, 'Anna');
+    assert.equal(B.startMsg, null);
+    assert.notEqual(B.cfg.edition, 'klassik');
+    assert.equal(B.adminId, 'devA');
+    A.sendGame({ hallo: 1 });
+    A.sendTo('devB', { nur: 'du' });
+    await waitFor(() => got.length === 2, 3000, 'echte Nachrichten');
+    assert.deepEqual(got, [{ from: 'devA', data: { hallo: 1 }, priv: false }, { from: 'devA', data: { nur: 'du' }, priv: true }]);
+  } finally {
+    evil.end(true); A.close(); B.close(); await b.close();
+  }
+});
+
+test('Spielleiter lädt neu: die Partie geht mit denselben Karten weiter', async () => {
+  const b = await startBroker();
+  const store = memStore();
+  let A = new RoomClient({ ...opts(b.url, 'devA', 'Anna'), store, joinTs: 5 });
+  const B = new RoomClient(opts(b.url, 'devB', 'Ben'));
+  try {
+    await A.connect(); await B.connect();
+    await waitFor(() => A.lobby.length === 2 && B.lobby.length === 2, 5000, 'lobby');
+    A.addBot();
+    await waitFor(() => B.lobby.length === 3, 5000, 'bot');
+    autoplay(A); autoplay(B);
+    A.startGame();
+    await waitFor(() => A.host && A.host.log.length > 25, 20000, 'Fortschritt');
+    A.close();
+    const mark = B.game.state.actionCount;
+    A = new RoomClient({ ...opts(b.url, 'devA', 'Anna'), store, joinTs: 5 });
+    await A.connect();
+    autoplay(A);
+    await waitFor(() => A.host && B.game.state.actionCount > mark + 40, 20000, 'weiter');
+  } finally {
+    A.close(); B.close(); await b.close();
+  }
+});
+
+test('Raum für alle Spiele: Spiel wechseln, starten, beenden; Spielerzahl je Spiel', async () => {
+  const b = await startBroker();
+  const A = new RoomClient(opts(b.url, 'devA', 'Anna'));
+  const B = new RoomClient(opts(b.url, 'devB', 'Ben'));
+  try {
+    await A.connect(); await B.connect();
+    await waitFor(() => A.lobby.length === 2 && B.lobby.length === 2, 5000, 'lobby');
+    A.setGame('kurve');
+    A.setGameCfg('kurve', { runden: 5 });
+    await waitFor(() => B.gameId === 'kurve' && B.gameCfg('kurve').runden === 5, 3000, 'Spiel');
+    assert.equal(A.addBot(), false, 'ohne Computer');
+    assert.equal(A.startGame(), true);
+    await waitFor(() => B.match, 3000, 'Start');
+    assert.equal(B.match.game, 'kurve');
+    assert.equal(B.match.host, 'devA');
+    assert.equal(B.match.cfg.runden, 5);
+    assert.equal(B.game, null);
+    A.saveMatch({ x: 1 });
+    assert.equal(B.stopGame(), false);
+    A.stopGame();
+    await waitFor(() => !B.match, 3000, 'zurück');
+    A.setGame('uno');
+    for (let i = 0; i < 20; i++) A.addBot('mittel');
+    assert.equal(A.lobby.length, 16);
+    assert.equal(new Set(A.lobby.map((e) => e.name)).size, 16);
+    A.startGame();
+    await waitFor(() => B.match && B.match.game === 'uno', 3000, 'Uno');
+    assert.equal(B.match.roster.length, 16);
+  } finally {
+    A.close(); B.close(); await b.close();
   }
 });

@@ -1,8 +1,11 @@
 // App-Steuerung: Start, Warteraum, Blätter (Menü, Regeln, Punkteblock), Verbindung.
 import { RoomClient } from '../room.js';
 import { ENGINE_VERSION } from '../engine.js';
+import { GAMES, gameOf, loadGame } from '../games.js';
+import { homeHTML } from './home.js';
 import { cardInfo, cardName, SUIT_NAMES } from '../cards.js';
 import { chipsHTML } from './xview.js';
+import { publicLevelName } from '../levels.js';
 import { levelChipHTML, levelSheetHTML } from './levelview.js';
 import { isSolo, showApkLink } from './mode.js';
 import { randomId } from '../net.js';
@@ -29,7 +32,8 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(NS + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { if (v === null) localStorage.removeItem(NS + k); else localStorage.setItem(NS + k, JSON.stringify(v)); } catch { /* egal */ } },
 };
-const testBroker = params.get('broker');
+// ?broker= nur für Tests auf dem eigenen Rechner, damit kein Link jemanden auf einen fremden Server lenkt.
+const testBroker = /^ws:\/\/(127\.0\.0\.1|localhost):\d+$/.test(params.get('broker') || '') ? params.get('broker') : null;
 
 let deviceId = store.get('device');
 if (!deviceId) { deviceId = randomId(8); store.set('device', deviceId); }
@@ -56,7 +60,7 @@ const ruleFor = (c) => {
 // ---------- kleine Helfer ----------
 function show(id) {
   for (const el of document.querySelectorAll('.screen')) el.classList.toggle('active', el.id === id);
-  if (id === 'table') wakeLock(); else releaseWake();
+  if (id === 'table' || id === 'play') wakeLock(); else releaseWake();
 }
 const active = (id) => $('#' + id).classList.contains('active');
 
@@ -114,7 +118,7 @@ function releaseWake() { try { if (wake) wake.release(); } catch { /* egal */ } 
 document.addEventListener('visibilitychange', () => {
   if (room) room.setAway(document.hidden);
   if (document.hidden) return;
-  if (active('table')) wakeLock();
+  if (active('table') || active('play')) wakeLock();
   if (room) { room.heartbeat(); room.requestSync(); }
 });
 
@@ -172,7 +176,7 @@ $('#createBtn').addEventListener('click', () => {
   if (!checkName()) return;
   const r = new Uint8Array(5);
   crypto.getRandomValues(r);
-  enterRoom(Array.from(r, (x) => ALPHA[x % ALPHA.length]).join(''));
+  enterRoom(Array.from(r, (x) => ALPHA[x % ALPHA.length]).join(''), pickedGame);
 });
 $('#joinBtn').addEventListener('click', () => {
   if (!checkName()) return;
@@ -184,7 +188,6 @@ codeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#joinBt
 const SOLO = isSolo(window);
 if (SOLO) {
   $('.join-row').hidden = true;
-  $('.tagline').textContent = 'Sag voraus, wie viele Stiche du machst. Diese Fassung läuft ohne Server: Du spielst gegen Computer.';
   $('#soloNote').hidden = false;
   $('#createBtn').textContent = 'Neues Spiel';
   for (const el of [$('#roomCode'), $('.lobby-label'), $('#inviteBtn')]) el.hidden = true;
@@ -196,20 +199,22 @@ $('#archiveBtn').addEventListener('click', openArchive);
 $('#statsBtn').addEventListener('click', () => openSheet(statsHTML(computeStats(archiveList(), deviceId)) + '<button type="button" class="btn" data-close>Schließen</button>'));
 $('#lookBtn').addEventListener('click', () => openLook());
 
-async function enterRoom(code) {
+async function enterRoom(code, game = null) {
   unlockAudio();
   startMsg('');
+  closePlugin();
   if (room) { room.close(); room = null; }
   const saved = store.get('room');
   const joinTs = saved && saved.code === code ? saved.joinTs : Date.now();
   store.set('room', { code, joinTs });
-  const opts = { code, deviceId, name: store.get('name', 'Gast'), mqttLib: window.mqtt, joinTs, cfg: store.get('cfg', null) };
+  const opts = { code, deviceId, name: store.get('name', 'Gast'), mqttLib: window.mqtt, joinTs, cfg: store.get('cfg', null), store, game };
   if (testBroker) { opts.brokers = [testBroker]; opts.botDelay = [250, 500]; }
-  if (SOLO) opts.brokers = [];
+  if (SOLO) { opts.brokers = []; opts.solo = true; }
   // ?ts=0.1 (nur zum Testen): Zugzeit verkürzt
   const ts = Number(params.get('ts'));
   if (ts > 0 && ts < 1) { opts.timerScale = ts; opts.timerGraceMs = 300; table.timerScale = ts; }
   room = new RoomClient(opts);
+  for (const id of Object.keys(plugins)) if (plugins[id].settings) room.rules[id] = plugins[id].settings;
   table.attach(room);
   room.on('update', onUpdate);
   sayLog = [];
@@ -233,10 +238,14 @@ function archiveWrite(list) {
 const archived = new Set();
 function archiveGame() {
   const g = room && room.game;
-  if (!g || g.mySeat === null || g.state.phase !== 'over' || archived.has(g.gameId)) return;
-  archived.add(g.gameId);
+  if (!g || g.mySeat === null || g.state.phase !== 'over') return;
+  // Erst ohne Stiche; sobald der Spielleiter die Partie offenlegt, mit allem zum Nachspielen.
+  const rev = room.reveal;
+  const key = g.gameId + (rev ? '+' : '');
+  if (archived.has(key) || archived.has(g.gameId + '+')) return;
+  archived.add(key);
   try {
-    const entry = makeEntry({ gameId: g.gameId, seed: room.startMsg.seed, cfg: g.state.opts, roster: g.roster, mySeat: g.mySeat, log: g.log, state: g.state });
+    const entry = makeEntry({ gameId: g.gameId, seed: rev ? rev.seed : null, cfg: g.state.opts, roster: g.roster, mySeat: g.mySeat, log: rev ? rev.log : [], state: g.state });
     archiveWrite(addEntry(archiveList(), entry));
   } catch (e) { console.warn('Archiv', e); }
 }
@@ -360,6 +369,10 @@ function onUpdate() {
     if (room.versionOlder) { if (!active('lobby')) show('lobby'); renderLobby(); }
     return;
   }
+  const m = room.match;
+  if (m && m.game !== 'wizard' && m.mySeat !== null) { openPlugin(m); return; }
+  closePlugin();
+  if (room.gameId !== 'wizard') ensurePlugin(room.gameId);
   const g = room.game;
   applyLook(false);
   if (g && g.mySeat !== null) {
@@ -367,24 +380,70 @@ function onUpdate() {
     table.update();
     if (g.state.phase === 'over') archiveGame();
   } else {
-    if (!active('lobby')) show('lobby');
+    if (!active('lobby')) { closeSheet(); table.reset(); show('lobby'); }
     renderLobby();
   }
 }
 
+// ---------- Andere Spiele (eigene Module) ----------
+const plugins = {}; // id → Modul, sobald geladen
+let running = null; // { gameId, mod } des gerade offenen Spiels
+function ensurePlugin(id) {
+  if (plugins[id] || !gameOf(id).module || !gameOf(id).ready) return Promise.resolve(plugins[id] || null);
+  return loadGame(id).then((mod) => {
+    if (plugins[id]) return mod;
+    plugins[id] = mod;
+    if (room && mod.settings) room.rules[id] = mod.settings;
+    onUpdate();
+    return mod;
+  }).catch((e) => { console.error(e); toast(gameOf(id).name + ' konnte nicht geladen werden. Bitte neu laden.'); return null; });
+}
+
+function openPlugin(m) {
+  if (running && running.gameId === m.gameId) return;
+  closePlugin();
+  const mod = plugins[m.game];
+  if (!mod) { ensurePlugin(m.game); return; }
+  closeSheet();
+  running = { gameId: m.gameId, mod };
+  show('play');
+  const box = $('#play');
+  box.innerHTML = '';
+  box.className = 'screen active g-' + m.game;
+  const r = room;
+  const ctx = {
+    room: r, me: deviceId, host: m.host, isHost: m.host === deviceId, gameId: m.gameId, cfg: m.cfg,
+    solo: SOLO,
+    roster: m.roster.map((p) => ({ id: p.id, name: p.name, bot: p.bot, ...(p.bot ? { lvl: p.lvl } : {}) })),
+    toLobby: () => r.stopGame(), leave: () => confirmLeave(), toast,
+    save: (x) => r.saveMatch(x), load: () => r.loadMatch(),
+  };
+  try { mod.mount(box, ctx); } catch (e) { console.error(e); toast('Das Spiel konnte nicht gestartet werden.'); }
+}
+
+function closePlugin() {
+  if (!running) return;
+  try { running.mod.unmount(); } catch (e) { console.error(e); }
+  running = null;
+  $('#play').innerHTML = '';
+  $('#play').className = 'screen';
+}
+
 function leaveRoom() {
   closeSheet();
+  closePlugin();
   if (room) { room.leave(); room = null; }
   table.attach(null);
   store.set('room', null);
   try { history.replaceState(null, '', location.pathname + location.search); } catch { /* egal */ }
   applyLook();
-  show('start');
+  goHome();
 }
 
 function confirmLeave() {
-  const inGame = room && room.game && room.game.mySeat !== null && room.game.state.phase !== 'over';
-  openSheet(`<h3>${inGame ? 'Spiel verlassen?' : 'Raum verlassen?'}</h3><p>${inGame ? `Mit dem Code ${room.code} kommst du jederzeit zurück. Solange du weg bist, können die anderen den Computer für dich spielen lassen.` : 'Du kannst mit dem Code jederzeit wieder beitreten.'}</p>
+  const m = room && room.match;
+  const inGame = !!m && m.mySeat !== null && !(room.game && room.game.state && room.game.state.phase === 'over');
+  openSheet(`<h3>${inGame ? 'Spiel verlassen?' : 'Raum verlassen?'}</h3><p>${inGame ? `Mit dem Code ${room.code} kommst du jederzeit zurück. ${room.isHost ? 'Du leitest das Spiel: Solange du weg bist, pausiert es für alle.' : 'Solange du weg bist, geht es ohne dich weiter.'}` : 'Du kannst mit dem Code jederzeit wieder beitreten.'}</p>
     <div class="choice"><button type="button" data-close>Bleiben</button><button type="button" id="reallyLeave">Verlassen</button></div>`, (sh) => {
     sh.querySelector('#reallyLeave').addEventListener('click', leaveRoom);
   });
@@ -397,10 +456,14 @@ function renderLobby() {
   if (!room) return;
   $('#roomCode').textContent = room.code;
   const conn = room.pool ? room.pool.connectedCount() : 0;
-  $('#lobbyConn').innerHTML = SOLO ? '<span class="dot"></span>Ohne Server: Mitspieler sind Computer'
+  const game = gameOf(room.gameId);
+  $('#lobbyConn').innerHTML = SOLO ? '<span class="dot"></span>Ohne Netz: Mitspieler sind ' + (game.bots ? 'Computer' : 'simuliert')
     : conn ? `<span class="dot"></span>Verbunden (${conn} von ${room.urls.length} Servern)` : '<span class="dot off"></span>Verbinde …';
   const lob = room.lobby;
   const admin = room.isAdmin;
+  const wizard = game.id === 'wizard';
+  $('#lobbyGame').innerHTML = `Spiel: <b>${esc(game.name)}</b>${admin ? ' <button type="button" class="linkbtn" id="switchBtn">Wechseln</button>' : ''}`;
+  if ($('#switchBtn')) $('#switchBtn').addEventListener('click', openSwitch);
   const leader = lob.find((e) => e.id === room.adminId);
   const ids = lob.map((e) => e.id);
   let seatNo = 0;
@@ -413,29 +476,39 @@ function renderLobby() {
     return `<li class="${e.online ? '' : 'gone'}"><span class="seatno" title="Platz">${no}</span>
       <div class="avatar ${e.online ? '' : 'off'}" style="background:${SEAT_COLORS[i % 6]}">${esc(initials(e.name))}</div>
       <div><div class="who">${esc(e.name)}${e.id === deviceId ? ' (du)' : ''}</div>
-      <div class="sub${e.bot ? ' bot' : ''}">${e.bot ? (admin ? 'Computer ' + levelChipHTML(e.lvl, e.id) : 'Computer · ' + levelChipHTML(e.lvl, null)) : e.online ? '<span class="dot"></span>da' : '<span class="dot off"></span>offline'}${leader && e.id === leader.id ? ' · leitet den Raum' : ''}${!e.bot && e.v && e.v !== ENGINE_VERSION ? ' · andere Version' : ''}</div></div>
+      <div class="sub${e.bot ? ' bot' : ''}">${e.bot ? (admin ? 'Computer ' + levelChipHTML(e.lvl, e.id) : publicLevelName(e.lvl) === 'Computer' ? 'Computer' : 'Computer · ' + levelChipHTML(e.lvl, null)) : e.online ? '<span class="dot"></span>da' : '<span class="dot off"></span>offline'}${leader && e.id === leader.id ? ' · leitet den Raum' : ''}${!e.bot && e.v && e.v !== ENGINE_VERSION ? ' · andere Version' : ''}</div></div>
       ${tools}</li>`;
   }).join('');
   $('#lobbyPlayers').querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => room.removeBot(b.dataset.rm)));
   $('#lobbyPlayers').querySelectorAll('[data-lvl]').forEach((b) => b.addEventListener('click', () => openLevel(b.dataset.lvl)));
   $('#lobbyPlayers').querySelectorAll('[data-mv]').forEach((b) => b.addEventListener('click', () => room.setSeatOrder(moved(ids, b.dataset.id, Number(b.dataset.mv)))));
   $('#seatTools').hidden = !admin || lob.length < 2;
-  const count = lob.filter((e) => e.online).length;
+  // Bei Spielen ohne Computer zählen nur Menschen.
+  const count = lob.filter((e) => e.online && (game.bots || !e.bot)).length;
   const stale = versionMismatch(lob, ENGINE_VERSION);
   $('#versionWarn').hidden = !stale.length;
   $('#versionNames').textContent = stale.join(', ');
   let note;
-  if (room.game && room.game.mySeat === null) note = 'In diesem Raum läuft schon ein Spiel ohne dich.';
-  else if (admin) note = count < 3 ? (SOLO ? 'Nimm mindestens zwei Computer dazu.' : 'Es braucht mindestens 3 Spieler. Lade Freunde ein oder nimm Computer dazu.') : count > 6 ? 'Höchstens 6 Spieler: Die ersten 6 spielen mit.' : 'Alle da? Dann los.';
+  const min = room.minPlayers(game);
+  const need = `Es braucht mindestens ${min} Spieler. `;
+  if (room.error === 'lost') note = 'Die laufende Partie lässt sich auf diesem Gerät nicht fortsetzen. Starte eine neue.';
+  else if (room.match && room.match.mySeat === null) note = 'In diesem Raum läuft schon ein Spiel ohne dich.';
+  else if (room.match) note = 'Die Partie wird geladen. Dafür muss der Spielleiter da sein.';
+  else if (!game.ready) note = game.name + ' kommt bald.';
+  else if (admin) note = SOLO && !game.bots ? 'Drei simulierte Mitspieler spielen mit.' : count < min ? (SOLO ? 'Nimm noch Computer dazu.' : need + (game.bots ? 'Lade Freunde ein oder nimm Computer dazu.' : 'Lade Freunde ein.')) : count > game.max ? `Höchstens ${game.max} Spieler: Die ersten ${game.max} spielen mit.` : 'Alle da? Dann los.';
   else note = leader ? 'Warte, bis ' + leader.name + ' das Spiel startet.' : 'Verbinde …';
   $('#lobbyNote').textContent = note;
-  $('#addBotBtn').hidden = !admin || lob.length >= 6;
+  const canBot = admin && game.bots && lob.length < game.max;
+  $('#addBotBtn').hidden = !canBot;
   $('#startBtn').hidden = !admin;
-  $('#startBtn').disabled = count < 3 || stale.length > 0;
-  $('#ruleChips').innerHTML = cfgChips(room.cfg).map((t) => `<span>${esc(t)}</span>`).join('');
-  renderTip();
-  $('#cfgBtn').hidden = !admin;
-  $('.lobby-actions').style.gridTemplateColumns = admin && lob.length < 6 ? '1fr 1fr' : '1fr';
+  $('#startBtn').disabled = count < min || stale.length > 0 || !game.ready;
+  const set = plugins[game.id] && plugins[game.id].settings;
+  const chips = wizard ? cfgChips(room.cfg) : set && set.chips ? set.chips(room.gameCfg(game.id, count)) : [];
+  $('#ruleChips').innerHTML = chips.map((t) => `<span>${esc(t)}</span>`).join('');
+  $('#tipBox').hidden = !wizard;
+  if (wizard) renderTip();
+  $('#cfgBtn').hidden = !admin || !(wizard || (set && set.form));
+  $('.lobby-actions').style.gridTemplateColumns = canBot ? '1fr 1fr' : '1fr';
 }
 $('#shuffleBtn').addEventListener('click', () => {
   if (!room) return;
@@ -452,7 +525,7 @@ function openLevel(id) {
   const e = id ? room.lobby.find((x) => x.id === id) : null;
   if (id && !e) return;
   const cur = e ? e.lvl : store.get('botLvl', 'mittel');
-  openSheet(levelSheetHTML(e ? 'Stufe für ' + e.name : 'Neuer Computer', cur), (sh) => {
+  openSheet(levelSheetHTML(e ? 'Stufe für ' + e.name : 'Neuer Computer', cur, gameOf(room.gameId).levels), (sh) => {
     sh.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => {
       const lvl = b.dataset.pick;
       if (e) room.setBotLevel(e.id, lvl);
@@ -461,11 +534,33 @@ function openLevel(id) {
     }));
   });
 }
-$('#startBtn').addEventListener('click', () => { unlockAudio(); if (room && !room.startGame()) toast(room.startProblem || 'Es braucht 3 bis 6 Spieler, die gerade da sind.'); });
+$('#startBtn').addEventListener('click', () => { unlockAudio(); if (room && !room.startGame()) toast(room.startProblem || 'Es sind noch nicht genug Spieler da.'); });
 $('#cfgBtn').addEventListener('click', openCfg);
+
+// Einstellungen eines anderen Spiels: Das Formular baut das Spiel selbst.
+function openGameCfg(id) {
+  const set = plugins[id] && plugins[id].settings;
+  if (!set || !set.form) return;
+  const n = room.lobby.filter((e) => e.online).length;
+  let draft = room.gameCfg(id, n);
+  openSheet(`<h3>${esc(gameOf(id).name)}</h3><div id="gForm" class="g-${id}"></div><div class="choice"><button type="button" data-close>Abbrechen</button><button type="button" id="gSave">Übernehmen</button></div>`, (sh) => {
+    const el = sh.querySelector('#gForm');
+    set.form(el, draft, (next) => { draft = next; });
+    sh.querySelector('#gSave').addEventListener('click', () => { if (room) room.setGameCfg(id, draft); closeSheet(); toast('Regeln übernommen'); });
+  });
+}
+
+// Spiel wechseln, der Raum bleibt.
+function openSwitch() {
+  if (!room || !room.isAdmin) return;
+  openSheet(`<h3>Spiel wählen</h3><div class="cfg"><div class="opts">${Object.values(GAMES).map((g) => `<button type="button" class="${g.id === room.gameId ? 'on' : ''}" data-game="${g.id}" ${g.ready ? '' : 'disabled'}><b>${esc(g.name)}</b><small>${g.ready ? `${g.min} bis ${g.max} Spieler${g.bots ? ', auch Computer' : ''}` : 'kommt bald'}</small></button>`).join('')}</div></div><div class="choice"><button type="button" class="wide" data-close>Abbrechen</button></div>`, (sh) => {
+    sh.querySelectorAll('[data-game]').forEach((b) => b.addEventListener('click', () => { if (room) room.setGame(b.dataset.game); closeSheet(); }));
+  });
+}
 
 function openCfg() {
   if (!room || !room.isAdmin) return;
+  if (room.gameId !== 'wizard') { openGameCfg(room.gameId); return; }
   let draft = normalizeCfg(room.cfg);
   let first = true;
   const humans = () => room.lobby.filter((e) => !e.bot).map((e) => ({ id: e.id, name: e.name }));
@@ -501,10 +596,10 @@ function copyText(t) {
 async function invite() {
   if (!room) return;
   const url = location.origin + location.pathname + '#' + room.code;
-  const text = 'Spiel Zauberstich mit mir! Raum-Code: ' + room.code;
+  const text = 'Spiel ' + gameOf(room.gameId).name + ' mit mir! Raum-Code: ' + room.code;
   if (window.ZstAndroid && window.ZstAndroid.share) { window.ZstAndroid.share(text + '\n' + url); return; }
   if (navigator.share) {
-    try { await navigator.share({ title: 'Zauberstich', text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.share({ title: gameOf(room.gameId).name, text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
   }
   toast(copyText(text + ' ' + url) ? 'Einladung kopiert: Füge sie z. B. in WhatsApp ein.' : 'Raum-Code: ' + room.code);
 }
@@ -523,6 +618,7 @@ function openMenu() {
     <button type="button" data-m="invite">Einladen (Code ${esc(room.code)})</button>
     <button type="button" data-m="sound">Ton: ${soundOn() ? 'an' : 'aus'}</button>
     ${SOLO ? '' : `<button type="button" data-m="say">Reaktionen: ${sayOn() ? 'an' : 'aus'}</button>`}
+    ${room.isHost || (room.isAdmin && room.hostGone) ? '<button type="button" data-m="stop">Partie beenden, zurück in den Warteraum</button>' : ''}
     <button type="button" data-m="leave">Spiel verlassen</button></div>
     <button type="button" class="btn" data-close>Zurück zum Tisch</button>`, (sh) => {
     sh.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => {
@@ -535,8 +631,15 @@ function openMenu() {
       if (m === 'invite') { closeSheet(); invite(); }
       if (m === 'sound') { setSound(!soundOn()); store.set('sound', soundOn()); b.textContent = 'Ton: ' + (soundOn() ? 'an' : 'aus'); if (soundOn()) sfx.chip(); }
       if (m === 'say') { store.set('say', !sayOn()); if (!sayOn()) table.clearSays(); updateSayBtn(); b.textContent = 'Reaktionen: ' + (sayOn() ? 'an' : 'aus'); }
+      if (m === 'stop') confirmStop();
       if (m === 'leave') confirmLeave();
     }));
+  });
+}
+
+function confirmStop() {
+  openSheet('<h3>Partie beenden?</h3><p>Alle kommen zurück in den Warteraum. Die laufende Partie ist dann weg, der Raum und sein Code bleiben.</p><div class="choice"><button type="button" data-close>Weiterspielen</button><button type="button" id="stopYes">Beenden</button></div>', (sh) => {
+    sh.querySelector('#stopYes').addEventListener('click', () => { closeSheet(); if (room) room.stopGame(); });
   });
 }
 
@@ -591,10 +694,12 @@ function gameOver(st) {
   const rank = rankingHTML(ranking({ kind: xg ? 'extreme' : 'wizard', names: st.players.map((p) => p.name), history: st.history, totals: st.scores }), table.me);
   const admin = room && room.isAdmin;
   openSheet(`<h3>Spiel vorbei</h3><p>${esc(order.filter((x) => x.s === order[0].s).map((x) => x.p.name).join(' und '))} ${order[1] && order[1].s === order[0].s ? 'gewinnen' : 'gewinnt'} mit ${order[0].s} ${xg ? 'Strafpunkten' : 'Punkten'}.</p>${rank}
-    <div class="choice">${admin ? '<button type="button" id="againBtn">Nochmal spielen</button>' : ''}<button type="button" id="padBtn">Punkteblock</button><button type="button" class="wide" id="homeBtn">Zum Start</button></div>
+    <div class="choice">${admin ? '<button type="button" id="againBtn">Nochmal spielen</button>' : ''}<button type="button" id="padBtn">Punkteblock</button>${admin ? '<button type="button" id="lobbyBtn">Warteraum</button>' : ''}<button type="button" ${admin ? '' : 'class="wide" '}id="homeBtn">Verlassen</button></div>
     <p class="hint">${admin ? '' : 'Eine neue Partie startet, wer den Raum leitet. '}Die Partie liegt jetzt im Spielarchiv auf diesem Gerät.</p>`, (sh) => {
     const again = sh.querySelector('#againBtn');
     if (again) again.addEventListener('click', () => { closeSheet(); room.startGame(); });
+    const lb = sh.querySelector('#lobbyBtn');
+    if (lb) lb.addEventListener('click', () => { closeSheet(); room.stopGame(); });
     sh.querySelector('#padBtn').addEventListener('click', openPad);
     sh.querySelector('#homeBtn').addEventListener('click', leaveRoom);
   }, { keep: true });
@@ -655,14 +760,41 @@ window.zstBack = () => {
     openMenu();
     return true;
   }
+  if (active('play')) { confirmLeave(); return true; }
   if (active('lobby')) { confirmLeave(); return true; }
+  if (active('start')) { goHome(); return true; }
   return false;
 };
+
+// ---------- Startbildschirm: vier Bereiche ----------
+let pickedGame = 'wizard';
+function goHome() { closeSheet(); show('home'); }
+function openStart(id) {
+  const g = gameOf(id);
+  pickedGame = g.id;
+  const wizard = g.id === 'wizard';
+  $('#start').className = 'screen active s-' + g.id;
+  $('#startTitle').textContent = g.name;
+  $('#startTag').textContent = wizard && SOLO ? 'Sag voraus, wie viele Stiche du machst. Diese Fassung läuft ohne Server: Du spielst gegen Computer.' : wizard ? 'Sag voraus, wie viele Stiche du machst. Online mit Freunden, jeder am eigenen Handy.' : g.hint + '. Online mit Freunden, jeder am eigenen Handy.';
+  $('#heroFan').hidden = !wizard;
+  for (const id2 of ['rulesBtn', 'archiveBtn', 'statsBtn', 'lookBtn']) $('#' + id2).hidden = !wizard;
+  $('#createBtn').hidden = !g.ready;
+  startMsg(g.ready ? '' : g.name + ' wird gerade gebaut.');
+  show('start');
+}
+$('#home').innerHTML = homeHTML({ solo: SOLO });
+$('#home').querySelectorAll('[data-game]').forEach((b) => b.addEventListener('click', () => openStart(b.dataset.game)));
+$('#homeBackBtn').addEventListener('click', goHome);
 
 // ---------- Start: wieder einsteigen oder Einladung ----------
 const saved = store.get('room');
 const hashCode = (location.hash.match(/^#([A-HJ-NP-Z2-9]{5})$/) || [])[1];
 if (hashCode && (!saved || saved.code !== hashCode)) {
+  openStart('wizard');
+  $('#startTitle').textContent = 'Einladung';
+  $('#startTag').textContent = 'Jemand hat dich in einen Raum eingeladen.';
+  $('#createBtn').hidden = true;
+  $('#heroFan').hidden = true;
   codeInput.value = hashCode;
   startMsg(store.get('name') ? '' : 'Gib deinen Namen ein und tippe auf „Beitreten“.');
   if (store.get('name')) $('#joinBtn').focus(); else nameInput.focus();

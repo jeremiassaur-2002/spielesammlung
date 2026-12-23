@@ -1,6 +1,6 @@
 // Spieltisch: Darstellung, Animationen, Eingaben.
-import { legal, slotFor, applyAction, quickAction, isExtreme } from '../game.js';
-import { levelOf, LEVEL_NAMES } from '../levels.js';
+import { legal, slotFor, quickAction, isExtreme } from '../game.js';
+import { levelOf, isThinker, publicLevelName } from '../levels.js';
 import { cardInfo, cardName, SUIT_NAMES, SUITS, X_SUITS } from '../cards.js';
 import { chipsHTML, supplyHTML, predictPanelHTML, returnPanelHTML, addChip, removeChip, draftAction, xEventText, EMPTY_DRAFT } from './xview.js';
 import { cardSVG, backSVG, SUIT_COLOR, suitGlyph } from './cardart.js';
@@ -107,14 +107,13 @@ export class Table {
       this.queue = []; this.shown = target; this.render(target, {}); return;
     }
     if (target.actionCount > tail.actionCount) {
-      let st = tail;
-      try {
-        for (let i = st.actionCount; i < target.actionCount; i++) {
-          st = applyAction(st, g.log[i]);
-          if (g.log[i].auto) this.autoMap.set(st, g.log[i].seat);
-          this.queue.push(st);
-        }
-      } catch { this.queue = [target]; }
+      // Zwischenschritte für die Animationen; fehlt einer (nach einer Unterbrechung), springt der Tisch zum Stand.
+      for (let i = tail.actionCount + 1; i <= target.actionCount; i++) {
+        const f = g.frames.get(i);
+        if (!f) { this.queue = [target]; break; }
+        if (f.auto !== undefined) this.autoMap.set(f.st, f.auto);
+        this.queue.push(f.st);
+      }
       this.pump();
     } else if (!this.running) {
       this.render(this.shown, { quiet: true });
@@ -355,7 +354,7 @@ export class Table {
     const away = !p.bot && online && this.room.isAway && this.room.isAway(p.id);
     const robo = p.bot || !!tk[seat];
     // Computer: seine Stufe unter dem Namen (das Roboter-Zeichen sitzt am Bild). Vertretung: „Computer“.
-    const sub = p.bot ? LEVEL_NAMES[levelOf(st, seat)] : robo ? 'Computer' : !online ? 'offline' : away ? 'nicht da' : '';
+    const sub = p.bot ? publicLevelName(levelOf(st, seat)) : robo ? 'Computer' : !online ? 'offline' : away ? 'nicht da' : '';
     return { p, online, robo, sub };
   }
 
@@ -798,7 +797,7 @@ export class Table {
       }
       // Ultra rechnet bis zu 3 Sekunden: sagen, dass er nachdenkt.
       const w0 = waiting.length === 1 ? waiting[0] : null;
-      if (w0 !== null && ['bid', 'play', 'predict', 'return'].includes(st.phase) && levelOf(st, w0) === 'ultra'
+      if (w0 !== null && ['bid', 'play', 'predict', 'return'].includes(st.phase) && isThinker(levelOf(st, w0))
         && (st.players[w0].bot || this.room.takeover[w0])) txt = one + ' denkt nach …';
       const tk = this.room.takeover;
       const gone = (s) => !st.players[s].bot && !tk[s] && (!this.room.isOnline(st.players[s].id) || this.room.isAway(st.players[s].id));
@@ -807,6 +806,12 @@ export class Table {
         const s = off[0];
         tkBtn = `<div class="tk"><button type="button" class="btn small" data-tk="${s}">Computer spielt für ${esc(st.players[s].name)}</button></div>`;
         txt = esc(st.players[s].name) + (this.room.isOnline(st.players[s].id) ? ' ist gerade nicht in der App.' : ' ist offline.');
+      }
+      // Nur das Gerät des Spielleiters kennt alle Karten: Ist es weg, pausiert die Partie.
+      if (this.room.hostGone && interactive) {
+        tkBtn = '';
+        const h = this.room.match.roster.find((p) => p.id === this.room.match.host);
+        txt = `Pause: ${esc(h ? h.name : 'Der Spielleiter')} leitet das Spiel und ist gerade nicht da.`;
       }
     }
     if (dec && dec.kind === 'play' && !this.ask) { const row = this.tipRow(st, dec); if (row) tkBtn += `<div class="tk">${row}</div>`; }

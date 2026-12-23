@@ -1,6 +1,6 @@
 // Spiel-Einstellungen des Spielleiters (rein, ohne Netz). Engine und Oberfläche nutzen dieselbe Normalisierung.
 import { EDITION_SPECIALS, HOUSE, SPECIAL_NAMES } from './cards.js';
-import { LEVEL_NAMES, normalizeLevel } from './levels.js';
+import { LEVEL_NAMES, normalizeStandIn } from './levels.js';
 
 export const EDITIONS = {
   klassik: { name: 'Klassik', short: 'Klassik' },
@@ -56,7 +56,7 @@ export function normalizeCfg(raw, n) {
   const tr = r.trainer && typeof r.trainer === 'object' ? r.trainer : {};
   const ids = Array.isArray(tr.ids) ? [...new Set(tr.ids.filter((x) => typeof x === 'string' && x && x.length <= 64))].slice(0, 6) : [];
   const trainer = { mode: ['off', 'all', 'some'].includes(tr.mode) ? tr.mode : 'off', ids };
-  const cfg = { game, edition, bid, pm1From: int(r.pm1From, 1, 20, 1), variant, wolke, xLong, xBase: r.xBase === 5 ? 5 : 4, standIn: normalizeLevel(r.standIn), house, trainer, timer };
+  const cfg = { game, edition, bid, pm1From: int(r.pm1From, 1, 20, 1), variant, wolke, xLong, xBase: r.xBase === 5 ? 5 : 4, standIn: normalizeStandIn(r.standIn), house, trainer, timer };
   if (n) cfg.pm1From = Math.min(cfg.pm1From, numRoundsFor(cfg, n));
   return cfg;
 }

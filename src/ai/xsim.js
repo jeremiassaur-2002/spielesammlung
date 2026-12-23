@@ -71,7 +71,8 @@ export function xChoose(w, hands, chips, plays, p) {
   return lowest(L);
 }
 
-// Spielt die Runde zu Ende. w = { n, hands, chips, won, black, magician, leader, plays, first?, trace? }
+// Spielt die Runde zu Ende. w = { n, hands, chips, won, black, magician, leader, plays, first?, trace?, hook? }
+// hook(p, stand): darf die Karte eines Platzes selbst bestimmen; null = übliche Spielweise.
 export function xSimulate(w) {
   const n = w.n;
   const hands = w.hands.map((h) => h.slice());
@@ -98,7 +99,7 @@ export function xSimulate(w) {
     }
     const p = (leader + plays.length) % n;
     if (!hands[p].length) break;
-    const card = first || xChoose(w, hands, chips, plays, p);
+    const card = first || (w.hook && w.hook(p, { hands, chips, won, black, plays, leader })) || xChoose(w, hands, chips, plays, p);
     first = null;
     hands[p].splice(hands[p].indexOf(card), 1);
     plays.push({ seat: p, card });

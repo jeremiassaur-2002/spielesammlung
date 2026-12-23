@@ -17,6 +17,8 @@ let html = readFileSync('index.html', 'utf8');
 const swap = (from, to) => { if (!html.includes(from)) throw new Error('nicht gefunden: ' + from); html = html.replace(from, to); };
 swap('<title>Zauberstich</title>', `<title>Zauberstich</title>\n<meta name="claude:search" content="${SEARCH}">`);
 swap('<script type="module"', '<script>window.ZST_SOLO = true;</script>\n<script type="module"');
+// Die Sicherheitsregel gilt für die eigene Adresse; claude.ai setzt seine eigene.
+html = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\n/, '');
 // Ohne Installation als Web-App (dort gibt es kein Manifest).
 swap('<link rel="manifest" href="manifest.webmanifest">\n', '');
 // Dateien zum Herunterladen erlaubt die Seite dort nicht: kein APK-Link.
