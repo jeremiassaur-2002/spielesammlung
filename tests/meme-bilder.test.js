@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
-import { zerlege, Sammler, jpegMasse, bildId, Bilder, vorschlaege, imgflipListe } from '../src/meme/bilder.js';
+import { zerlege, Sammler, jpegMasse, bildId, Bilder, vorschlaege, imgflipListe, teilSchalter } from '../src/meme/bilder.js';
 import { FREI } from '../src/meme/frei.js';
 
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -212,4 +212,56 @@ test('freie Bilder: Datei liegt vor, klein genug, JPEG, gemeinfrei oder CC0 mit 
     assert.ok(f.titel && f.urheber);
   }
   assert.equal(readdirSync(ordner).filter((d) => d.endsWith('.jpg')).length, FREI.length, 'keine überzähligen Dateien');
+});
+
+test('das gezeigte Bild geht nur einmal an alle, auch wenn die Anzeige oft neu zeichnet', async () => {
+  const daten = jpeg(640, 480, 60000);
+  const id = await bildId(daten);
+  const n = netz(['a', 'b', 'c']);
+  const a = geraet(n, 'a', speicher([{ id, daten, ts: 1 }]));
+  const bild = { src: 'eigen', id, von: 'a' };
+  for (let i = 0; i < 6; i++) { await a.teilen(bild); await warte(30); }
+  assert.equal(n.gesendet.filter(([, an, d]) => an === null && d.m === 'teil').length, zerlege(daten).length);
+  const b = geraet(n, 'b'); // kommt erst jetzt dazu und fragt nach
+  assert.deepEqual(await inhalt(await b.url(bild)), daten);
+});
+
+test('scheitert das Senden einmal, darf es noch einmal versucht werden', async () => {
+  const daten = jpeg(640, 480, 20000);
+  const id = await bildId(daten);
+  const n = netz(['a', 'b', 'c']);
+  let da = false;
+  const db = speicher([{ id, daten, ts: 1 }]);
+  const a = geraet(n, 'a', { ...db, hole: async (x) => (da ? db.hole(x) : undefined) });
+  await a.teilen({ src: 'eigen', id, von: 'a' });
+  da = true;
+  await a.teilen({ src: 'eigen', id, von: 'a' });
+  assert.equal(n.gesendet.filter(([, , d]) => d.m === 'teil').length, zerlege(daten).length);
+});
+
+test('eigene Memes werden erst vorgeschlagen, wenn man es für diesen Raum einschaltet', () => {
+  const m = new Map();
+  const ablage = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) };
+  const freunde = teilSchalter('FREUNDE', ablage);
+  assert.equal(freunde.lesen(), false);
+  freunde.setzen(true);
+  assert.equal(teilSchalter('FREUNDE', ablage).lesen(), true, 'gilt auch nach dem Neuladen');
+  assert.equal(teilSchalter('ARBEIT', ablage).lesen(), false, 'andere Runde: wieder aus');
+  freunde.setzen(false);
+  assert.equal(freunde.lesen(), false);
+  const gesperrt = teilSchalter('X', { getItem() { throw new Error('gesperrt'); }, setItem() { throw new Error('gesperrt'); } });
+  gesperrt.setzen(true);
+  assert.equal(gesperrt.lesen(), true, 'ohne Speicher gilt es bis zum Schließen');
+});
+
+test('mehrere Dateien: Eine unlesbare hält die anderen nicht auf', async () => {
+  const n = netz(['a', 'b']);
+  const a = geraet(n, 'a');
+  const da = [];
+  a.hochladen = async (d) => { if (d === 'kaputt') throw new Error('Dieses Bild geht nicht.'); da.push(d); };
+  assert.equal(await a.ladeHoch(['kaputt', 'x', 'y']), '2 Memes sind da. 1 Datei ging nicht: Dieses Bild geht nicht.');
+  assert.deepEqual(da, ['x', 'y']);
+  assert.equal(await a.ladeHoch(['kaputt']), 'Dieses Bild geht nicht.');
+  assert.equal(await a.ladeHoch(['z']), 'Dein Meme ist da.');
+  assert.equal(await a.ladeHoch([]), '');
 });

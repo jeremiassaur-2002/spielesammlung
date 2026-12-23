@@ -1,6 +1,6 @@
 // Meme-Runde in der App: verbindet Raum, Spielstand, Bilder und Oberfläche.
-import { Runde } from './client.js';
-import { Bilder, galerieDb, imgflipListe, vorschlaege } from './bilder.js';
+import { Runde, spielleiter } from './client.js';
+import { Bilder, galerieDb, imgflipListe, teilSchalter, vorschlaege } from './bilder.js';
 import { ansicht } from './view.js';
 import { FREI } from './frei.js';
 import { normalize } from './config.js';
@@ -13,11 +13,6 @@ const TEILE = ['kopf', 'wand', 'boden', 'fuss', 'blatt'];
 const VORSCHLAEGE = 4;
 let laeuft = null;
 
-// Ob eigene Memes den anderen vorgeschlagen werden, merkt sich dieses Gerät.
-const TEILEN = 'meme-teilen';
-const teiltLesen = () => { try { return localStorage.getItem(TEILEN) !== 'nein'; } catch { return true; } };
-const teiltMerken = (an) => { try { localStorage.setItem(TEILEN, an ? 'ja' : 'nein'); } catch { /* gesperrter Speicher */ } };
-
 function starte(el, ctx) {
   const { room, me, gameId } = ctx;
   const solo = !!ctx.solo || isSolo(globalThis);
@@ -29,7 +24,7 @@ function starte(el, ctx) {
     if (roster.length === 1) roster = [...roster, ...PROBE_NAMEN.map((name, i) => ({ id: 'probe-' + i, name, bot: true }))];
   }
   const bots = roster.filter((p) => p.bot).map((p) => p.id);
-  const getHost = () => room.adminId || ctx.host;
+  const getHost = () => spielleiter(room, roster, ctx.host);
   const raum = {
     isOnline: (id) => bots.includes(id) || room.isOnline(id),
     sendGame: (o) => room.sendGame(o),
@@ -37,13 +32,14 @@ function starte(el, ctx) {
     on: (ev, f) => room.on(ev, f),
   };
 
-  el.innerHTML = `<div class="haus"><div class="kopf"></div><div class="saal"><main class="wand"></main><section class="boden" aria-label="Sprüche"></section></div><p class="funk" hidden>Keine Verbindung zum Spielleiter. Die Runde wartet.</p><div class="fuss"></div><div class="nurlesen" aria-live="polite"></div><div class="decke"></div></div>`;
+  el.innerHTML = `<div class="haus"><div class="kopf"></div><div class="saal"><main class="wand"></main><section class="boden" aria-label="Sprüche"></section></div><p class="funk" hidden></p><div class="fuss"></div><div class="nurlesen" aria-live="polite"></div><div class="decke"></div></div>`;
   const haus = el.firstElementChild;
   const orte = { kopf: haus.querySelector('.kopf'), wand: haus.querySelector('.wand'), boden: haus.querySelector('.boden'), fuss: haus.querySelector('.fuss'), blatt: haus.querySelector('.decke') };
   const ansage = haus.querySelector('[aria-live]');
   const funk = haus.querySelector('.funk');
 
-  const ui = { vorschlaege: null, galerie: null, karte: null, tippt: false, getippt: '', um: false, spruch: null, blatt: null, sicher: null, gross: null, laedt: false, loeschen: false, teilt: teiltLesen() };
+  const teilt = teilSchalter(String(room.code || gameId));
+  const ui = { vorschlaege: null, galerie: null, karte: null, tippt: false, getippt: '', um: false, spruch: null, blatt: null, sicher: null, gross: null, laedt: false, loeschen: false, teilt: teilt.lesen() };
   const db = galerieDb('meme-galerie');
   const runde = new Runde({ room: raum, me, gameId, roster, cfg, getHost, speicher: { lesen: () => ctx.load(), schreiben: (x) => ctx.save(x) } });
   const bilder = new Bilder({
@@ -86,14 +82,16 @@ function starte(el, ctx) {
   function ladeBilder() {
     for (const img of haus.querySelectorAll('img[data-bild]')) {
       const b = img.dataset.bild;
+      const box = img.closest('.passe');
+      // Beim Neuzeichnen fällt die Klasse weg, deshalb jedes Mal nachsehen, ob das Bild schon da ist.
+      const da = img._bild === b && img.hasAttribute('src') && img.complete && img.naturalWidth > 0;
+      box?.classList.toggle('offen', !da);
       if (img._bild === b && (img.hasAttribute('src') || img._holt)) continue;
       img._bild = b;
       img._holt = true;
-      const box = img.closest('.passe');
       img.referrerPolicy = 'no-referrer';
       img.onload = () => box?.classList.remove('offen');
-      img.onerror = () => { box?.classList.add('offen'); };
-      box?.classList.add('offen');
+      img.onerror = () => { box?.classList.add('offen'); img.removeAttribute('src'); }; // der nächste Durchgang versucht es noch einmal
       bilder.url(JSON.parse(b)).then((u) => { img._holt = false; if (img._bild === b) img.src = u; }, () => { img._holt = false; if (img._bild === b) img._bild = ''; });
     }
   }
@@ -103,12 +101,8 @@ function starte(el, ctx) {
   async function hochladen(dateien) {
     ui.laedt = true;
     zeichne();
-    let n = 0;
-    for (const d of [...dateien].slice(0, 20)) {
-      try { await bilder.hochladen(d); n++; } catch (e) { sag(e.message); if (!n) break; }
-    }
+    sag(await bilder.ladeHoch([...dateien].slice(0, 20)));
     ui.laedt = false;
-    if (n) sag(n === 1 ? 'Dein Meme ist da.' : `${n} Memes sind da.`);
     await ladeGalerie();
   }
 
@@ -162,7 +156,10 @@ function starte(el, ctx) {
   function tickt() {
     const uhr = haus.querySelector('[data-uhr]');
     const s = runde.stand;
-    funk.hidden = !s || runde.istLeiter || Date.now() - runde.lebt < 7000 || s.phase === 'ende';
+    const allein = runde.allein;
+    funk.hidden = !s || s.phase === 'ende' || (runde.istLeiter ? !allein : Date.now() - (runde.lebt || runde.seit) < 7000);
+    const satz = allein ? 'Keine Verbindung zu den anderen. Die Runde wartet.' : 'Keine Verbindung zum Spielleiter. Die Runde wartet.';
+    if (!funk.hidden && funk.textContent !== satz) funk.textContent = satz;
     if (!uhr) return;
     const rest = runde.endet === null || s?.phase !== 'legen' ? null : Math.max(0, Math.ceil((runde.endet - Date.now()) / 1000));
     const text = rest === null ? '' : rest ? `Noch ${rest} s. ` : 'Zeit ist um. ';
@@ -189,7 +186,7 @@ function starte(el, ctx) {
     nimmbild: (t) => nimm(ui.vorschlaege?.[Number(t.dataset.nr)]),
     nimmeigenes: (t) => nimm(ui.galerie?.[Number(t.dataset.nr)]),
     zeigeigenes: (t) => { ui.gross = ui.galerie?.[Number(t.dataset.nr)]; if (ui.gross) oeffne('gross', 'galerie'); },
-    teilen: () => { ui.teilt = !ui.teilt; teiltMerken(ui.teilt); zeichne(); },
+    teilen: () => { ui.teilt = !ui.teilt; teilt.setzen(ui.teilt); zeichne(); },
     loeschmodus: () => { ui.loeschen = !ui.loeschen; zeichne(); },
     loesche: async (t) => { const b = ui.galerie?.[Number(t.dataset.nr)]; if (b) { await bilder.loesche(b.id); await ladeGalerie(); } },
     karte: (t) => { ui.karte = ui.karte === t.dataset.karte ? null : t.dataset.karte; zeichne(); },

@@ -24,7 +24,7 @@ Deutsch und Englisch, wie viel selbst getippt wird, Bildquellen, Ziel, Zeit und 
 | Datei | Aufgabe |
 | --- | --- |
 | `engine.js` | Regeln als reine Funktionen, `sicht()` für alle, `hand()` für einen |
-| `host.js`, `client.js` | Das Handy des Spielleiters führt den Stand, die anderen schicken Wünsche. Fällt es aus, übernimmt das nächste. |
+| `host.js`, `client.js` | Das Handy des Spielleiters führt den Stand, die anderen schicken Wünsche. Fällt es aus, übernimmt das nächste. Wer nur selbst kein Netz hat, wartet, statt eine eigene Partie weiterzuführen. |
 | `pruefung.js` | setzt fremde Stände und Hände aus geprüften Feldern neu zusammen |
 | `bilder.js` | Hochladen, Verkleinern, Verteilen in Stücken mit Prüfsumme |
 | `view.js`, `flicken.js`, `main.js` | Oberfläche, sparsames Neuzeichnen, Einbau in die App |

@@ -78,6 +78,18 @@ export async function bildId(u8) {
   return Array.from(d.subarray(0, 16), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+// Ob die eigene Galerie den anderen vorgeschlagen wird. Die Galerie bleibt auf dem Handy liegen, die Mitspieler wechseln:
+// Deshalb ist es anfangs aus und gilt nur für den Raum, in dem man es eingeschaltet hat.
+export function teilSchalter(raum, ablage) {
+  let an = false;
+  const name = 'meme-teilen';
+  try { an = (ablage || localStorage).getItem(name) === raum; } catch { /* gesperrter Speicher */ }
+  return {
+    lesen: () => an,
+    setzen: (x) => { an = !!x; try { (ablage || localStorage).setItem(name, an ? raum : ''); } catch { /* gilt dann bis zum Schließen */ } },
+  };
+}
+
 // n Vorschläge reihum aus allen Quellen, eigene Memes zuerst. Schon gespielte nur, wenn sonst nichts bleibt.
 export function vorschlaege(quellen, gespielt, n, rnd) {
   const war = new Set(gespielt);
@@ -181,7 +193,7 @@ export class Bilder {
     this.ids = new Set(roster.map((p) => p.id));
     this.fertig = new Map();   // id -> { daten, url }
     this.holt = new Map();     // id -> { sammler, von, gut, schlecht, ... }
-    this.sendet = new Map();   // id -> Zeitpunkt der letzten Sendung an alle
+    this.sendet = new Set();   // Bilder, die schon an alle gingen
     this.offen = new Set();    // Kennungen, die andere holen dürfen: vorgeschlagen, gezeigt oder selbst empfangen
     this.gab = new Map();      // wer + id -> wann zuletzt geschickt
     this.beitraege = null;
@@ -211,6 +223,18 @@ export class Bilder {
     const id = await bildId(daten);
     await this.db.setze({ id, daten, ts: Date.now() });
     return { src: 'eigen', id, von: this.me };
+  }
+
+  // Mehrere Dateien nacheinander; eine unlesbare hält die anderen nicht auf. Ergebnis ist die Meldung für den Spieler.
+  async ladeHoch(dateien) {
+    let n = 0;
+    const fehler = [];
+    for (const d of dateien) {
+      try { await this.hochladen(d); n++; } catch (e) { fehler.push(e.message); }
+    }
+    const gut = n ? (n === 1 ? 'Dein Meme ist da.' : `${n} Memes sind da.`) : '';
+    if (!fehler.length || !n) return gut || fehler[0] || '';
+    return `${gut} ${fehler.length === 1 ? '1 Datei ging' : fehler.length + ' Dateien gingen'} nicht: ${fehler[0]}`;
   }
 
   loesche(id) { this.offen.delete(id); return this.db.loesche(id); }
@@ -250,10 +274,10 @@ export class Bilder {
 
   // Der Besitzer schickt sein gewähltes Bild einmal an alle; wem etwas fehlt, der fragt nach.
   async teilen(bild) {
-    if (bild.src !== 'eigen') return;
+    if (bild.src !== 'eigen' || this.sendet.has(bild.id)) return;
+    this.sendet.add(bild.id);
     const daten = await this.daten(bild.id);
-    if (!daten || Date.now() - (this.sendet.get(bild.id) || 0) < this.z.nachfassen) return;
-    this.sendet.set(bild.id, Date.now());
+    if (!daten) { this.sendet.delete(bild.id); return; }
     this.freigeben(bild.id);
     await this.sende(bild.id, daten, null, null);
   }

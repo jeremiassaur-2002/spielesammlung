@@ -4,13 +4,16 @@ import { tu, weg, sicht, hand } from './engine.js';
 
 export class Leiter {
   // schicke(id, obj): verschlüsselt an ein Gerät. alle(obj): an den Raum. lokal(): eigene Anzeige auffrischen.
-  constructor({ S, ep, n = 0, letzte = {}, me, room, getHost, speicher, rnd, zeiten, schicke, alle, lokal }) {
-    Object.assign(this, { S, ep, n, letzte: { ...letzte }, me, room, getHost, speicher, rnd, z: zeiten, schicke, alle, lokal });
+  // allein(): Ist gerade kein anderer Mitspieler erreichbar?
+  constructor({ S, ep, n = 0, letzte = {}, me, room, getHost, speicher, rnd, zeiten, schicke, alle, lokal, allein = () => false }) {
+    Object.assign(this, { S, ep, n, letzte: { ...letzte }, me, h: me, room, getHost, speicher, rnd, z: zeiten, schicke, alle, lokal, allein });
     this.hv = {};
     this.haende = {};
     this.fehltSeit = new Map();
     this.gepulst = 0;
     this.endet = null;
+    this.getaktet = Date.now();
+    this.angehalten = false; // Uhr angehalten, weil niemand sonst erreichbar war
     this.veroeffentliche();
   }
 
@@ -80,6 +83,16 @@ export class Leiter {
 
   takt() {
     const jetzt = Date.now();
+    const seit = jetzt - this.getaktet;
+    this.getaktet = jetzt;
+    if (this.allein()) {
+      // Vermutlich fehlt nur diesem Handy das Netz: niemanden abmelden, Uhr anhalten, bis wieder jemand da ist.
+      this.fehltSeit.clear();
+      if (this.endet) { this.endet += seit; this.angehalten = true; }
+      this.pulse(jetzt);
+      return;
+    }
+    if (this.angehalten) { this.angehalten = false; this.veroeffentliche(); }
     let S = this.S;
     for (const { id } of S.players) {
       if (id === this.me || this.room.isOnline(id)) {
@@ -92,6 +105,8 @@ export class Leiter {
     }
     this.aendere(S);
     if (this.endet && this.S.phase === 'legen' && jetzt > this.endet + this.z.gnade) this.fuehreAus(this.me, { t: 'ohne' });
-    if (jetzt - this.gepulst >= this.z.puls) { this.gepulst = jetzt; this.alle(this.kopf('puls')); }
+    this.pulse(jetzt);
   }
+
+  pulse(jetzt) { if (jetzt - this.gepulst >= this.z.puls) { this.gepulst = jetzt; this.alle(this.kopf('puls')); } }
 }

@@ -15,11 +15,20 @@ const SPRUNG = 1000; // so viele Amtszeiten auf einmal glaubt niemand
 const amt = (a, b) => a.ep - b.ep || (a.h < b.h ? -1 : a.h > b.h ? 1 : 0);
 const obj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 
+// Spielleiter der Partie: der am längsten anwesende Mitspieler. Wer nur im Raum ist, ohne mitzuspielen, zählt nicht.
+export function spielleiter(room, roster, host) {
+  const dabei = new Set(roster.filter((p) => !p.bot).map((p) => p.id));
+  if (dabei.has(room.adminId)) return room.adminId;
+  const da = (room.lobby || []).filter((e) => dabei.has(e.id) && e.online).sort((a, b) => a.joinTs - b.joinTs || (a.id < b.id ? -1 : 1));
+  return da.length ? da[0].id : host;
+}
+
 export class Runde {
   constructor({ room, me, gameId, roster, cfg, getHost, speicher, rnd = zufall, zeiten = {} }) {
     Object.assign(this, { room, me, gameId, roster, cfg, getHost, speicher, rnd });
     this.z = { ...ZEITEN, ...zeiten };
     this.ids = new Set(roster.map((p) => p.id));
+    this.menschen = roster.filter((p) => !p.bot && p.id !== me).map((p) => p.id);
     this.stand = null;
     this.ep = 0; this.h = ''; this.n = 0; this.hv = {};
     this.hand = null;
@@ -32,12 +41,15 @@ export class Runde {
     this.zweifel = null; // jemand anderes behauptet zu führen: Rückfrage läuft
     this.lebt = 0;
     this.seit = Date.now();
+    this.getaktet = this.seit;
+    this.wach = this.seit; // seit wann dieses Handy ohne Pause läuft und andere sieht
     this.segen = null;   // wem der Spielleiter des Raums folgt, wenn er nicht selbst führt
     this.gefragt = 0;
     this.schlange = [];
     this.nr = Date.now();
     this.hoerer = { update: new Set(), nein: new Set() };
     this.zuGemacht = false;
+    this.erinnere();
     this.ab = room.on('game', (x) => this.empfange(x));
     this.uhr = setInterval(() => this.takt(), this.z.takt);
     this.takt();
@@ -57,6 +69,8 @@ export class Runde {
   get fuehrer() { return this.h || null; }
   // Passt die Hand schon zum gezeigten Stand? Solange nicht, sind die Knöpfe gesperrt.
   get handFrisch() { return !!this.stand && !!this.hand && amt(this.handAmt, this) === 0 && this.handAmt.v === this.hv[this.me]; }
+  // Kein anderer Mitspieler ist erreichbar. Dann ist meist die eigene Verbindung weg: nichts entscheiden, nur warten.
+  get allein() { return this.menschen.length > 0 && !this.andere().length; }
   get wartet() { return this.schlange.length > 0; }
 
   schicke(id, o) { this.room.sendTo(id, { g: this.gameId, ...o }); }
@@ -74,7 +88,8 @@ export class Runde {
   }
 
   schiebe() {
-    if (this.leiter) {
+    // Ist niemand erreichbar oder gerade strittig, wer führt, könnte die Zusage gleich nichts mehr wert sein.
+    if (this.leiter && !this.allein && !this.zweifel) {
       for (const w of this.schlange.splice(0)) this.beantworte(w, this.leiter.fuehreAus(this.me, w.a));
       return;
     }
@@ -83,7 +98,7 @@ export class Runde {
     const jetzt = Date.now();
     if (jetzt - w.seit > this.z.aufgeben) {
       this.schlange.shift();
-      this.beantworte(w, { ok: false, grund: 'Keine Verbindung zum Spielleiter.' });
+      this.beantworte(w, { ok: false, grund: this.leiter ? 'Gerade ist sonst niemand verbunden.' : 'Keine Verbindung zum Spielleiter.' });
       this.schiebe();
       return;
     }
@@ -136,7 +151,7 @@ export class Runde {
     if (from !== admin && this.stand && d.ep > this.ep + SPRUNG) return;
     if (this.leiter) {
       if (amt(d, this.leiter) <= 0) { this.leiter.sendeAn(from); return; }
-      if (from !== admin) { this.zweifle(from, d.ep); return; }
+      if (from !== admin || d.ep === this.leiter.ep) { this.zweifle(from, d.ep); return; }
       this.leiter = null; // der Spielleiter des Raums führt mit neuerer Amtszeit: wieder einfacher Mitspieler
       this.zweifel = null;
     } else if (this.anwaerter && from !== this.h) {
@@ -184,7 +199,8 @@ export class Runde {
     }
     this.zweifel = null;
     const zahl = (h) => [...antworten.values()].filter((x) => x === h).length;
-    if (zahl(wer) > zahl(this.me) || (!zahl(wer) && !zahl(this.me))) {
+    // Weiß es niemand, gilt die neuere Amtszeit.
+    if (zahl(wer) > zahl(this.me) || (!zahl(wer) && !zahl(this.me) && ep > this.leiter.ep)) {
       this.leiter = null;
       this.folge(wer, ep);
       this.frage(wer);
@@ -193,6 +209,7 @@ export class Runde {
       this.leiter.haende = {}; // alle Hände noch einmal schicken, sie gehören zur neuen Amtszeit
       this.leiter.veroeffentliche();
     }
+    this.schiebe();
   }
 
   folge(wer, ep) {
@@ -210,6 +227,7 @@ export class Runde {
     this.hv = d.hv;
     this.endet = typeof d.rest === 'number' ? Date.now() + Math.max(0, Math.min(d.rest, 600000)) : null;
     this.buche();
+    this.merke();
     this.melde('update');
   }
 
@@ -220,7 +238,26 @@ export class Runde {
     if (this.handAmt && (amt(d, this.handAmt) < 0 || (amt(d, this.handAmt) === 0 && d.v <= this.handAmt.v))) return;
     this.hand = h;
     this.handAmt = { ep: d.ep, h: d.h, v: d.v };
+    this.merke();
     this.melde('update');
+  }
+
+  // Mitspieler sichern, was sie zuletzt gesehen haben. Laden sie neu, während der Spielleiter weg ist, geht damit
+  // dieselbe Partie weiter. Der Führende sichert stattdessen den vollen Stand (siehe Leiter).
+  merke() {
+    const { ep, h, n, hv, stand, hand, handAmt, endet, tafel, gebucht } = this;
+    if (stand) this.speicher.schreiben({ mit: { ep, h, n, hv, stand, hand, handAmt, endet, tafel, gebucht } });
+  }
+
+  erinnere() {
+    let x = null;
+    try { x = this.speicher.lesen()?.mit; } catch { return; }
+    if (!obj(x) || !obj(x.hv) || !this.ids.has(x.h) || !Number.isSafeInteger(x.ep) || !Number.isSafeInteger(x.n)) return;
+    const stand = pruefeStand(x.stand, this.ids, this.cfg);
+    if (!stand) return;
+    Object.assign(this, { stand, ep: x.ep, h: x.h, n: x.n, hv: x.hv, endet: x.endet ?? null, tafel: obj(x.tafel) ? x.tafel : {}, gebucht: x.gebucht || 0 });
+    const hand = pruefeHand(x.hand);
+    if (hand && obj(x.handAmt)) Object.assign(this, { hand, handAmt: x.handAmt });
   }
 
   frage(id, m = 'frag') {
@@ -244,22 +281,36 @@ export class Runde {
   // ---------- Führung ----------
   takt() {
     if (this.zuGemacht) return;
-    if (this.leiter) { if (this.zweifel) this.klaere(); if (this.leiter) this.leiter.takt(); return; }
+    const jetzt = Date.now();
+    if (this.allein || jetzt - this.getaktet > this.z.weg) this.wach = jetzt;
+    this.getaktet = jetzt;
+    if (this.leiter) {
+      if (this.zweifel) this.klaere();
+      if (this.leiter) { this.leiter.takt(); this.endet = this.leiter.endet; }
+      this.schiebe();
+      return;
+    }
     this.schiebe();
     if (this.getHost() !== this.me) { this.anwaerter = null; return; }
-    const jetzt = Date.now();
     if (!this.anwaerter) {
       if (this.lebt && jetzt - this.lebt < this.z.stille) return;
       this.anwaerter = { seit: jetzt, gesendet: 0, meldungen: new Map() };
     }
     const w = this.anwaerter;
-    const andere = this.andere();
+    const da = this.andere();
+    const hat = (id) => w.meldungen.has(id);
+    const alle = this.menschen.every(hat);
+    // Ganz allein tritt niemand an. Die Frist läuft erst, wenn wieder jemand zu sehen ist.
+    const einsam = !da.length && !alle;
+    if (einsam) w.seit = jetzt;
     // Läuft schon eine Partie, länger warten: Wer sich nicht meldet, bekäme sonst neue Karten.
     const laeuft = !!this.stand || [...w.meldungen.values()].some((d) => obj(d.s));
-    if (andere.every((id) => w.meldungen.has(id)) || jetzt - w.seit >= (laeuft ? this.z.meldeLang : this.z.melde)) { this.antreten(w.meldungen); return; }
-    if (jetzt - w.gesendet >= this.z.melde / 4) {
+    // Eben erst aufgewacht oder wieder im Netz: Wer da ist, zeigt sich erst nach und nach. Deshalb dann alle fragen.
+    const kennt = jetzt - this.wach >= this.z.stille;
+    if (alle || (kennt && da.every(hat)) || jetzt - w.seit >= (laeuft ? this.z.meldeLang : this.z.melde)) { this.antreten(w.meldungen); return; }
+    if (jetzt - w.gesendet >= (einsam ? this.z.puls : this.z.melde / 4)) {
       w.gesendet = jetzt;
-      for (const id of andere) if (!w.meldungen.has(id)) this.schicke(id, { m: 'melde' });
+      for (const id of this.menschen) if (!hat(id)) this.schicke(id, { m: 'melde' });
     }
   }
 
@@ -302,7 +353,7 @@ export class Runde {
     let erster = true;
     const L = new Leiter({
       S, ep, letzte, me: this.me, room: this.room, getHost: this.getHost, speicher: this.speicher, rnd: this.rnd, zeiten: this.z,
-      schicke: (id, o) => this.schicke(id, o), alle: (o) => this.alle(o),
+      allein: () => this.allein, schicke: (id, o) => this.schicke(id, o), alle: (o) => this.alle(o),
       lokal: () => { if (!erster) this.spiegle(); },
     });
     erster = false;
