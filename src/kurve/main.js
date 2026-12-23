@@ -4,6 +4,7 @@ import { Session } from './session.js';
 import { Link } from './link.js';
 import { View } from './view.js';
 import { settings } from './settings.js';
+import { Probe, probeRoster } from './probe.js';
 
 const STEP = 1000 / TPS;
 const DIRECT_MS = 30, ROOM_MS = 80, IDLE_MS = 400;
@@ -21,7 +22,9 @@ function fonts() {
 function mount(container, ctx) {
   unmount();
   fonts();
-  const { room, roster } = ctx;
+  const { room } = ctx;
+  const solo = !!ctx.solo;
+  const roster = solo ? probeRoster(ctx.roster) : ctx.roster;
   const cfg = normalizeCfg(ctx.cfg);
   const me = roster.findIndex((p) => p.id === room.deviceId);
   const n = roster.length;
@@ -29,9 +32,9 @@ function mount(container, ctx) {
   const isHost = () => me >= 0 && !!room.isAdmin;
   let view = null, link = null, raf = 0, last = 0, acc = 0, sentDirect = 0, sentRoom = 0, dirty = true;
   const session = new Session({ gameId: ctx.gameId, n, me, cfg, isHost, hostSeat: () => roster.findIndex((p) => p.id === room.adminId), onChange: () => { dirty = true; } });
-  link = new Link({
-    room, roster, me, gameId: ctx.gameId, direct: cfg.direct,
-    onPacket: (seat, m) => session.receive(seat, m),
+  const onPacket = (seat, m) => session.receive(seat, m);
+  link = solo ? new Probe({ n, me, gameId: ctx.gameId, cfg, onPacket }) : new Link({
+    room, roster, me, gameId: ctx.gameId, direct: cfg.direct, onPacket,
     onChange: () => { dirty = true; },
   });
   view = new View(container, {
@@ -42,6 +45,7 @@ function mount(container, ctx) {
       leave: () => ctx.leave(),
       hostName: () => { const h = (room.lobby || []).find((p) => p.id === room.adminId) || roster[0]; return h && h.name; },
       status: () => {
+        if (solo) return 'Testfassung: simulierte Mitspieler';
         const others = roster.filter((_, i) => i !== me && session.here(i)).length;
         if (!others || me < 0) return '';
         const d = link.count();
@@ -75,7 +79,7 @@ function mount(container, ctx) {
     last = now;
     acc += dt;
     let k = 0;
-    while (acc >= STEP) { acc -= STEP; session.tick(); k++; }
+    while (acc >= STEP) { acc -= STEP; session.tick(); if (solo) link.tick(); k++; }
     if (k) send();
     if (dirty) { dirty = false; view.refresh(); }
     view.draw(now);

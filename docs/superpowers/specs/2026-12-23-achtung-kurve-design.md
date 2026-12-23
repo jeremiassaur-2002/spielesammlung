@@ -45,6 +45,7 @@ Computergegner, KI-Modelle, mehrere Spieler an einem Gerät. Verdeckte Informati
 | `icons.js` | Powerup-Symbole der Vorlage |
 | `view.js`, `kurve.css` | Bildschirm, Zeichnen, Tasten |
 | `settings.js` | Einstellungen im Warteraum |
+| `probe.js` | Nur Testfassung ohne Netz (`ctx.solo`): drei simulierte Mitspieler. In der echten App nie aktiv. |
 | `main.js` | Einstieg für die App (`mount`, `unmount`, `settings`) |
 
 ## Pakete
