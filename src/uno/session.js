@@ -227,6 +227,8 @@ export class Host {
     if (i === undefined) return;
     let ms = 850 + Math.random() * 650;
     if (s.phase === 'press' || s.phase === 'place' || s.phase === 'give') ms = 550 + Math.random() * 350;
+    // Große Runden: Die Computer spielen flotter, sonst wartet man zu lange.
+    if (s.n > 8) ms *= 0.65; else if (s.n > 5) ms *= 0.85;
     // Menschen brauchen Zeit zum Eingreifen: UNO erwischen, Ansagen anzweifeln, dazwischenwerfen.
     if (s.phase === 'claim') ms = this.humanCan((x) => x !== s.claim.seat && x !== believer(s) && inPlay(s, x)) ? 4200 : 1300;
     if (s.open !== null && this.humanCan((x) => legalFor(s, x).catch === s.open || legalFor(s, x).uno)) ms = Math.max(ms, 2800);
