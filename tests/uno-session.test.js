@@ -132,18 +132,22 @@ test('Doppelt zugestellte Züge zählen einmal, veraltete gar nicht', async () =
   assert.ok(checked >= 3);
 });
 
-test('Wer offline ist, wird nach kurzer Zeit vertreten und bekommt seinen Platz zurück', async (t) => {
+test('Wer offline ist, wird vertreten und bekommt seinen Platz zurück; im Hintergrund wartet der Tisch länger', async () => {
   const T = table({ humans: 2, bots: 0, cfg: { variant: 'klassik' } });
   try {
     await until(() => T.views[1]);
     let clock = Date.now(); T.host.now = () => clock;
-    T.net.off.add('h1'); T.net.update();
+    const hidden = new Set(); T.host.room.isAway = (id) => hidden.has(id);
+    hidden.add('h1'); T.net.update();
     clock += 9000; T.host.plan(); T.host.share();
+    assert.equal(T.views[0].players[1].away, undefined);
+    T.net.off.add('h1'); T.net.update();
+    clock += 2000; T.host.plan(); T.host.share();
     assert.equal(T.views[0].players[1].away, 'offline');
-    while (T.host.s.turn === 0) T.host.act(botAction(T.host.s, 0, 'mittel'));
+    while (T.host.s.turn === 0 && T.host.s.phase !== 'end') T.host.act(botAction(T.host.s, 0, 'mittel'));
     const seq = T.host.s.seq;
     await until(() => T.host.s.seq > seq);
-    T.net.off.delete('h1'); T.net.update();
+    T.net.off.delete('h1'); hidden.clear(); T.net.update();
     assert.equal(T.views[0].players[1].away, undefined);
   } finally { T.stop(); }
 });

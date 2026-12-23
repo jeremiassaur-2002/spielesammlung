@@ -5,12 +5,14 @@ import { createGame, applyAction, waiting, legalFor, inPlay, topOf, believer, st
 import { viewFor } from './view.js';
 import { botAction, botThink, botReaction, botCallsUno, levelKind } from './bots.js';
 import { normalize } from './config.js';
+import { isFace, COLOR_NAMES } from './cards.js';
 
 const TAG = 'uno';
 const HELLO_MS = 4000;
 const RESEND_MS = 1300;
 const LOST_MS = 13000;
-const AWAY_MS = 8000;
+const GONE_MS = 1500; // offline (der Raum meldet das selbst erst nach einer Weile)
+const HIDDEN_MS = 25000; // App nur im Hintergrund: kurz warten, vielleicht ist es gleich zurück
 const cryptoWords = (n) => Array.from(crypto.getRandomValues(new Uint32Array(n)));
 const newId = () => cryptoWords(2).map((x) => x.toString(36)).join('');
 
@@ -44,7 +46,7 @@ export class Host {
     this.acks = new Map(); // Gerät → letzte Zug-Kennungen
     this.errs = new Map();
     this.bucket = new Map();
-    this.away = new Map(); // Gerät → seit wann offline
+    this.away = new Map(); // Gerät → { t: seit wann weg, ms: wie lange der Tisch wartet }
     this.proxy = new Set(); // Plätze, für die der Spielleiter einen Computer spielen lässt
     this.run = 0;
     this.barrier = 0;
@@ -183,8 +185,8 @@ export class Host {
     const p = this.s.players[i];
     if (p.bot || i === this.seat) return null;
     if (this.proxy.has(i)) return 'computer';
-    const t = this.away.get(p.id);
-    return t !== undefined && this.now() - t >= AWAY_MS ? 'offline' : null;
+    const a = this.away.get(p.id);
+    return a && this.now() - a.t >= a.ms ? 'offline' : null;
   }
   // Stufe, mit der ein Platz gerade von selbst spielt, sonst null.
   auto(i) { const p = this.s.players[i]; return p.bot ? p.lvl || 'mittel' : this.standIn(i) ? this.s.cfg.standIn : null; }
@@ -194,10 +196,12 @@ export class Host {
     this.s.players.forEach((p, i) => {
       if (p.bot || i === this.seat) return;
       const on = !this.room.isOnline || this.room.isOnline(p.id);
-      if (on) { if (this.away.delete(p.id)) flip = true; } else if (!this.away.has(p.id)) {
-        this.away.set(p.id, this.now());
-        this.later(AWAY_MS + 60, () => { if (this.standIn(i)) { this.plan(); this.share(); } });
-      }
+      const ms = !on ? GONE_MS : this.room.isAway && this.room.isAway(p.id) ? HIDDEN_MS : 0;
+      const a = this.away.get(p.id);
+      if (!ms) { if (this.away.delete(p.id)) flip = true; return; }
+      if (a && a.ms === ms) return;
+      this.away.set(p.id, { t: a ? a.t : this.now(), ms });
+      flip = true;
     });
     if (flip) { this.plan(); this.share(); }
   }
@@ -212,6 +216,7 @@ export class Host {
     if (!s.cfg.timer || !w.some((i) => !this.auto(i))) { this.deadline = null; this.dkey = null; } else if (this.dkey !== key || this.deadline === null) { this.dkey = key; this.deadline = this.now() + s.cfg.timer * 1000; }
     if (this.deadline !== null) this.later(Math.max(50, this.deadline - this.now()), () => { for (const i of w) if (!this.auto(i)) { this.step(i, s.cfg.standIn, true, run); return; } });
     if (s.phase === 'end') return;
+    for (const a of this.away.values()) { const rest = a.t + a.ms - this.now(); if (rest > 0) this.later(rest + 30, () => { this.plan(); this.share(); }); }
     // Reaktionen außer der Reihe, je Stand einmal gewürfelt.
     let quick = Infinity;
     for (let i = 0; i < s.n; i++) {
@@ -266,6 +271,25 @@ export class Host {
 // Die Lage, auf die sich ein Zug bezieht. Rufe und gleichzeitiges Ablegen der anderen ändern sie nicht.
 const situation = (s) => JSON.stringify([s.round, s.phase, s.turn, topOf(s), s.color, s.dir, s.side, s.pending && s.pending.n, s.claim && s.claim.id, s.press && s.press.left, s.lc && s.lc.by]);
 
+// Prüft eine Sicht, bevor der Tisch sie zeichnet: nur bekannte Karten und Farben, Zahlen dort, wo Zahlen hingehören.
+const int = Number.isInteger;
+const hue = (c) => c === null || c === undefined || c === '' || (typeof c === 'string' && Object.hasOwn(COLOR_NAMES, c));
+const some = (o, fn) => o === null || o === undefined || (typeof o === 'object' && fn(o));
+export function looksRight(v) {
+  const seat = (i) => int(i) && i >= 0 && i < v.n;
+  const seats = (a) => Array.isArray(a) && a.every(seat);
+  return !!v && typeof v === 'object' && int(v.seq) && int(v.n) && v.n >= 2 && v.n <= 16
+    && Array.isArray(v.players) && v.players.length === v.n && v.players.every((p) => p && typeof p.name === 'string' && int(p.count) && int(p.score) && int(p.wins))
+    && (v.me === null || seat(v.me)) && (v.turn === null || seat(v.turn)) && (v.side === 0 || v.side === 1) && (v.dir === 1 || v.dir === -1)
+    && isFace(v.top) && hue(v.color) && seats(v.waiting) && (v.winners === null || seats(v.winners))
+    && some(v.pending, (p) => hue(p.color)) && some(v.press, (p) => seat(p.by) && seat(p.to))
+    && some(v.claim, (c) => seat(c.seat) && isFace(c.f) && hue(c.color)) && some(v.lc, (l) => seats(l.placed) && hue(l.color))
+    && Array.isArray(v.hand) && v.hand.every((c) => c && int(c.id) && isFace(c.f) && (c.o === undefined || isFace(c.o)))
+    && some(v.legal, (l) => Array.isArray(l.plays) && Array.isArray(l.jump) && some(l.give, (g) => seat(g.to) && int(g.n)))
+    && Array.isArray(v.ev) && v.ev.every((e) => e && int(e.i) && hue(e.color) && (e.f === undefined || isFace(e.f)) && ['seat', 'to', 'by', 'from', 'target'].every((k) => e[k] === undefined || e[k] === null || seat(e[k])))
+    && Array.isArray(v.history) && v.history.every((h) => h && seats(h.winners));
+}
+
 // ---------- Mitspieler ----------
 export class Client {
   constructor(ctx, host, { onView, onStatus = () => {} }, { now = () => Date.now(), resend = RESEND_MS } = {}) {
@@ -275,6 +299,12 @@ export class Client {
     this.v = null; this.out = null; this.lost = false;
     this.heard = this.now(); this.asked = 0;
     this.off = [this.room.on('game', (m) => this.receive(m)), this.room.on('update', () => this.check())];
+    // Aus dem Hintergrund zurück: sofort den neuen Stand holen.
+    if (typeof document !== 'undefined') {
+      const f = () => { if (!document.hidden) this.hello(); };
+      document.addEventListener('visibilitychange', f);
+      this.off.push(() => document.removeEventListener('visibilitychange', f));
+    }
     this.hello();
     this.beat = setInterval(() => this.tick(), Math.min(500, resend));
   }
@@ -295,14 +325,15 @@ export class Client {
       this.out = null;
       if (err) this.onStatus({ err });
     }
+    if (!looksRight(data.v)) return;
     if (this.v && data.v.seq < this.v.seq) return; // Überholte Nachricht
-    this.v = data.v;
+    this.v = { ...data.v, cfg: normalize(data.v.cfg) };
     this.onView(this.v);
   }
   alive() { this.heard = this.now(); this.check(); }
   check() {
     const quiet = this.now() - this.heard;
-    const lost = quiet > LOST_MS || (quiet > 5000 && !!this.room.isOnline && !this.room.isOnline(this.host));
+    const lost = quiet > LOST_MS || (quiet > 5000 && (!!this.room.hostGone || (!!this.room.isOnline && !this.room.isOnline(this.host))));
     if (lost !== this.lost) { this.lost = lost; this.onStatus({ lost }); if (!lost) this.hello(); }
   }
   tick() {

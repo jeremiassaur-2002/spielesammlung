@@ -89,6 +89,10 @@ export function buildDeck(variant, copies = 1) {
   return { faces: rep(plain), dark: null, mark: null };
 }
 
+// Gibt es diese Vorderseite überhaupt? Für Angaben, die über das Netz kommen.
+const KNOWN = new Set([KLASSIK, FLIP_L, FLIP_D, EXTREME, NOMERCY, TEAMS, TEAMS_SWAP, LIAR_OPEN, LIAR_HIDDEN, WILD].flat());
+export const isFace = (f) => typeof f === 'string' && KNOWN.has(f);
+
 // Was man in „Liar“ von einer verdeckten Karte behaupten darf.
 export const CLAIMS = [...new Set(LIAR_HIDDEN)];
 

@@ -144,10 +144,12 @@ export class Table {
       const placed = v.lc && v.lc.placed.includes(i);
       const judge = L.judge && L.judge.includes(i);
       const k = Math.min(num(p.count), 5);
+      // Verdeckte Karte vor dem Spieler: in der unteren Zeile, damit der Name lesbar bleibt
+      const row = placed ? `<span class="tg put"><i>${back}</i>${judge ? 'Aufdecken' : 'verdeckt'}</span>` : tag ? `<span class="tg">${esc(tag)}</span>` : '';
       return `<button type="button" class="foe${wait ? ' turn' : ''}${p.out ? ' out' : ''}${i === nx && !wait ? ' nx' : ''}${v.partner === i ? ' mate' : ''}${judge ? ' judge' : ''}" data-seat="${i}" aria-label="${esc(p.name)}, ${cards(num(p.count))}${wait ? ', ist dran' : ''}${tag ? ', ' + esc(tag) : ''}">
-        <span class="fan k${k}">${`<i>${back}</i>`.repeat(k)}</span><b class="cnt${p.count === 1 ? ' one' : ''}">${p.out ? '×' : num(p.count)}</b><span class="nm">${esc(p.name)}</span>${tag ? `<span class="tg">${esc(tag)}</span>` : ''}${placed ? `<span class="put">${back}${judge ? '<em>Aufdecken</em>' : ''}</span>` : ''}${wait ? this.clock() : ''}</button>`;
+        <span class="fan k${k}">${`<i>${back}</i>`.repeat(k)}</span><b class="cnt${p.count === 1 ? ' one' : ''}">${p.out ? '×' : num(p.count)}</b><span class="nm">${esc(p.name)}</span>${row}${wait ? this.clock() : ''}</button>`;
     }).join('');
-    this.foesEl.className = 'foes ' + (list.length <= 3 ? 'big3' : list.length <= 5 ? 'few' : list.length <= 9 ? 'some' : 'many');
+    this.foesEl.className = 'foes ' + (list.length <= 3 ? 'big3' : list.length <= 6 ? 'few' : list.length <= 8 ? 'some' : 'many');
     this.set('foes', h);
   }
   clock() {
@@ -263,7 +265,8 @@ export class Table {
     const els = [...this.handEl.children];
     const n = els.length;
     const W = this.handEl.clientWidth - 12;
-    const room = this.el.clientHeight * (n > 24 ? 0.4 : 0.33);
+    const tall = this.el.clientHeight;
+    const room = tall * (tall < 620 ? 0.3 : n > 24 ? 0.4 : 0.33);
     if (W <= 0) return;
     let cw = Math.min(98, W * 0.235);
     let rows; let rs;
@@ -272,7 +275,7 @@ export class Table {
       const per = Math.max(1, Math.floor((W - cw) / min) + 1);
       rows = Math.max(1, Math.ceil(n / per));
       rs = cw * 1.52 * 0.4;
-      if (cw * 1.52 + (rows - 1) * rs <= room || cw < 46) break;
+      if (cw * 1.52 + (rows - 1) * rs <= room || cw < 42) break;
     }
     const per = Math.ceil(n / rows);
     els.forEach((el, k) => {
@@ -345,6 +348,7 @@ export class Table {
       case 'give': this.act({ t: 'give', cards: [...this.sel] }); break;
       case 'step': this.step(d); break;
       case 'again': this.session.next(); break;
+      case 'stop': this.open('<h3>Partie beenden?</h3><p>Alle kommen zurück in den Warteraum. Die laufende Partie ist dann weg, der Raum und sein Code bleiben.</p><button type="button" class="ab" data-ui="lobby">Beenden</button><button type="button" class="ab soft" data-ui="close">Weiterspielen</button>'); break;
       case 'lobby': this.closeLay(); this.ctx.toLobby(); break;
       case 'leave': this.closeLay(); this.ctx.leave(); break;
       case 'proxy': this.session.setProxy(Number(d.who), d.on === '1'); this.closeLay(); break;
@@ -453,7 +457,7 @@ export class Table {
   menu() {
     const host = this.session && this.session.isHost;
     const m = (ui, label) => `<button type="button" data-ui="${ui}">${label}</button>`;
-    this.open(`<h3>Menü</h3><div class="mn">${m('rules', 'Regeln')}${m('log', 'Verlauf')}${m('score', 'Punkte')}${m('sound', 'Ton: ' + (soundOn() ? 'an' : 'aus'))}${host ? m('lobby', 'Partie beenden, zurück in den Warteraum') : ''}${m('leave', 'Raum verlassen')}</div>${CLOSE}`);
+    this.open(`<h3>Menü</h3><div class="mn">${m('rules', 'Regeln')}${m('log', 'Verlauf')}${m('score', 'Punkte')}${m('sound', 'Ton: ' + (soundOn() ? 'an' : 'aus'))}${host ? m('stop', 'Partie beenden') : ''}${m('leave', 'Raum verlassen')}</div>${CLOSE}`);
   }
   scoreHTML() {
     const v = this.v;
