@@ -174,13 +174,16 @@ export async function verkleinere(datei) {
 
 // ---------- Bilder im Raum ----------
 export class Bilder {
-  constructor({ room, me, gameId, roster, db, zeiten = {}, erzeugeUrl = (b) => URL.createObjectURL(b) }) {
-    Object.assign(this, { room, me, gameId, roster, db, erzeugeUrl });
+  // waehlt(id): Sucht dieser Mitspieler gerade ein Bild aus? teilt(): Dürfen eigene Memes vorgeschlagen werden?
+  constructor({ room, me, gameId, roster, db, zeiten = {}, erzeugeUrl = (b) => URL.createObjectURL(b), waehlt = () => true, teilt = () => true }) {
+    Object.assign(this, { room, me, gameId, roster, db, erzeugeUrl, waehlt, teilt });
     this.z = { ...ZEITEN, ...zeiten };
     this.ids = new Set(roster.map((p) => p.id));
     this.fertig = new Map();   // id -> { daten, url }
     this.holt = new Map();     // id -> { sammler, von, gut, schlecht, ... }
     this.sendet = new Map();   // id -> Zeitpunkt der letzten Sendung an alle
+    this.offen = new Set();    // Kennungen, die andere holen dürfen: vorgeschlagen, gezeigt oder selbst empfangen
+    this.gab = new Map();      // wer + id -> wann zuletzt geschickt
     this.beitraege = null;
     this.zuGemacht = false;
     this.ab = room.on('game', (x) => this.empfange(x));
@@ -210,7 +213,9 @@ export class Bilder {
     return { src: 'eigen', id, von: this.me };
   }
 
-  loesche(id) { return this.db.loesche(id); }
+  loesche(id) { this.offen.delete(id); return this.db.loesche(id); }
+
+  freigeben(id) { this.offen.add(id); }
 
   async daten(id) {
     const f = this.fertig.get(id);
@@ -249,6 +254,7 @@ export class Bilder {
     const daten = await this.daten(bild.id);
     if (!daten || Date.now() - (this.sendet.get(bild.id) || 0) < this.z.nachfassen) return;
     this.sendet.set(bild.id, Date.now());
+    this.freigeben(bild.id);
     await this.sende(bild.id, daten, null, null);
   }
 
@@ -266,8 +272,16 @@ export class Bilder {
     if (this.zuGemacht || !d || typeof d !== 'object' || d.g !== this.gameId || from === this.me || !this.ids.has(from)) return;
     if (d.m === 'teil') this.nimmTeil(d);
     else if (d.m === 'will' && priv && typeof d.id === 'string') this.gib(from, d);
-    else if (d.m === 'zeigher' && priv) this.eigene().then((l) => this.schicke(from, { m: 'habe', ids: l.map((b) => b.id).sort(() => Math.random() - .5).slice(0, BEITRAG_MAX) }));
+    else if (d.m === 'zeigher' && priv) this.biete(from);
     else if (d.m === 'habe' && priv && this.beitraege && Array.isArray(d.ids)) this.beitraege.set(from, d.ids.slice(0, BEITRAG_MAX).map((id) => bildOk({ src: 'eigen', id, von: from })).filter(Boolean));
+  }
+
+  // Kennungen einiger eigener Memes, nur für den, der gerade aussucht.
+  async biete(an) {
+    if (!this.waehlt(an) || !this.teilt()) return;
+    const ids = (await this.eigene()).map((b) => b.id).sort(() => Math.random() - .5).slice(0, BEITRAG_MAX);
+    ids.forEach((id) => this.freigeben(id));
+    this.schicke(an, { m: 'habe', ids });
   }
 
   async nimmTeil(d) {
@@ -281,10 +295,14 @@ export class Bilder {
     const daten = h.sammler.daten();
     h.sammler = new Sammler(); // stimmt etwas nicht, wird alles neu geholt
     if (!daten || !jpegOk(daten) || (await bildId(daten)) !== d.id) return;
+    this.freigeben(d.id);
     this.lege(d.id, daten);
   }
 
   async gib(an, d) {
+    const wer = an + ' ' + d.id;
+    if (!this.offen.has(d.id) || Date.now() - (this.gab.get(wer) || 0) < this.z.nachfassen * .6) return;
+    this.gab.set(wer, Date.now());
     const daten = await this.daten(d.id);
     if (!daten) return;
     const nur = Array.isArray(d.fehlt) ? d.fehlt.filter(Number.isInteger).slice(0, STUECKE_MAX) : null;

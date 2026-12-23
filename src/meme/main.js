@@ -13,17 +13,10 @@ const TEILE = ['kopf', 'wand', 'boden', 'fuss', 'blatt'];
 const VORSCHLAEGE = 4;
 let laeuft = null;
 
-// Spielstand auf diesem Gerät: nur vom laufenden Spiel, ältere werden weggeräumt.
-function speicherFuer(gameId, me) {
-  const vorn = 'meme-stand:';
-  const key = vorn + me + ':' + gameId;
-  let ersatz = null;
-  try { for (const k of Object.keys(localStorage)) if (k.startsWith(vorn + me + ':') && k !== key) localStorage.removeItem(k); } catch { /* gesperrter Speicher */ }
-  return {
-    lesen: () => { try { return JSON.parse(localStorage.getItem(key)) || ersatz; } catch { return ersatz; } },
-    schreiben: (o) => { ersatz = o; try { localStorage.setItem(key, JSON.stringify(o)); } catch { /* voll oder gesperrt */ } },
-  };
-}
+// Ob eigene Memes den anderen vorgeschlagen werden, merkt sich dieses Gerät.
+const TEILEN = 'meme-teilen';
+const teiltLesen = () => { try { return localStorage.getItem(TEILEN) !== 'nein'; } catch { return true; } };
+const teiltMerken = (an) => { try { localStorage.setItem(TEILEN, an ? 'ja' : 'nein'); } catch { /* gesperrter Speicher */ } };
 
 function starte(el, ctx) {
   const { room, me, gameId } = ctx;
@@ -44,16 +37,20 @@ function starte(el, ctx) {
     on: (ev, f) => room.on(ev, f),
   };
 
-  el.innerHTML = `<div class="g-meme"><div class="kopf"></div><div class="saal"><main class="wand"></main><section class="boden" aria-label="Sprüche"></section></div><p class="funk" hidden>Keine Verbindung zum Spielleiter. Die Runde wartet.</p><div class="fuss"></div><div class="nurlesen" aria-live="polite"></div><div class="decke"></div></div>`;
+  el.innerHTML = `<div class="haus"><div class="kopf"></div><div class="saal"><main class="wand"></main><section class="boden" aria-label="Sprüche"></section></div><p class="funk" hidden>Keine Verbindung zum Spielleiter. Die Runde wartet.</p><div class="fuss"></div><div class="nurlesen" aria-live="polite"></div><div class="decke"></div></div>`;
   const haus = el.firstElementChild;
   const orte = { kopf: haus.querySelector('.kopf'), wand: haus.querySelector('.wand'), boden: haus.querySelector('.boden'), fuss: haus.querySelector('.fuss'), blatt: haus.querySelector('.decke') };
   const ansage = haus.querySelector('[aria-live]');
   const funk = haus.querySelector('.funk');
 
-  const ui = { vorschlaege: null, galerie: null, karte: null, tippt: false, getippt: '', um: false, spruch: null, blatt: null, sicher: null, gross: null, laedt: false, loeschen: false };
+  const ui = { vorschlaege: null, galerie: null, karte: null, tippt: false, getippt: '', um: false, spruch: null, blatt: null, sicher: null, gross: null, laedt: false, loeschen: false, teilt: teiltLesen() };
   const db = galerieDb('meme-galerie');
-  const bilder = new Bilder({ room: raum, me, gameId, roster, db });
-  const runde = new Runde({ room: raum, me, gameId, roster, cfg, getHost, speicher: speicherFuer(gameId, me) });
+  const runde = new Runde({ room: raum, me, gameId, roster, cfg, getHost, speicher: { lesen: () => ctx.load(), schreiben: (x) => ctx.save(x) } });
+  const bilder = new Bilder({
+    room: raum, me, gameId, roster, db,
+    waehlt: (id) => runde.stand?.phase === 'bild' && runde.stand.waehler === id,
+    teilt: () => cfg.bilder.eigene && ui.teilt,
+  });
   const stoppProbe = bots.length ? starteProbe({ runde, bots }) : null;
 
   let zu = false;
@@ -66,7 +63,7 @@ function starte(el, ctx) {
   let abgegeben = '';    // Runde, in der beim Ablauf der Zeit schon von selbst gelegt wurde
 
   const sag = (t) => { if (t && !zu) ctx.toast(t); };
-  const leitet = () => runde.istLeiter || getHost() === me;
+  const leitet = () => getHost() === me;
   const zeichne = () => { if (geplant || zu) return; geplant = true; queueMicrotask(() => { geplant = false; if (!zu) male(); }); };
 
   // ---------- Bilder ----------
@@ -128,6 +125,8 @@ function starte(el, ctx) {
       }
       if (s.bild?.src === 'eigen' && s.bild.von === me && s.phase === 'legen') bilder.teilen(s.bild).catch(() => {});
       if (jetzt !== phase) {
+        // Schon gezeigte Bilder dürfen die anderen auch nach einem Neuladen dieses Handys noch holen.
+        for (const k of s.gespielt) if (k.startsWith('eigen:')) bilder.freigeben(k.slice(6));
         if (s.phase !== 'legen') { ui.karte = null; ui.tippt = false; ui.getippt = ''; ui.um = false; }
         if (s.phase !== 'wahl') ui.spruch = null;
         if (ui.blatt === 'gross' && !ui.gross) ui.blatt = null;
@@ -190,6 +189,7 @@ function starte(el, ctx) {
     nimmbild: (t) => nimm(ui.vorschlaege?.[Number(t.dataset.nr)]),
     nimmeigenes: (t) => nimm(ui.galerie?.[Number(t.dataset.nr)]),
     zeigeigenes: (t) => { ui.gross = ui.galerie?.[Number(t.dataset.nr)]; if (ui.gross) oeffne('gross', 'galerie'); },
+    teilen: () => { ui.teilt = !ui.teilt; teiltMerken(ui.teilt); zeichne(); },
     loeschmodus: () => { ui.loeschen = !ui.loeschen; zeichne(); },
     loesche: async (t) => { const b = ui.galerie?.[Number(t.dataset.nr)]; if (b) { await bilder.loesche(b.id); await ladeGalerie(); } },
     karte: (t) => { ui.karte = ui.karte === t.dataset.karte ? null : t.dataset.karte; zeichne(); },
@@ -214,8 +214,7 @@ function starte(el, ctx) {
     lobby: () => ctx.toLobby(),
     abbruch: () => { ui.sicher = 'abbruch'; zeichne(); },
     abbruchja: () => ctx.toLobby(),
-    verlassen: () => { if (!ui.blatt) return ctx.leave(); ui.sicher = 'verlassen'; zeichne(); return null; },
-    verlassenja: () => ctx.leave(),
+    verlassen: () => ctx.leave(), // die App fragt selbst nach
   };
   // Diese Wünsche gehen ans Handy des Spielleiters. Solange einer offen ist, zählt kein zweiter Tipp.
   const WUNSCH = new Set(['nimmbild', 'nimmeigenes', 'legen', 'tauschja', 'anderes', 'ohne', 'zeig', 'entscheiden', 'weiter']);

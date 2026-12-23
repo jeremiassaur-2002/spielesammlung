@@ -62,7 +62,10 @@ function netz(ids, verlust = 0, verfaelscht = null) {
   }) };
 }
 const speicher = (liste = []) => { const m = new Map(liste.map((x) => [x.id, x])); return { alle: async () => [...m.values()], hole: async (id) => m.get(id), setze: async (x) => { m.set(x.id, x); }, loesche: async (id) => { m.delete(id); } }; };
-const geraet = (n, id, db = speicher()) => new Bilder({ room: n.raum(id), me: id, gameId: 's', roster: ['a', 'b', 'c'].map((x) => ({ id: x })), db, zeiten: Z, erzeugeUrl: (blob) => blob });
+// Offene Geräte halten sonst den Testlauf fest, wenn ein Test scheitert.
+const offen = [];
+test.afterEach(() => { for (const g of offen.splice(0)) g.close(); });
+const geraet = (n, id, db = speicher(), extra = {}) => { const g = new Bilder({ room: n.raum(id), me: id, gameId: 's', roster: ['a', 'b', 'c'].map((x) => ({ id: x })), db, zeiten: Z, erzeugeUrl: (blob) => blob, ...extra }); offen.push(g); return g; };
 const inhalt = async (blob) => new Uint8Array(await blob.arrayBuffer());
 
 test('ein eigenes Bild kommt trotz Verlust bei allen unverändert an', async () => {
@@ -86,6 +89,7 @@ test('fällt der Besitzer aus, liefert ein anderer, der das Bild schon hat', asy
   const id = await bildId(daten);
   const n = netz(['b', 'c']);
   const b = geraet(n, 'b', speicher([{ id, daten, ts: 1 }]));
+  b.freigeben(id);
   const c = geraet(n, 'c');
   assert.deepEqual(await inhalt(await c.url({ src: 'eigen', id, von: 'a' })), daten);
   b.close(); c.close();
@@ -97,6 +101,7 @@ test('untergeschobener Inhalt fällt an der Prüfsumme auf', async () => {
   let boese = true;
   const n = netz(['a', 'b'], 0, (von, d) => (boese && von === 'a' && d.m === 'teil' && d.i === 1 ? { ...d, t: 'QUJD' + d.t.slice(4) } : d));
   const a = geraet(n, 'a', speicher([{ id, daten, ts: 1 }]));
+  a.freigeben(id);
   const b = geraet(n, 'b');
   const p = b.url({ src: 'eigen', id, von: 'a' });
   let da = false;
@@ -113,6 +118,7 @@ test('riesige Maße werden auch mit richtiger Prüfsumme abgelehnt, und es gibt 
   const id = await bildId(daten);
   const n = netz(['a', 'b']);
   const a = geraet(n, 'a', speicher([{ id, daten, ts: 1 }]));
+  a.freigeben(id);
   const b = geraet(n, 'b');
   await assert.rejects(b.url({ src: 'eigen', id, von: 'a' }), /Bild/);
   a.close(); b.close();
@@ -129,6 +135,38 @@ test('beitragen: wer das Bild wählt, erfährt von den anderen nur Kennungen, h�
   assert.ok(pool.every((x) => x.src === 'eigen' && /^[0-9a-f]{32}$/.test(x.id)));
   assert.ok(n.gesendet.filter(([von]) => von !== 'c').every(([, an, d]) => an === 'c' && d.m === 'habe'));
   for (const g of [a, b, c]) g.close();
+});
+
+test('Schutz der eigenen Galerie: Fremde bekommen nur, was vorgeschlagen oder gezeigt wird', async () => {
+  const daten = jpeg(640, 480, 30000);
+  const id = await bildId(daten);
+  const n = netz(['a', 'b', 'c']);
+  let waehlt = 'b';
+  let teilt = true;
+  const a = geraet(n, 'a', speicher([{ id, daten, ts: 1 }]), { waehlt: (x) => x === waehlt, teilt: () => teilt });
+  const c = geraet(n, 'c');
+  assert.deepEqual(await c.fremde(40), [], 'c sucht gerade kein Bild aus');
+  await assert.rejects(c.url({ src: 'eigen', id, von: 'a' }), /Bild/, 'nie angeboten: auch mit Kennung nicht zu holen');
+  assert.ok(!n.gesendet.some(([von]) => von === 'a'));
+  waehlt = 'c';
+  teilt = false;
+  assert.deepEqual(await c.fremde(40), [], 'Vorschlagen ausgeschaltet');
+  teilt = true;
+  assert.equal((await c.fremde(200)).length, 1);
+  assert.deepEqual(await inhalt(await c.url({ src: 'eigen', id, von: 'a' })), daten);
+  a.close(); c.close();
+});
+
+test('wer ein Bild ständig neu verlangt, bekommt es nicht ständig neu geschickt', async () => {
+  const daten = jpeg(640, 480, 30000);
+  const id = await bildId(daten);
+  const n = netz(['a', 'b']);
+  const a = geraet(n, 'a', speicher([{ id, daten, ts: 1 }]));
+  a.freigeben(id);
+  for (let i = 0; i < 30; i++) n.raum('b').sendTo('a', { g: 's', m: 'will', id, fehlt: null });
+  await warte(30);
+  assert.ok(n.gesendet.filter(([von, , d]) => von === 'a' && d.m === 'teil').length <= 3 * zerlege(daten).length);
+  a.close();
 });
 
 test('Vorschläge: alle Quellen gemischt, eigene zuerst, Gespieltes erst wenn nichts anderes bleibt', () => {

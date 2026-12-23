@@ -43,7 +43,7 @@ export function eingabe(cfg, k, v) {
 
 function form(el, cfg, onChange) {
   let c = normalize(cfg);
-  const zeichne = () => { el.innerHTML = formHTML(c); };
+  const zeichne = () => { el.innerHTML = `<div class="cfg">${formHTML(c)}</div>`; };
   el.onclick = (e) => {
     const t = e.target.closest('[data-meme]');
     if (!t || e.target.closest('a')) return;

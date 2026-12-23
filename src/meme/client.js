@@ -4,6 +4,7 @@
 import { neu, retten } from './engine.js';
 import { karten } from './sprueche.js';
 import { Leiter } from './host.js';
+import { pruefeStand, pruefeHand } from './pruefung.js';
 import { randomUint32 } from '../net.js';
 
 export const ZEITEN = { puls: 2500, wieder: 1200, aufgeben: 20000, stille: 9000, melde: 2500, meldeLang: 7000, takt: 500, weg: 8000, frag: 600, sekunde: 1000, gnade: 1500 };
@@ -111,7 +112,7 @@ export class Runde {
         // Die eigene Hand bekommt nur, wer im Raum wirklich Spielleiter ist.
         else if (priv && from === this.getHost()) this.schicke(from, { m: 'meldung', ep: this.ep, h: this.h, n: this.n, s: this.stand, hand: this.hand });
         break;
-      case 'meldung': if (priv && this.anwaerter) this.anwaerter.meldungen.set(from, data); break;
+      case 'meldung': if (priv && this.anwaerter) this.anwaerter.meldungen.set(from, { ep: data.ep, h: data.h, n: data.n, s: pruefeStand(data.s, this.ids, this.cfg), hand: pruefeHand(data.hand) }); break;
       default: break;
     }
   }
@@ -134,20 +135,22 @@ export class Runde {
 
   nimmStand(d) {
     if (amt(d, this) === 0 && d.n <= this.n) return;
-    if (!obj(d.s.punkte) || !Array.isArray(d.s.gezeigt) || typeof d.s.phase !== 'string') return;
+    const s = pruefeStand(d.s, this.ids, this.cfg);
+    if (!s) return;
     this.ep = d.ep; this.h = d.h; this.n = d.n;
-    this.stand = d.s;
+    this.stand = s;
     this.hv = d.hv;
-    this.endet = typeof d.rest === 'number' ? Date.now() + d.rest : null;
+    this.endet = typeof d.rest === 'number' ? Date.now() + Math.max(0, Math.min(d.rest, 600000)) : null;
     this.buche();
     this.melde('update');
   }
 
   nimmHand(from, d) {
-    if (d.h !== from || !obj(d.hand) || !Array.isArray(d.hand.karten) || !Number.isSafeInteger(d.ep) || !Number.isSafeInteger(d.v)) return;
+    const h = pruefeHand(d.hand);
+    if (d.h !== from || !h || !Number.isSafeInteger(d.ep) || !Number.isSafeInteger(d.v)) return;
     if (this.leiter || (this.h && amt(d, this) < 0)) return;
     if (this.handAmt && (amt(d, this.handAmt) < 0 || (amt(d, this.handAmt) === 0 && d.v <= this.handAmt.v))) return;
-    this.hand = d.hand;
+    this.hand = h;
     this.handAmt = { ep: d.ep, h: d.h, v: d.v };
     this.melde('update');
   }
@@ -195,7 +198,7 @@ export class Runde {
   // Führung übernehmen: eigener gesicherter Stand, sonst aus den Meldungen gerettet, sonst eine neue Partie.
   antreten(meldungen) {
     this.anwaerter = null;
-    const staende = [...meldungen.values()].filter((d) => obj(d.s) && Number.isSafeInteger(d.ep) && typeof d.h === 'string' && obj(d.s.punkte));
+    const staende = [...meldungen.values()].filter((d) => obj(d.s) && Number.isSafeInteger(d.ep) && d.ep > 0 && this.ids.has(d.h) && Number.isSafeInteger(d.n));
     if (this.stand) staende.push({ ep: this.ep, h: this.h, n: this.n, s: this.stand });
     staende.sort((a, b) => amt(b, a) || b.n - a.n);
     const best = staende[0] || null;

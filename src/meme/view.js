@@ -223,7 +223,7 @@ const BLAETTER = {
     return {
       titel: 'Spielstand',
       inhalt: `<p>Wer zuerst ${cfg.ziel} Bilder hat, gewinnt.</p><ol class="stand">${sortiert.map(zeile).join('')}</ol>`
-        + `<div class="blattfuss">${wenn(leitet, frage('abbruch', 'Alle in den Warteraum', 'Ja, Spiel für alle beenden'))}${frage('verlassen', 'Spiel verlassen', 'Ja, ich gehe')}</div>`,
+        + `<div class="blattfuss">${wenn(leitet, frage('abbruch', 'Alle in den Warteraum', 'Ja, Spiel für alle beenden'))}${knopf('verlassen', 'Spiel verlassen', { klasse: 'knopf hell' })}</div>`,
     };
   },
   galerie({ s, ui, ichWaehle, bereit }) {
@@ -231,7 +231,8 @@ const BLAETTER = {
     const nehmen = s.phase === 'bild' && ichWaehle && !ui.loeschen;
     return {
       titel: 'Meine Memes',
-      inhalt: `<p>${nehmen ? 'Tipp ein Meme an, um es auszustellen.' : 'Deine Memes tauchen auch bei den Vorschlägen der anderen auf. Sie bleiben auf deinem Handy, bis sie gezeigt werden. Der Aufnahmeort wird entfernt.'}</p>`
+      inhalt: `<p>${nehmen ? 'Tipp ein Meme an, um es auszustellen.' : 'Der Aufnahmeort wird beim Hochladen entfernt. Ein Meme verlässt dein Handy erst, wenn es vorgeschlagen oder gezeigt wird.'}</p>`
+        + `<button type="button" class="schalter" role="switch" data-tu="teilen" aria-checked="${!!ui.teilt}"><span>Meine Memes auch den anderen vorschlagen</span><i aria-hidden="true"></i></button>`
         + `<label class="knopf hochladen${ui.laedt ? ' laedt' : ''}">${ui.laedt ? 'Wird vorbereitet …' : 'Vom Handy hochladen'}<input type="file" accept="image/*" multiple data-datei${ui.laedt ? ' disabled' : ''}></label>`
         + (g?.length
           ? `<div class="auswahl viele">${g.map((b, i) => `<button type="button" class="rahmen klein${ui.loeschen ? ' weg' : ''}" data-tu="${ui.loeschen ? 'loesche' : nehmen ? 'nimmeigenes' : 'zeigeigenes'}" data-nr="${i}" aria-label="Meme ${i + 1} ${ui.loeschen ? 'löschen' : nehmen ? 'nehmen' : 'groß zeigen'}"${nehmen && !bereit ? ' disabled' : ''}><span class="passe">${bildchen(b)}</span></button>`).join('')}</div><div class="mitte">${leise('loeschmodus', ui.loeschen ? 'Fertig mit Löschen' : 'Memes löschen')}</div>`
