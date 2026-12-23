@@ -18,7 +18,8 @@ function secrets(s, seat) {
 
 test('Sicht: keine geheime Karte und kein Startwert steht irgendwo in der Sicht', () => {
   for (const options of SETUPS) {
-    let s = createGame({ seed: randomKey(), players: P(4), options });
+    for (const seed of [randomKey(), 1, 2, 3, 4, 5, 6]) {
+    let s = createGame({ seed, players: P(4), options });
     for (let k = 0; k < 220 && s.phase !== 'over'; k++) {
       for (let seat = 0; seat < 4; seat++) {
         const v = viewFor(s, seat);
@@ -28,7 +29,7 @@ test('Sicht: keine geheime Karte und kein Startwert steht irgendwo in der Sicht'
         const text = JSON.stringify({ ...v, opts: null });
         assert.ok(!('key' in v) && v.seed === 0);
         // Schon gespielte und offen gezeigte Karten dürfen dort stehen, wo alle sie sehen.
-        const shown = JSON.stringify([s.rlog, s.lastTrick, s.trick, s.played, s.taken, s.voidPile, s.events.filter((e) => ['hexe', 'deal', 'werwolf', 'trick', 'play'].includes(e.e))]);
+        const shown = JSON.stringify([s.rlog, s.lastTrick, s.trick, s.played, s.taken, s.voidPile, s.events.filter((e) => ['hexe', 'deal', 'werwolf', 'trick', 'play', 'vreveal', 'vcopy'].includes(e.e)), s.pending && s.pending.passes && s.pending.passes[seat]]);
         for (const c of secrets(s, seat)) if (!shown.includes(`"${c}"`)) assert.ok(!text.includes(`"${c}"`), `${c} bei ${s.phase}`);
         if (s.pending && s.pending.passes) assert.ok(Object.keys(v.pending.passes).every((p) => Number(p) === seat));
         if (options.bid && s.phase === 'bid') v.bids.forEach((b, p) => assert.ok(p === seat || b === null || b === '?'));
@@ -37,6 +38,7 @@ test('Sicht: keine geheime Karte und kein Startwert steht irgendwo in der Sicht'
       const L = legal(s);
       s = applyAction(s, levelAction(s, L.multi ? L.multi[0] : L.seat, 'mittel'));
     }
+  }
   }
 });
 

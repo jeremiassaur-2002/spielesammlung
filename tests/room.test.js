@@ -503,3 +503,25 @@ test('Raum für alle Spiele: Spiel wechseln, starten, beenden; Spielerzahl je Sp
     A.close(); B.close(); await b.close();
   }
 });
+
+test('Sicherheit: Mit einer erfundenen Beitrittszeit wird niemand Spielleiter; wer mit nachgehender Uhr beitritt, auch nicht', async () => {
+  const b = await startBroker();
+  const A = new RoomClient({ ...opts(b.url, 'devA', 'Anna'), settleMs: 300 });
+  const B = new RoomClient({ ...opts(b.url, 'devB', 'Ben'), settleMs: 300 });
+  const C = new RoomClient({ ...opts(b.url, 'devC', 'Cleo'), joinTs: 1 }); // umgebaute App
+  const D = new RoomClient({ ...opts(b.url, 'devD', 'Dora'), joinTs: Date.now() - 600000, joining: true }); // Uhr geht nach
+  try {
+    await A.connect(); await B.connect();
+    await waitFor(() => A.settled && B.settled && B.lobby.length === 2, 5000, 'lobby');
+    await D.connect();
+    await waitFor(() => [A, B, D].every((r) => r.lobby.length === 3), 5000, 'Dora');
+    await waitFor(() => D.adminId === 'devA' && A.adminId === 'devA' && B.adminId === 'devA', 3000, 'Anna leitet');
+    await C.connect();
+    await waitFor(() => A.lobby.length === 4 && B.lobby.length === 4, 5000, 'Cleo');
+    assert.equal(A.adminId, 'devA');
+    assert.equal(B.adminId, 'devA');
+  } finally {
+    for (const r of [A, B, C, D]) r.close();
+    await b.close();
+  }
+});

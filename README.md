@@ -119,6 +119,9 @@ einem Platz und lauter Experten gespielt, einmal nur mit Experten. So zählt nur
 | Wizard Extreme | 2,7 ± 0,5 Strafpunkte weniger je Partie (40 Verteilungen × 4 Plätze). Ultra spielt die Karten wie Experte, sucht aber die Vorhersage gründlicher. |
 | Wizard | kein messbarer Unterschied zu Experte: −1,4 ± 10,0 Punkte je Partie (40 Verteilungen × 4 Plätze), Trefferquote 63,0 % gegen 62,5 %. Einzelne Züge sind etwas besser (+0,6 ± 0,3 Punkte je Entscheidung im Entscheidungs-Duell), in ganzen Partien zeigt sich das aber nicht. |
 
+**Allwissend** im selben Doppel-Duell: In Wizard holt die Stufe 121 ± 27 Punkte mehr je Partie als Experte
+(8 Verteilungen × 4 Plätze), in Wizard Extreme 3,6 ± 0,9 Strafpunkte weniger (14 Verteilungen × 4 Plätze).
+
 Experte ist in Wizard also schon nah an dem, was dieses Rechenverfahren hergibt. Deutlich stärker würde der
 Computer erst mit einer anderen Methode, etwa einer Bewertung, die aus vielen Partien gegen sich selbst gelernt
 wird. Ausprobiert und wieder verworfen, weil es gegen Experte nicht messbar half: die gedachten Kartenverteilungen nach
