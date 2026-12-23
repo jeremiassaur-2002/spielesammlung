@@ -10,7 +10,7 @@ const arrow = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"
 export class View {
   constructor(el, { session, roster, isHost, on }) {
     Object.assign(this, { el, session, roster, isHost, on });
-    el.innerHTML = `<div class="g-kurve">
+    el.innerHTML = `<div class="kv-root">
       <header class="kv-top"><button type="button" class="kv-btn" data-a="home" hidden>Home</button><div class="kv-title"><b></b><span></span></div><button type="button" class="kv-btn go" data-a="next" hidden>Weiter</button></header>
       <div class="kv-scores"></div>
       <div class="kv-field"><div class="kv-square"><canvas></canvas><canvas></canvas><div class="kv-card" hidden aria-live="polite"></div></div></div>

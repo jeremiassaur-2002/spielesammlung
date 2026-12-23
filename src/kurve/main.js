@@ -88,12 +88,9 @@ function mount(container, ctx) {
   // Läuft auch, wenn der Bildschirm nicht gezeichnet wird.
   const timer = setInterval(() => { session.host(Date.now()); send(); view.refresh(); }, 250);
   const onHide = () => {
-    if (document.hidden) { if (session.ref) { session.pause(); send(true); } } else { last = 0; wake(); }
+    if (document.hidden) { if (session.ref) { session.pause(); send(true); } } else last = 0;
   };
   document.addEventListener('visibilitychange', onHide);
-  let lock = null;
-  async function wake() { try { if (navigator.wakeLock && !document.hidden) lock = await navigator.wakeLock.request('screen'); } catch { /* nicht unterstützt */ } }
-  wake();
   raf = requestAnimationFrame(frame);
 
   game = {
@@ -104,7 +101,6 @@ function mount(container, ctx) {
       document.removeEventListener('visibilitychange', onHide);
       link.close();
       view.close();
-      try { if (lock) lock.release(); } catch { /* egal */ }
     },
   };
 }

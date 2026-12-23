@@ -1,12 +1,12 @@
 /* Achtung die Kurve: schwarzes Feld, gelber Rand, Tasten in der eigenen Farbe. */
-.g-kurve {
+.g-kurve .kv-root {
   position: absolute; inset: 0; display: flex; flex-direction: column;
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   background: #000; color: #fff; font-family: Sarabun, system-ui, sans-serif; overflow: hidden;
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
-.g-kurve > * { width: 100%; max-width: 620px; margin-inline: auto; }
-.g-kurve [hidden] { display: none; }
+.g-kurve .kv-root > * { width: 100%; max-width: 620px; margin-inline: auto; }
+.g-kurve .kv-root [hidden] { display: none; }
 .g-kurve .kv-top { display: grid; grid-template-columns: 104px 1fr 104px; align-items: center; min-height: 58px; padding: 7px 10px; }
 .g-kurve .kv-title { grid-column: 2; text-align: center; line-height: 1.2; }
 .g-kurve .kv-title b { display: block; font-size: 18px; font-weight: 600; }
@@ -24,7 +24,7 @@
 .g-kurve .kv-scores .out { opacity: .45; }
 .g-kurve .kv-field { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; margin-block: 2px; }
 .g-kurve .kv-square { position: relative; }
-.g-kurve canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.g-kurve .kv-square canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .g-kurve .kv-card {
   box-sizing: border-box; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(80%, 320px); padding: 14px 16px;
   background: rgba(0, 0, 0, .78); border: 2px solid #ff0; border-radius: 6px; text-align: center;
@@ -44,8 +44,8 @@
 
 /* Handy quer: Kopfzeile und Punkte links neben dem Feld, Tasten bleiben unten. */
 @media (orientation: landscape) and (max-height: 520px) {
-  .g-kurve { display: grid; grid-template: auto 1fr 20% / minmax(220px, 1fr) auto minmax(0, 1fr); }
-  .g-kurve > * { max-width: none; }
+  .g-kurve .kv-root { display: grid; grid-template: auto 1fr 20% / minmax(220px, 1fr) auto minmax(0, 1fr); }
+  .g-kurve .kv-root > * { max-width: none; }
   .g-kurve .kv-top { grid-area: 1 / 1; grid-template-columns: 1fr 1fr; gap: 6px; }
   .g-kurve .kv-title { grid-column: 1 / 3; grid-row: 2; }
   .g-kurve .kv-btn[data-a=next] { grid-column: 2; }
