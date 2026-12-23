@@ -145,7 +145,7 @@ export class Table {
       const judge = L.judge && L.judge.includes(i);
       const k = Math.min(num(p.count), 5);
       // Verdeckte Karte vor dem Spieler: in der unteren Zeile, damit der Name lesbar bleibt
-      const row = placed ? `<span class="tg put"><i>${back}</i>${judge ? 'Aufdecken' : 'verdeckt'}</span>` : tag ? `<span class="tg">${esc(tag)}</span>` : '';
+      const row = placed ? `<span class="tg put"><i>${back}</i>${judge ? (list.length > 6 ? 'Lüge?' : 'Aufdecken') : 'verdeckt'}</span>` : tag ? `<span class="tg">${esc(tag)}</span>` : '';
       return `<button type="button" class="foe${wait ? ' turn' : ''}${p.out ? ' out' : ''}${i === nx && !wait ? ' nx' : ''}${v.partner === i ? ' mate' : ''}${judge ? ' judge' : ''}" data-seat="${i}" aria-label="${esc(p.name)}, ${cards(num(p.count))}${wait ? ', ist dran' : ''}${tag ? ', ' + esc(tag) : ''}">
         <span class="fan k${k}">${`<i>${back}</i>`.repeat(k)}</span><b class="cnt${p.count === 1 ? ' one' : ''}">${p.out ? '×' : num(p.count)}</b><span class="nm">${esc(p.name)}</span>${row}${wait ? this.clock() : ''}</button>`;
     }).join('');
