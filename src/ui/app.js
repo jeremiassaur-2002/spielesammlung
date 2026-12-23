@@ -207,7 +207,7 @@ async function enterRoom(code, game = null) {
   const saved = store.get('room');
   const joinTs = saved && saved.code === code ? saved.joinTs : Date.now();
   store.set('room', { code, joinTs });
-  const opts = { code, deviceId, name: store.get('name', 'Gast'), mqttLib: window.mqtt, joinTs, cfg: store.get('cfg', null), store, game };
+  const opts = { code, deviceId, name: store.get('name', 'Gast'), mqttLib: window.mqtt, joinTs, cfg: store.get('cfg', null), store, game, joining: !game && !(saved && saved.code === code) };
   if (testBroker) { opts.brokers = [testBroker]; opts.botDelay = [250, 500]; }
   if (SOLO) { opts.brokers = []; opts.solo = true; }
   // ?ts=0.1 (nur zum Testen): Zugzeit verkürzt
@@ -220,6 +220,7 @@ async function enterRoom(code, game = null) {
   sayLog = [];
   table.clearSays();
   room.on('say', onSay);
+  room.on('joinTs', (t) => store.set('room', { code, joinTs: t }));
   try { history.replaceState(null, '', location.pathname + location.search + '#' + code); } catch { /* egal */ }
   show('lobby');
   renderLobby();
@@ -443,7 +444,7 @@ function leaveRoom() {
 function confirmLeave() {
   const m = room && room.match;
   const inGame = !!m && m.mySeat !== null && !(room.game && room.game.state && room.game.state.phase === 'over');
-  openSheet(`<h3>${inGame ? 'Spiel verlassen?' : 'Raum verlassen?'}</h3><p>${inGame ? `Mit dem Code ${room.code} kommst du jederzeit zurück. ${room.isHost ? 'Du leitest das Spiel: Solange du weg bist, pausiert es für alle.' : 'Solange du weg bist, geht es ohne dich weiter.'}` : 'Du kannst mit dem Code jederzeit wieder beitreten.'}</p>
+  openSheet(`<h3>${inGame ? 'Spiel verlassen?' : 'Raum verlassen?'}</h3><p>${inGame ? `Mit dem Code ${room.code} kommst du jederzeit zurück. ${room.isHost && gameOf(m.game).pauses ? 'Du leitest das Spiel: Solange du weg bist, pausiert es für alle.' : 'Solange du weg bist, geht es ohne dich weiter.'}` : 'Du kannst mit dem Code jederzeit wieder beitreten.'}</p>
     <div class="choice"><button type="button" data-close>Bleiben</button><button type="button" id="reallyLeave">Verlassen</button></div>`, (sh) => {
     sh.querySelector('#reallyLeave').addEventListener('click', leaveRoom);
   });

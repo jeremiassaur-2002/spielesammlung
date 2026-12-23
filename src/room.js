@@ -45,6 +45,8 @@ export class RoomClient {
     this.timerScale = o.timerScale || 1;
     this.timerGraceMs = o.timerGraceMs ?? 3000;
     this.joinTs = o.joinTs || Date.now();
+    this.joining = !!o.joining; // mit einem Code neu dazugekommen: hinter alle, die schon da sind
+    this.settleMs = o.settleMs ?? 10000;
     // store: { get(k), set(k, v) } auf diesem Gerät (Schlüsselpaar, laufende Partie des Spielleiters).
     this.store = keepInMemory(o.store);
     // Testfassung ohne Netz: Spiele ohne Computergegner starten auch allein und bringen Testspieler selbst mit.
@@ -127,6 +129,9 @@ export class RoomClient {
     this.pubs.set(id, pub);
     this.store.set('pins', { code: this.code, list: [...this.pubs] });
   }
+
+  // Was beim Betreten schon im Raum war, ist angekommen.
+  get settled() { return !!this.upAt && Date.now() - this.upAt > this.settleMs; }
 
   // Darf dieses Gerät den Raum einstellen? Frisch verbunden ist noch nicht bekannt, wer leitet.
   mayLead(id) {
@@ -212,7 +217,10 @@ export class RoomClient {
     this.pool = new BrokerPool({
       urls: this.urls, mqttLib: this.lib, clientId: 'zst-' + randomId(5), will,
       onMessage: (t, p) => this.onRaw(t, p),
-      onStatus: () => this.emit('update'),
+      onStatus: () => {
+        if (!this.upAt && this.pool && this.pool.connectedCount()) { this.upAt = Date.now(); this.connectedAt = this.upAt; }
+        this.emit('update');
+      },
     });
     for (const t of TOPICS(this.deviceId)) this.pool.subscribe(topic + '/' + t);
     this.pool.connect();
@@ -223,11 +231,25 @@ export class RoomClient {
     this.hbTimer = setInterval(() => this.heartbeat(), this.hbMs);
     this.watchTimer = setInterval(() => this.watch(), Math.max(100, Math.floor(this.hbMs / 2)));
     this.later(() => {
+      this.stepBack();
       this.requestSync();
       // Neuer Raum: der Spielleiter bringt das gewählte Spiel und seine zuletzt benutzten Einstellungen mit.
       if (this.isAdmin && !this.gameMsg && this.localGame) this.setGame(this.localGame);
       if (this.isAdmin && !this.cfgMsg && this.localCfg) this.setCfg(this.localCfg);
     }, this.syncDelayMs);
+  }
+
+  // Neu mit Code beigetreten: Geht die eigene Uhr nach, wäre dieses Gerät sonst aus Versehen Spielleiter.
+  stepBack() {
+    if (!this.joining || this.match) return;
+    const times = [...this.lobbyMap.values()].filter((e) => !e.bot && e.id !== this.deviceId && this.isOnline(e.id)).map((e) => e.joinTs);
+    if (!times.length) return;
+    this.joining = false;
+    const after = Math.min(Math.max(...times), Date.now() + 86400000) + 1;
+    if (after <= this.joinTs) return;
+    this.joinTs = after;
+    this.publishLobby();
+    this.emit('joinTs', after);
   }
 
   close() {
@@ -281,8 +303,11 @@ export class RoomClient {
         if (msg.bot ? !this.mayLead(msg.from) : msg.id !== msg.from) break;
         const cur = this.lobbyMap.get(msg.id);
         if (!newer(cur) || (cur && !!cur.bot !== !!msg.bot) || (!cur && this.lobbyMap.size >= 60)) break;
-        // Die Beitrittszeit (sie bestimmt den Spielleiter) lässt sich nachträglich nicht vorverlegen.
-        this.lobbyMap.set(msg.id, { ...msg, name: cleanName(msg.name), joinTs: cur ? Math.max(cur.joinTs, msg.joinTs) : msg.joinTs });
+        // Die Beitrittszeit bestimmt den Spielleiter: Sie lässt sich nachträglich nicht vorverlegen, und wer erst nach mir
+        // auftaucht, steht immer hinter dem jetzigen Spielleiter, egal welche Zeit sein Gerät nennt.
+        const lead = !cur && this.settled ? this.lobbyMap.get(this.adminId) : null;
+        const floor = cur ? cur.joinTs : lead ? lead.joinTs + 1 : -Infinity;
+        this.lobbyMap.set(msg.id, { ...msg, name: cleanName(msg.name), joinTs: Math.max(floor, msg.joinTs) });
         this.emit('update');
         break;
       }
