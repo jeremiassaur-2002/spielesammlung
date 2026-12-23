@@ -1,7 +1,7 @@
 // Uno: Computer-Spieler. Leicht, Mittel und Schwer rechnen nur mit dem, was ein Mensch an ihrem Platz weiß
 // (eigene Hand, Ablage, Kartenzahlen, wer welche Farbe nicht hatte). Nur die Stufe „kennt alle Karten“ sieht
 // fremde Hände; die Reihenfolge im Stapel kennt auch sie nicht.
-import { clone, applyMut, legalFor, face, inPlay, next, partner, claimsNow, needsTarget, colorsNow, believer, waiting, alive } from './engine.js';
+import { clone, applyMut, legalFor, face, inPlay, next, partner, claimsNow, needsTarget, colorsNow, believer, waiting, alive, seedRng } from './engine.js';
 import { colorOf, symOf, isWild, isNum, pointsOf, SYMS } from './cards.js';
 
 // Stufen des Raums auf die drei fairen Uno-Stufen und die Stufe mit Kartenwissen.
@@ -293,7 +293,7 @@ export class Search {
   get trivial() { return this.opts.length <= 1; }
   play(start, o, seed) {
     const t = clone(start);
-    t.rng = seed;
+    t.rng = seedRng(seed);
     const pr = makeRand(seed ^ 0x9e3779b9);
     try {
       applyMut(t, o.a);

@@ -1,8 +1,8 @@
 // Uno-Regeln je Version an gestellten Lagen.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, applyAction, legalFor, face, topOf, waiting, partner } from '../src/uno/engine.js';
-import { colorOf } from '../src/uno/cards.js';
+import { createGame, applyAction, applyMut, claimsNow, next, legalFor, face, topOf, waiting, partner } from '../src/uno/engine.js';
+import { colorOf, isWild } from '../src/uno/cards.js';
 
 const people = (n) => Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'P' + i }));
 
@@ -262,4 +262,21 @@ test('All Wild: alles passt, Ziel +2 setzt nicht aus, Zwangstausch als letzte Ka
   assert.equal(play(s, 0, 'w:askip2').turn, 3);
   s = play(rig('wild', [['w:aswap'], ['w:aw', 'w:aw'], ['w:aw']], 'w:aw'), 0, 'w:aswap', { target: 2 });
   assert.deepEqual(s.winners, [2]);
+});
+
+test('Liar: Wird während einer Ansage neu gemischt, bleibt die Karte unter der Ansage liegen', () => {
+  const s = createGame({ seed: 5, players: ['a', 'b', 'c'].map((x) => ({ id: x, name: x })), cfg: { variant: 'liar', uno: true } });
+  const seat = s.turn;
+  const under = s.disc[s.disc.length - 1].id;
+  const lie = [...s.hands[seat], ...s.pile].find((id) => s.mark[id] && s.faces[id] !== 'w:wd4');
+  if (!s.hands[seat].includes(lie)) { const x = s.hands[seat][0]; s.pile[s.pile.indexOf(lie)] = x; s.hands[seat][0] = lie; }
+  s.hands[seat] = [lie, s.hands[seat].find((id) => id !== lie)];
+  const claim = claimsNow(s).find((f) => f !== s.faces[lie] && !isWild(f));
+  applyMut(s, { t: 'play', seat, card: lie, claim, target: next(s, seat) });
+  assert.equal(s.open, seat);
+  s.pile = [];
+  applyMut(s, { t: 'catch', seat: next(s, seat, 2) });
+  applyMut(s, { t: 'doubt', seat: next(s, seat) });
+  assert.equal(s.disc[0].id, under);
+  assert.equal(s.hands[seat].includes(lie), true);
 });

@@ -7,13 +7,28 @@ export class RuleError extends Error {}
 const HAND = 7;
 export const MERCY = 25;
 
-// ---------- Zufall (mulberry32, Zustand in s.rng) ----------
+// ---------- Zufall (sfc32, Zustand in s.rng) ----------
+// 128 Bit Zustand: Aus der eigenen Hand lässt sich die Mischung nicht durch Ausprobieren zurückrechnen.
+// Der Spielleiter mischt vor jedem Zug frischen Zufall dazu (stir).
+export function seedRng(seed) {
+  const r = Array.isArray(seed) ? seed.map((x) => x >>> 0) : [seed >>> 0, 0x9e3779b9, 0x243f6a88, 1];
+  while (r.length < 4) r.push(0);
+  r.length = 4;
+  const s = { rng: r };
+  for (let i = 0; i < 12; i++) rnd(s);
+  return s.rng;
+}
+export function stir(s, words) {
+  s.rng = seedRng(s.rng.map((x, i) => (x ^ (words[i] || 0)) >>> 0));
+}
 function rnd(s) {
-  s.rng = (s.rng + 0x6d2b79f5) >>> 0;
-  let t = s.rng;
-  t = Math.imul(t ^ (t >>> 15), t | 1);
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-  return (t ^ (t >>> 14)) >>> 0;
+  const r = s.rng;
+  const t = (r[0] + r[1] + r[3]) >>> 0;
+  r[3] = (r[3] + 1) >>> 0;
+  r[0] = (r[1] ^ (r[1] >>> 9)) >>> 0;
+  r[1] = (r[2] + (r[2] << 3)) >>> 0;
+  r[2] = (((r[2] << 21) | (r[2] >>> 11)) + t) >>> 0;
+  return t;
 }
 export function randInt(s, n) {
   const lim = 0x100000000 - (0x100000000 % n);
@@ -39,7 +54,7 @@ const byteCopy = (x) => (x === null || x === undefined ? x : JSON.parse(JSON.str
 
 export function clone(s) {
   return {
-    ...s,
+    ...s, rng: s.rng.slice(),
     hands: s.hands.map((h) => h.slice()), out: s.out.slice(), pile: s.pile.slice(), disc: s.disc.map((d) => ({ ...d })), aside: s.aside.slice(),
     pending: s.pending && { ...s.pending }, press: s.press && { ...s.press }, claim: s.claim && { ...s.claim }, lc: byteCopy(s.lc),
     give: byteCopy(s.give), team: s.team && { ...s.team }, said: s.said.slice(), lack: s.lack.map((l) => ({ ...l })), scores: s.scores.slice(), wins: s.wins.slice(),
@@ -76,7 +91,7 @@ export function createGame({ seed, players, cfg: raw }) {
   const p = problems(cfg, n);
   if (p.length) throw new RuleError(p[0]);
   const s = {
-    v: 1, cfg, n, rng: seed >>> 0, seq: 0, evn: 0, ev: [],
+    v: 1, cfg, n, rng: seedRng(seed), seq: 0, evn: 0, ev: [],
     players: players.map((x) => ({ id: x.id, name: x.name, bot: !!x.bot, ...(x.bot ? { lvl: x.lvl } : {}) })),
     round: 0, dealer: 0, scores: zeros(n), wins: zeros(n), history: [],
   };
@@ -144,10 +159,12 @@ function startCard(s) {
 
 // ---------- Ziehen ----------
 function refill(s) {
-  if (s.pile.length || (s.disc.length <= 1 && !s.aside.length)) return;
-  const top = s.disc.pop();
+  // Solange eine Ansage offen ist, bleibt auch die Karte darunter liegen: Vielleicht wird die obere zurückgenommen.
+  const keep = s.claim ? 2 : 1;
+  if (s.pile.length || (s.disc.length <= keep && !s.aside.length)) return;
+  const top = s.disc.splice(-keep);
   s.pile = s.disc.map((d) => d.id).concat(s.aside);
-  s.disc = [top]; s.aside = [];
+  s.disc = top; s.aside = [];
   shuffleIn(s, s.pile);
   if (s.pile.length) emit(s, 'reshuffle');
 }
