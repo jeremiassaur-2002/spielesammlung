@@ -182,7 +182,7 @@ export class Runde {
       this.anwaerter = { seit: jetzt, gesendet: 0, meldungen: new Map() };
     }
     const w = this.anwaerter;
-    const andere = this.roster.filter((p) => p.id !== this.me && this.room.isOnline(p.id)).map((p) => p.id);
+    const andere = this.roster.filter((p) => p.id !== this.me && !p.bot && this.room.isOnline(p.id)).map((p) => p.id);
     // Läuft schon eine Partie, länger warten: Wer sich nicht meldet, bekäme sonst neue Karten.
     const laeuft = !!this.stand || [...w.meldungen.values()].some((d) => obj(d.s));
     if (andere.every((id) => w.meldungen.has(id)) || jetzt - w.seit >= (laeuft ? this.z.meldeLang : this.z.melde)) { this.antreten(w.meldungen); return; }
