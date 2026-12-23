@@ -8,7 +8,9 @@ import { normalize } from './config.js';
 import { isFace, COLOR_NAMES } from './cards.js';
 
 const TAG = 'uno';
-const HELLO_MS = 4000;
+const HELLO_MS = 4000; // Pulsschlag des Spielleiters; daran merkt ein Mitspieler, dass ihm eine Sicht fehlt
+const ASK_MS = 900; // so oft fragt ein Mitspieler deshalb höchstens nach
+const REFILL_MS = 220; // je Gerät eine Nachricht, dazu ein Vorrat von 14
 const RESEND_MS = 1300;
 const LOST_MS = 13000;
 const GONE_MS = 1500; // offline (der Raum meldet das selbst erst nach einer Weile)
@@ -37,9 +39,9 @@ export function openSession(ctx, handlers) {
 
 // ---------- Spielleiter ----------
 export class Host {
-  constructor(ctx, host, { onView, onStatus = () => {} }, { delay = 1, now = () => Date.now() } = {}) {
+  constructor(ctx, host, { onView, onStatus = () => {} }, { delay = 1, now = () => Date.now(), pulse = HELLO_MS, refill = REFILL_MS } = {}) {
     this.ctx = ctx; this.room = ctx.room; this.onView = onView; this.onStatus = onStatus;
-    this.delay = delay; this.now = now;
+    this.delay = delay; this.now = now; this.refill = refill;
     this.isHost = true;
     this.timers = new Set();
     this.watchers = new Map(); // Zuschauer: Gerät → zuletzt gehört
@@ -60,7 +62,7 @@ export class Host {
         this.room.on('update', () => this.presence()),
       ];
     }
-    this.beat = setInterval(() => { this.presence(); this.toAll({ k: 's', q: this.s.seq }); }, HELLO_MS);
+    this.beat = setInterval(() => { this.presence(); this.toAll({ k: 's', q: this.s.seq }); }, pulse);
     this.changed(null);
   }
 
@@ -87,7 +89,7 @@ export class Host {
   allowed(from) {
     const t = this.now();
     const b = this.bucket.get(from) || { n: 14, t };
-    b.n = Math.min(14, b.n + (t - b.t) / 220); b.t = t;
+    b.n = Math.min(14, b.n + (t - b.t) / this.refill); b.t = t;
     this.bucket.set(from, b);
     if (b.n < 1) return false;
     b.n--;
@@ -293,8 +295,8 @@ export function looksRight(v) {
 
 // ---------- Mitspieler ----------
 export class Client {
-  constructor(ctx, host, { onView, onStatus = () => {} }, { now = () => Date.now(), resend = RESEND_MS } = {}) {
-    this.resend = resend;
+  constructor(ctx, host, { onView, onStatus = () => {} }, { now = () => Date.now(), resend = RESEND_MS, ask = ASK_MS } = {}) {
+    this.resend = resend; this.ask = ask;
     this.ctx = ctx; this.room = ctx.room; this.host = host; this.onView = onView; this.onStatus = onStatus; this.now = now;
     this.isHost = false;
     this.v = null; this.out = null; this.lost = false;
@@ -315,7 +317,7 @@ export class Client {
     if (from !== this.host || !data || data.u !== TAG || data.g !== this.ctx.gameId) return;
     if (data.k === 's') {
       // Der Pulsschlag ist nicht geprüft. Er darf deshalb nur dazu führen, dass wir nachfragen.
-      if (Number.isInteger(data.q) && (!this.v || data.q !== this.v.seq) && this.now() - this.asked > 900) this.hello();
+      if (Number.isInteger(data.q) && (!this.v || data.q !== this.v.seq) && this.now() - this.asked > this.ask) this.hello();
       this.alive();
       return;
     }

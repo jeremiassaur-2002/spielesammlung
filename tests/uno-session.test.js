@@ -31,14 +31,15 @@ class Net {
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 async function until(fn, ms = 8000) { const t = Date.now(); while (!fn()) { if (Date.now() - t > ms) throw new Error('Zeit abgelaufen'); await wait(5); } }
 
-function table({ humans = 3, bots = 1, cfg = {}, loss = 0, delay = 0.004, save, load } = {}) {
+function table({ humans = 3, bots = 1, cfg = {}, loss = 0, delay = 0.004, quick = false, save, load } = {}) {
+  // quick: Hier wird viel schneller gespielt als am Tisch, also laufen auch Pulsschlag und Nachrichten-Grenze schneller.
   const net = new Net({ loss });
   const roster = [...Array.from({ length: humans }, (_, i) => ({ id: 'h' + i, name: 'H' + i })), ...Array.from({ length: bots }, (_, i) => ({ id: 'b' + i, name: 'B' + i, bot: true, lvl: 'mittel' }))];
   const ctx = (i) => ({ room: net.room('h' + i), me: 'h' + i, host: 'h0', isHost: i === 0, roster, gameId: 'g1', cfg, save, load });
   const views = []; const errs = [];
-  const host = new Host(ctx(0), 'h0', { onView: (v) => { views[0] = v; }, onStatus: (x) => x.err && errs.push([0, x.err]) }, { delay });
+  const host = new Host(ctx(0), 'h0', { onView: (v) => { views[0] = v; }, onStatus: (x) => x.err && errs.push([0, x.err]) }, { delay, ...(quick ? { pulse: 60, refill: 2 } : {}) });
   const clients = [];
-  for (let i = 1; i < humans; i++) clients[i] = new Client(ctx(i), 'h0', { onView: (v) => { views[i] = v; }, onStatus: (x) => x.err && errs.push([i, x.err]) }, { resend: loss ? 40 : 1300 });
+  for (let i = 1; i < humans; i++) clients[i] = new Client(ctx(i), 'h0', { onView: (v) => { views[i] = v; }, onStatus: (x) => x.err && errs.push([i, x.err]) }, { resend: loss ? 40 : 1300, ...(quick ? { ask: 30 } : {}) });
   return { net, host, clients, views, errs, roster, ctx, stop() { host.stop(); clients.forEach((c) => c.stop()); } };
 }
 // Zug eines Menschen allein aus seiner Sicht.
@@ -62,7 +63,7 @@ function human(v, r) {
 
 for (const [variant, loss] of [['klassik', 0], ['liar', 0], ['klassik', 0.12], ['nomercy', 0], ['extreme', 0], ['flip', 0], ['wild', 0], ['teams', 0]]) {
   test(`Drei Handys und ein Computer spielen ${variant} über das Netz zu Ende${loss ? ' (mit Verlusten)' : ''}`, async () => {
-    const T = table({ cfg: { variant }, loss });
+    const T = table({ cfg: { variant }, loss, quick: true });
     const r = makeRand(4);
     const last = [];
     try {
