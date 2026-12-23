@@ -1,0 +1,207 @@
+/* Meme-Runde: eine kleine Ausstellung. Oben die Wand mit dem Bild im Goldrahmen, unten der Holzboden mit den
+   Sprüchen als Schildchen. Der rote Klebepunkt („verkauft“) gehört allein dem Sieger und dem Punktestand. */
+@font-face {
+  font-family: "Familjen Grotesk"; font-weight: 400 700; font-style: normal; font-display: swap;
+  src: url("./schrift/familjen-grotesk.woff2") format("woff2");
+}
+.g-meme > .haus {
+  --wand: #54204a; --wand-tief: #3a1433; --leiste: #efe4ec; --boden: #c98f54; --boden-tief: #a36c38;
+  --schild: #fff; --tinte: #26121f; --gold: #e0ae4b; --gold-hell: #f7dc97; --gold-tief: #a8741f; --gold-dunkel: #6f4710;
+  --punkt: #e3262e; --leise: #ecd6e6;
+  --bild: 34vh;
+  position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--wand); color: #fff;
+  font: 500 16px/1.4 "Familjen Grotesk", system-ui, sans-serif;
+  padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) 0 env(safe-area-inset-left, 0);
+}
+@supports (height: 1dvh) { .g-meme > .haus { --bild: 34dvh; } }
+:where(.g-meme .haus) *, :where(.g-meme .haus) *::before, :where(.g-meme .haus) *::after { box-sizing: border-box; min-width: 0; }
+:where(.g-meme .haus) h2, :where(.g-meme .haus) h3, :where(.g-meme .haus) p, :where(.g-meme .haus) ol, :where(.g-meme .haus) figure { margin: 0; padding: 0; }
+:where(.g-meme .haus) h2 { font-size: 24px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
+:where(.g-meme .haus) h3 { font-size: 17px; line-height: 1.25; font-weight: 700; }
+:where(.g-meme .haus) button { font: inherit; color: inherit; margin: 0; cursor: pointer; touch-action: manipulation; }
+:where(.g-meme .haus) button:disabled { cursor: default; }
+:where(.g-meme .haus) a { color: inherit; text-underline-offset: 2px; }
+:where(.g-meme .haus) :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.g-meme .boden :focus-visible { outline-color: var(--tinte); }
+.g-meme [hidden] { display: none !important; }
+.g-meme .nurlesen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- Kopfzeile ---------- */
+.g-meme .kopf { flex: none; display: flex; align-items: center; gap: 6px; min-height: 50px; padding: 4px 8px 4px 16px; }
+.g-meme .kopf:empty { display: none; }
+.g-meme .runde { margin-right: auto; font-weight: 700; white-space: nowrap; }
+.g-meme .leise { min-height: 44px; padding: 8px 10px; border: 0; background: none; font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; border-radius: 6px; }
+.g-meme .kopf .leise { padding-inline: 6px; white-space: nowrap; }
+.g-meme .zaehler { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 6px 14px; border: 0; border-radius: 20px; background: var(--wand-tief); font-weight: 700; white-space: nowrap; }
+.g-meme .punkt { width: 14px; height: 14px; border-radius: 50%; background: var(--punkt); }
+
+/* ---------- Wand und Boden ---------- */
+.g-meme .saal { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.g-meme .wand { flex: 0 1 auto; max-height: 66%; overflow-y: auto; overscroll-behavior: contain; padding: 6px 16px 14px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.g-meme .boden {
+  flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 14px 18px; color: var(--tinte);
+  border-top: 9px solid var(--leiste);
+  background: repeating-linear-gradient(90deg, rgba(60, 28, 6, .16) 0 1px, transparent 1px 74px), linear-gradient(var(--boden-tief), var(--boden) 22px);
+}
+/* Beim Aussuchen und Vorlesen braucht der Text den Platz, groß wird das Bild per Tipp. */
+.g-meme .wand > * { flex: none; }
+.g-meme > .haus[data-phase="legen"], .g-meme > .haus[data-phase="wahl"], .g-meme > .haus[data-phase="ergebnis"] { --bild: 26vh; }
+.g-meme > .haus[data-phase="lesen"] { --bild: 25vh; }
+.g-meme > .haus[data-phase="lesen"] .wand, .g-meme > .haus[data-phase="ergebnis"] .wand { max-height: 80%; }
+.g-meme .wand:has(+ .boden:empty) { flex: 1 1 0; max-height: none; justify-content: safe center; }
+.g-meme .boden:empty { display: none; }
+.g-meme .boden > * + * { margin-top: 12px; }
+.g-meme .wand .melde p { color: var(--leise); }
+.g-meme .melde p { margin-top: 4px; }
+.g-meme .melde.gross h2 { font-size: 32px; }
+.g-meme .hinweis { font-size: 15px; }
+.g-meme .wand .hinweis, .g-meme .fuss .hinweis { color: var(--leise); }
+.g-meme .zeile { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 14px; font-size: 15px; color: var(--leise); font-variant-numeric: tabular-nums; }
+.g-meme .zeile .knapp { color: #fff; font-weight: 700; }
+.g-meme .herkunft { font-size: 14px; color: var(--leise); }
+.g-meme .mitte { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; }
+
+/* ---------- Bild im Rahmen ---------- */
+.g-meme .haengt { display: flex; justify-content: center; width: 100%; }
+.g-meme .vergroessern { display: block; max-width: 100%; padding: 0; border: 0; background: none; }
+.g-meme .rahmen {
+  position: relative; display: inline-block; max-width: 100%; vertical-align: top; border: 13px solid;
+  border-color: var(--gold-hell) var(--gold) var(--gold-tief) var(--gold);
+  box-shadow: 0 0 0 1px var(--gold-dunkel), 0 16px 18px -8px rgba(18, 3, 14, .7), 0 4px 6px rgba(18, 3, 14, .35);
+}
+.g-meme .passe { position: relative; display: grid; place-items: center; overflow: hidden; background: #fff; padding: 5px; box-shadow: inset 0 0 0 1px var(--gold-dunkel), inset 0 3px 5px rgba(38, 18, 31, .35); }
+.g-meme .passe img { display: block; max-width: 100%; max-height: var(--bild); width: auto; height: auto; }
+.g-meme .passe.offen { min-width: min(240px, 66vw); min-height: 150px; }
+.g-meme .passe.offen img { opacity: 0; position: absolute; }
+.g-meme .fehlt { display: none; padding: 12px; color: var(--tinte); font-size: 15px; }
+.g-meme .passe.offen .fehlt { display: block; }
+.g-meme .ohnebild { padding: 18px; color: var(--tinte); font-size: 15px; }
+.g-meme .rahmen.leer .passe { width: min(250px, 62vw); height: min(170px, 24vh); background: var(--wand-tief); }
+.g-meme .verkauft::after {
+  content: ""; position: absolute; right: -24px; bottom: -22px; width: 46px; height: 46px; border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, #ff6a63, var(--punkt) 46%, #b5131b); box-shadow: 0 3px 5px rgba(18, 3, 14, .5);
+  animation: meme-kleben .42s cubic-bezier(.2, .9, .3, 1) .25s backwards;
+}
+@keyframes meme-kleben { from { transform: translate(26px, -46px) scale(2.6); opacity: 0; } 70% { transform: scale(.9); opacity: 1; } to { transform: none; } }
+
+.g-meme .auswahl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; width: 100%; max-width: 560px; }
+.g-meme .auswahl.viele { grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); max-width: none; }
+.g-meme .klein { width: 100%; border-width: 8px; padding: 0; background: none; }
+.g-meme .klein .passe { padding: 0; aspect-ratio: 1; min-width: 0; min-height: 0; background: #fff; }
+.g-meme .klein .passe img { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; object-fit: contain; }
+.g-meme .klein.weg { border-color: var(--punkt); }
+
+/* ---------- Schildchen ---------- */
+.g-meme .karten { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.g-meme .schild {
+  display: flex; flex-direction: column; justify-content: center; gap: 4px; width: 100%; min-height: 64px; padding: 10px 12px; text-align: left; overflow-wrap: anywhere; hyphens: auto;
+  border: 0; border-radius: 3px; background: var(--schild); color: var(--tinte); font-weight: 600; line-height: 1.25;
+  box-shadow: 0 1px 0 #d8c7d2, 0 3px 6px rgba(38, 18, 31, .38);
+}
+.g-meme button.schild { transition: transform .12s; }
+.g-meme button.schild[aria-pressed="true"] { transform: translateY(-3px); box-shadow: 0 0 0 4px var(--wand), 0 8px 12px rgba(38, 18, 31, .45); }
+.g-meme button.schild:disabled { opacity: .75; }
+.g-meme .schild.lang { font-size: 15px; }
+.g-meme .schild em { font-style: normal; font-weight: 500; font-size: 14px; color: #6d4a62; }
+.g-meme .schild.vorn { width: auto; max-width: 560px; min-height: 0; padding: 12px 18px; font-size: 23px; font-weight: 700; line-height: 1.2; text-align: center; }
+.g-meme .schild.vorn.lang { font-size: 19px; }
+.g-meme .schild.gelegt { max-width: 420px; margin-inline: auto; text-align: center; font-size: 18px; }
+.g-meme .boden .melde { text-align: center; }
+.g-meme .frage { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; }
+.g-meme .frage .leise { margin: -6px -10px -6px 0; }
+.g-meme .tippen { display: grid; gap: 6px; }
+.g-meme .tippen label { font-weight: 700; }
+.g-meme textarea.schild { display: block; font: inherit; font-size: 18px; font-weight: 600; min-height: 92px; resize: none; user-select: text; -webkit-user-select: text; }
+.g-meme textarea.schild::placeholder { color: #8a6f81; opacity: 1; }
+.g-meme .zeichen { font-size: 14px; text-align: right; min-height: 1.3em; font-variant-numeric: tabular-nums; }
+.g-meme .verdeckt { display: flex; justify-content: center; padding: 4px 0 8px 26px; }
+.g-meme .verdeckt i { width: 74px; height: 46px; margin-left: -48px; border-radius: 3px; background: var(--schild); box-shadow: 0 2px 5px rgba(38, 18, 31, .45); }
+.g-meme .verdeckt i:nth-child(odd) { transform: rotate(-4deg); }
+.g-meme .verdeckt i:nth-child(3n) { transform: rotate(5deg) translateY(3px); }
+
+/* ---------- Fußleiste ---------- */
+.g-meme .fuss { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; min-height: 68px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--wand-tief); text-align: center; }
+.g-meme .fuss:empty { display: none; }
+.g-meme .knopf { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 20px; border: 0; border-radius: 8px; background: #f5c85f; color: var(--tinte); font-weight: 700; }
+.g-meme .fuss .knopf { flex: 1 1 150px; max-width: 420px; }
+.g-meme .knopf.hell { background: rgba(255, 255, 255, .15); color: #fff; }
+.g-meme .knopf:disabled { background: rgba(255, 255, 255, .1); color: #cdb3c6; }
+.g-meme .knopf.warnt { background: #fff; color: #a3121a; }
+.g-meme .leise.warnt { background: var(--schild); color: #a3121a; text-decoration: none; padding-inline: 14px; }
+.g-meme .funk { flex: none; padding: 8px 16px; background: #fff; color: #a3121a; font-weight: 600; font-size: 15px; text-align: center; }
+
+/* ---------- Siegerehrung ---------- */
+.g-meme > .haus[data-phase="ende"] .saal { display: block; overflow-y: auto; }
+.g-meme > .haus[data-phase="ende"] .wand { max-height: none; overflow: visible; padding-bottom: 24px; }
+.g-meme > .haus[data-phase="ende"] .boden { overflow: visible; }
+.g-meme .werke { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); align-items: start; gap: 20px 14px; width: 100%; max-width: 900px; margin-inline: auto; }
+.g-meme .werke .klein { width: auto; }
+.g-meme .werke .klein .passe { aspect-ratio: auto; }
+.g-meme .werke .klein .passe img { position: static; width: auto; height: auto; max-height: 36vh; }
+.g-meme .werke .klein .passe.offen { min-width: 110px; min-height: 110px; }
+.g-meme .werke .klein .passe.offen img { position: absolute; }
+.g-meme .werke figure { max-width: 260px; width: 100%; justify-self: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.g-meme .werke .schild { width: auto; min-height: 0; padding: 7px 10px; font-size: 15px; text-align: center; }
+.g-meme .nische .werke { margin-top: 10px; max-width: none; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+.g-meme .nische + .nische { margin-top: 22px; }
+
+/* ---------- Blätter ---------- */
+.g-meme .decke { position: absolute; inset: 0; background: rgba(28, 6, 23, .72); display: flex; align-items: flex-end; justify-content: center; }
+.g-meme .decke:empty { display: none; }
+.g-meme .blatt { display: flex; flex-direction: column; width: 100%; max-width: 640px; max-height: 92%; background: var(--wand); border-top: 9px solid var(--leiste); }
+.g-meme .blattkopf { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 8px 4px 18px; }
+.g-meme .blattinhalt { overflow-y: auto; overscroll-behavior: contain; padding: 4px 18px calc(20px + env(safe-area-inset-bottom, 0px)); }
+.g-meme .blattinhalt > * + * { margin-top: 14px; }
+.g-meme .blatt.ganz { height: 100%; max-height: 100%; max-width: none; border: 0; background: var(--wand-tief); text-align: center; }
+.g-meme .blatt.ganz .blattinhalt { flex: 1; display: flex; flex-direction: column; padding-inline: 10px; }
+.g-meme .ganzbild { flex: 1; min-height: 0; display: grid; place-items: center; }
+.g-meme .ganzbild img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.g-meme .stand { list-style: none; }
+.g-meme .stand li { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 6px 0; border-bottom: 1px solid rgba(255, 255, 255, .22); }
+.g-meme .stand .wer { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
+.g-meme .stand .ich .wer { font-weight: 700; }
+.g-meme .stand small { display: block; font-size: 14px; font-weight: 500; color: var(--leise); }
+.g-meme .stand b { min-width: 1.4em; text-align: right; font-size: 20px; font-variant-numeric: tabular-nums; }
+.g-meme .klebe { display: flex; gap: 4px; }
+.g-meme .klebe i { width: 13px; height: 13px; border-radius: 50%; background: var(--punkt); box-shadow: 0 0 0 1px rgba(255, 255, 255, .5); }
+.g-meme .blattfuss { display: grid; gap: 10px; }
+.g-meme .schalter { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 48px; padding: 4px 0; border: 0; background: none; text-align: left; font-weight: 600; }
+.g-meme .schalter i { flex: none; position: relative; width: 50px; height: 30px; border-radius: 15px; background: rgba(255, 255, 255, .28); }
+.g-meme .schalter i::after { content: ""; position: absolute; top: 4px; left: 4px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.g-meme .schalter[aria-checked="true"] i { background: #f5c85f; }
+.g-meme .schalter[aria-checked="true"] i::after { transform: translateX(20px); background: var(--tinte); }
+.g-meme .hochladen { position: relative; width: 100%; cursor: pointer; }
+.g-meme .hochladen input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.g-meme .hochladen:focus-within { outline: 3px solid #fff; outline-offset: 2px; }
+.g-meme .hochladen.laedt { opacity: .7; }
+
+/* ---------- Breit und quer: Wand links, Boden rechts ---------- */
+@media (min-width: 800px), (orientation: landscape) and (max-height: 520px) {
+  .g-meme > .haus[data-phase] { --bild: 60vh; }
+  .g-meme > .haus[data-phase="lesen"], .g-meme > .haus[data-phase="ergebnis"] { --bild: 46vh; }
+  .g-meme > .haus:not([data-phase="ende"]) .saal { flex-direction: row; }
+  .g-meme > .haus:not([data-phase="ende"]) .wand { flex: 1 1 54%; max-height: none; justify-content: safe center; padding: 10px 28px 20px; }
+  .g-meme > .haus:not([data-phase="ende"]) .boden { flex: 1 1 46%; border-top: 0; border-left: 9px solid var(--leiste); background: repeating-linear-gradient(90deg, rgba(60, 28, 6, .16) 0 1px, transparent 1px 74px), var(--boden); }
+  .g-meme .blatt { border-top-width: 9px; }
+}
+@media (min-width: 800px) {
+  :where(.g-meme .haus) h2 { font-size: 28px; }
+  .g-meme .karten { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+  .g-meme .boden { padding: 24px; }
+  .g-meme .schild { font-size: 17px; min-height: 84px; padding: 14px 16px; }
+  .g-meme .auswahl { max-width: 620px; gap: 24px; }
+  .g-meme .decke { align-items: center; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .g-meme > .haus[data-phase] { --bild: 48vh; }
+  .g-meme > .haus[data-phase="lesen"], .g-meme > .haus[data-phase="ergebnis"] { --bild: 28vh; }
+  .g-meme .schild.vorn { font-size: 19px; padding: 8px 14px; }
+  .g-meme .rahmen:not(.klein) { border-width: 9px; }
+  .g-meme .kopf { min-height: 44px; padding-block: 0; }
+  .g-meme .fuss { min-height: 56px; padding-block: 5px; }
+  .g-meme .knopf { min-height: 44px; }
+  .g-meme .auswahl { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: none; }
+}
+@media (max-width: 350px) { .g-meme .karten { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { :where(.g-meme .haus) *, :where(.g-meme .haus) *::before, :where(.g-meme .haus) *::after { animation: none !important; transition: none !important; } }

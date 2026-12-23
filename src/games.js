@@ -5,7 +5,7 @@ import { BOT_LEVELS } from './levels.js';
 
 const WIZARD = { id: 'wizard', name: 'Wizard', hint: 'Stiche ansagen und genau treffen', min: 3, max: 6, bots: true, pauses: true, levels: BOT_LEVELS, ready: true };
 const KURVE = { id: 'kurve', name: 'Achtung, die Kurve!', hint: 'Lenken, Lücken finden, übrig bleiben', min: 2, max: 6, bots: false, levels: [], ready: false, module: './kurve/main.js', css: './kurve/kurve.css' };
-const MEME = { id: 'meme', name: 'Meme-Runde', hint: 'Der beste Spruch zum Bild gewinnt', min: 3, max: 15, bots: false, levels: [], ready: false, module: './meme/main.js', css: './meme/meme.css' };
+const MEME = { id: 'meme', name: 'Meme-Runde', hint: 'Der beste Spruch zum Bild gewinnt', min: 3, max: 15, bots: false, levels: [], ready: true, module: './meme/main.js', css: './meme/meme.css' };
 const UNO = { id: 'uno', name: 'Uno', hint: 'Klassisch, Flip, Extreme und No Mercy', min: 2, max: 16, bots: true, pauses: true, levels: ['leicht', 'mittel', 'schwer', 'allwissend'], ready: false, module: './uno/main.js', css: './uno/uno.css' };
 
 export const GAMES = { wizard: WIZARD, kurve: KURVE, meme: MEME, uno: UNO };
