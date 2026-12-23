@@ -1,52 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Session } from '../src/kurve/session.js';
 import { Referee, startPlaces, COUNT } from '../src/kurve/referee.js';
-import { Trails, FIELD, POWER_IDS } from '../src/kurve/rules.js';
+import { FIELD } from '../src/kurve/rules.js';
+import { World, drive, seeded } from './kurve-world.js';
 
-const seeded = (s) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
-
-// Mehrere Handys mit nachgestelltem Netz: Verzögerung, Verlust, falsche Reihenfolge.
-class World {
-  constructor(n, { delay = 60, jitter = 40, loss = 0, off = POWER_IDS, seed = 1 } = {}) {
-    this.t = 0; this.wire = []; this.rnd = seeded(seed); this.hostSeat = 0;
-    Object.assign(this, { n, delay, jitter, loss, off });
-    this.dead = new Set();
-    this.s = Array.from({ length: n }, (_, i) => this.make(i));
-    this.steps = 0;
-    this.bot = null;
-  }
-  make(i) {
-    return new Session({ gameId: 'g', n: this.n, me: i, cfg: { off: this.off }, isHost: () => this.hostSeat === i, hostSeat: () => this.hostSeat, now: () => this.t, rnd: seeded(100 + i) });
-  }
-  step(k = 1) {
-    while (k-- > 0) {
-      this.t += 1000 / 60; this.steps++;
-      this.wire = this.wire.filter((w) => {
-        if (w.at > this.t) return true;
-        if (!this.dead.has(w.to)) this.s[w.to].receive(w.from, JSON.parse(w.m));
-        return false;
-      });
-      this.s.forEach((x, i) => {
-        if (this.dead.has(i)) return;
-        if (this.bot) this.bot(x, i);
-        x.host(this.t);
-        x.tick();
-        if (this.steps % 2) return;
-        for (let j = 0; j < this.n; j++) if (j !== i && this.rnd() >= this.loss) this.wire.push({ at: this.t + this.delay + this.rnd() * this.jitter, from: i, to: j, m: JSON.stringify(x.pack([j])) });
-      });
-    }
-  }
-  until(f, max = 6000) { let i = 0; while (!f()) { if (i++ > max) assert.fail('Zeit abgelaufen, Phase ' + this.s.map((x) => x.phase)); this.step(); } }
-}
-// einfacher Fahrer: weicht aus, damit Runden eine Weile dauern
-function drive(x) {
-  const h = x.head;
-  if (!h || h.dead) { x.keys = { l: false, r: false }; return; }
-  const free = (d) => { for (let k = 14; k < 130; k += 5) { const a = h.x + Math.cos(d) * k, b = h.y + Math.sin(d) * k; if (a < 25 || b < 25 || a > FIELD - 25 || b > FIELD - 25 || x.trails.hit(a, b, -1)) return k; } return 130; };
-  const f = free(h.dir), l = free(h.dir - 0.7), r = free(h.dir + 0.7);
-  x.keys = { l: f < 130 && l >= r, r: f < 130 && r > l };
-}
 const lines = (x) => x.trails.segs.map((s) => [s.seat, s.tick, Math.round(s.x1), Math.round(s.y1)].join()).sort();
 
 test('Startplätze: Abstand untereinander und Platz nach vorn', () => {
@@ -84,6 +41,7 @@ test('ganze Runden mit Verlust und Verzögerung: alle Handys zeigen dasselbe', (
       w.step(150);
       const S = w.s[0].S;
       assert.equal(S.al.reduce((a, b) => a + b), 1);
+      assert.deepEqual(S.why, [0, 0, 0, 0], 'Ehrliche werden nicht gestoppt');
       for (const x of w.s) {
         assert.equal(x.phase, S.ph);
         assert.deepEqual(x.S.sc, S.sc);
@@ -197,7 +155,7 @@ test('Spielleiter fällt aus: der nächste führt mit demselben Punktestand weit
   w.dead.add(0);
   w.step(200);
   w.hostSeat = 1;
-  w.step(5);
+  w.step(20);
   assert.deepEqual(w.s[1].S.sc, sc);
   assert.equal(w.s[1].next(), true);
   w.step(COUNT + 30);

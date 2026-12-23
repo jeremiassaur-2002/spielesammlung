@@ -1,13 +1,14 @@
 // Verbindung zwischen den Handys: direkt (WebRTC-Datenkanal), sonst über den Raum (verschlüsselt, öffentliche Broker).
 // Der Verbindungsaufbau läuft über room.sendTo, also nur für das jeweilige Gerät lesbar.
+// Verbunden wird sternförmig: jeder nur mit dem Spielleiter (hub). Mitspieler untereinander sehen ihre Adressen nicht.
 export const STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
 const RETRY_MS = 6000, ANSWERED_MS = 12000, TRIES = 5, LATER_MS = 25000, GATHER_MS = 1200;
 const MAX_MSG = 60000, MAX_SDP = 20000, OFFER_GAP_MS = 2000;
 
 export class Link {
   // roster: [{ id }], me: eigener Platz (-1 = Zuschauer), onPacket(platz, paket)
-  constructor({ room, roster, me, gameId, direct = true, onPacket, onChange = () => {}, RTC = globalThis.RTCPeerConnection }) {
-    Object.assign(this, { room, roster, me, gameId, onPacket, onChange, RTC });
+  constructor({ room, roster, me, gameId, hub, direct = true, onPacket, onChange = () => {}, RTC = globalThis.RTCPeerConnection }) {
+    Object.assign(this, { room, roster, me, gameId, hub, onPacket, onChange, RTC });
     this.direct = direct && !!RTC && me >= 0;
     this.peers = roster.map(() => ({ pc: null, ch: null, sid: null, tries: 0, at: 0, open: false }));
     this.closed = false;
@@ -16,6 +17,8 @@ export class Link {
     if (this.direct) { this.timer = setInterval(() => this.keep(), 500); this.keep(); }
   }
 
+  // Darf zwischen mir und Platz i eine direkte Verbindung bestehen?
+  pair(i) { const h = this.hub(); return i !== this.me && (h === this.me || h === i); }
   seatOf(id) { return this.roster.findIndex((p) => p.id === id); }
   isDirect(i) { return this.peers[i].open; }
   // In den ersten Sekunden ist noch offen, ob es direkt klappt.
@@ -27,7 +30,8 @@ export class Link {
     if (this.closed) return;
     const now = Date.now();
     this.peers.forEach((p, i) => {
-      if (i === this.me || this.me > i || p.open || !this.room.isOnline(this.roster[i].id)) return;
+      if (!this.pair(i)) { if (p.pc) this.drop(i); return; }
+      if (this.me > i || p.open || !this.room.isOnline(this.roster[i].id)) return;
       // Antwort schon da: der Verbindung mehr Zeit lassen, statt mittendrin neu anzufangen.
       const answered = p.pc && p.pc.signalingState === 'stable' && p.pc.remoteDescription;
       if (now - p.at < (p.tries >= TRIES ? LATER_MS : answered ? ANSWERED_MS : RETRY_MS)) return;
@@ -97,7 +101,7 @@ export class Link {
         if (p.sid === x.sid && p.pc && p.pc.signalingState === 'have-local-offer') await p.pc.setRemoteDescription(sdp);
         return;
       }
-      if (i > this.me || p.sid === x.sid) return; // nur der kleinere Platz bietet an
+      if (!this.pair(i) || i > this.me || p.sid === x.sid) return; // nur der kleinere Platz bietet an
       if (Date.now() - p.at < OFFER_GAP_MS) return; // Flut von Angeboten bremsen
       p.at = Date.now();
       const pc = this.make(i, x.sid);
@@ -114,7 +118,7 @@ export class Link {
     const i = this.seatOf(from);
     if (i < 0 || i === this.me) return;
     if (data.rtc) { if (priv) this.onSignal(i, data.rtc); return; }
-    if (data.kv) this.onPacket(i, data.kv);
+    if (data.kv && !priv) this.onPacket(i, data.kv);
   }
 
   send(i, m) {

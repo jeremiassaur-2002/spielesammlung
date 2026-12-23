@@ -49,6 +49,36 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 // Linien liegen auf Zehntel-Einheiten, so wie sie verschickt werden. So sind sie auf allen Handys gleich.
 export const tenth = (v) => Math.round(v * 10) / 10;
 
+// Beginnt bei diesem Schritt eine Lücke? Der Schiedsrichter gibt je Runde einen Startwert vor, daraus folgt auf jedem
+// Handy dasselbe. So kann er nachrechnen, ob eine gemeldete Lücke echt ist.
+export function chance(seed, seat, tick) {
+  let h = (seed ^ Math.imul(seat + 1, 0x9e3779b1) ^ Math.imul(tick, 0x85ebca6b)) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+// Lenkung je Schritt bei doppeltem oder halbem Bogen (turn) und Dicke (size).
+export const turnBy = (turn, size) => (TURN * turn) / Math.pow(size, 0.3);
+
+// Macht aus der Uhrzeit Schritte. Nach einem Ruckler läuft die verlorene Zeit mit 10 % mehr Tempo wieder ein,
+// damit alle Handys gleich weit bleiben.
+export class Clock {
+  constructor() { this.last = 0; this.acc = 0; this.owed = 0; }
+  reset() { this.last = 0; this.owed = 0; }
+  steps(now) {
+    const dt = Math.max(0, now - (this.last || now)), use = Math.min(250, dt);
+    this.last = now;
+    this.owed = Math.min(3000, this.owed + dt - use);
+    const back = Math.min(this.owed, use * 0.1);
+    this.owed -= back;
+    this.acc += use + back;
+    const k = Math.floor(this.acc * TPS / 1000);
+    this.acc -= k * 1000 / TPS;
+    return k;
+  }
+}
+
 // ---------- Wirkungen ----------
 // Liste laufender Wirkungen: { pow, seat, until } in Schritten der Runde.
 export class Effects {
@@ -112,17 +142,21 @@ export class Trails {
   }
 
   // Alles bis einschließlich cut[seat] löschen (je Platz ein eigener Schnitt, auf allen Handys gleich).
-  clear(cut) {
-    const keep = this.segs.filter((s) => s.tick > (cut[s.seat] ?? 0));
+  clear(cut) { this.keep((s) => s.tick > (cut[s.seat] ?? 0)); }
+
+  keep(fn) {
+    const keep = this.segs.filter(fn);
     this.reset();
     for (const s of keep) { this.segs.push(s); this.index(s); }
   }
 
   // Liegt der Punkt auf einer Linie? Enden sind gerade abgeschnitten, damit der Kopf die eigene Spitze nicht trifft.
-  hit(x, y, me, { ghost = false, newest = Infinity } = {}) {
+  // only: nur Linien, für die das gilt (braucht der Prüfer).
+  hit(x, y, me, { ghost = false, newest = Infinity, only = null } = {}) {
     if (x < 0 || y < 0 || x >= FIELD || y >= FIELD) return null;
     for (const s of this.grid[Math.floor(y / CELL) * COLS + Math.floor(x / CELL)]) {
       if (s.seat === me && (ghost || s.tick > newest)) continue;
+      if (only && !only(s)) continue;
       const dx = s.x1 - s.x0, dy = s.y1 - s.y0, len = Math.hypot(dx, dy);
       if (!len) continue;
       const along = ((x - s.x0) * dx + (y - s.y0) * dy) / len;
@@ -138,10 +172,10 @@ export function newHead([x, y, dir]) {
   return { x, y, dir, tick: 0, gap: false, gapFrom: 0, noLine: 0, dead: false };
 }
 
-const SIDE_ANGLE = (55 * Math.PI) / 180;
+export const SIDE_ANGLE = (55 * Math.PI) / 180;
 
 // Ein Schritt. keys = {l, r}, fx = Effects, trails = Trails. Liefert { x, y, w, dead }.
-// w = Liniendicke dieses Stücks, 0 = kein Strich (Lücke, unsichtbar oder Sprung).
+// w = Liniendicke dieses Stücks, 0 = kein Strich (Lücke, unsichtbar oder Sprung). rnd(schritt) entscheidet über Lücken.
 export function stepHead(h, seat, keys, fx, trails, now, rnd = Math.random) {
   const st = fx.of(seat, now);
   const px = h.x, py = h.y;
@@ -151,7 +185,7 @@ export function stepHead(h, seat, keys, fx, trails, now, rnd = Math.random) {
   h.x += Math.cos(dir) * step;
   h.y += Math.sin(dir) * step;
   if (!st.freeze) {
-    const a = (TURN * st.turn) / Math.pow(st.size, 0.3) * (st.reverse ? -1 : 1);
+    const a = turnBy(st.turn, st.size) * (st.reverse ? -1 : 1);
     h.dir += ((keys.r ? 1 : 0) - (keys.l ? 1 : 0)) * a;
   }
 
@@ -167,7 +201,7 @@ export function stepHead(h, seat, keys, fx, trails, now, rnd = Math.random) {
   }
 
   if (!h.gap) {
-    if (rnd() < GAP_PROB) h.gap = true;
+    if (rnd(h.tick) < GAP_PROB) h.gap = true;
     h.gapFrom = h.tick;
   } else if (h.gapFrom < h.tick - (GAP_LEN / st.speed) * st.size) h.gap = false;
   const forced = h.tick <= h.noLine;

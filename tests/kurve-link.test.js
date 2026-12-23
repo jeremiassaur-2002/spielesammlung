@@ -5,7 +5,7 @@ import { settings } from '../src/kurve/settings.js';
 import { POWER_IDS } from '../src/kurve/rules.js';
 
 const roster = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
-function setup(me, direct = true) {
+function setup(me, direct = true, hub = 0) {
   const out = { made: 0, got: [], signals: [], cast: [] };
   let handler = null;
   class RTC {
@@ -19,7 +19,7 @@ function setup(me, direct = true) {
     close() {}
   }
   const room = { isOnline: () => true, on: (_, f) => { handler = f; return () => { handler = null; }; }, sendTo: (id, m) => out.signals.push([id, m]), sendGame: (m) => out.cast.push(m) };
-  out.link = new Link({ room, roster, me, gameId: 'g', direct, RTC, onPacket: (i, m) => out.got.push([i, m]) });
+  out.link = new Link({ room, roster, me, gameId: 'g', hub: () => hub, direct, RTC, onPacket: (i, m) => out.got.push([i, m]) });
   out.in = (from, data, priv = true) => handler && handler({ from, data, priv });
   return out;
 }
@@ -30,6 +30,9 @@ test('der kleinere Platz bietet an, der größere antwortet nur dem Absender', a
   const a = setup(0); await tick();
   assert.deepEqual(a.signals.map((s) => [s[0], s[1].rtc.sdp.type]), [['b', 'offer'], ['c', 'offer']]);
   a.link.close();
+  const b = setup(1); await tick();
+  assert.equal(b.made, 0, 'Mitspieler verbinden sich nicht untereinander');
+  b.link.close();
   const c = setup(2); await tick();
   assert.equal(c.made, 0);
   c.in('a', offer()); await tick();
@@ -44,6 +47,7 @@ test('unerlaubte Verbindungswünsche bleiben ohne Wirkung', async () => {
   c.in('a', offer(), false);                                  // nicht nur an mich gerichtet
   c.in('fremd', offer());                                     // spielt nicht mit
   c.in('c', offer());                                         // falsche Richtung
+  const d = setup(2, true, 0); d.in('b', offer()); await tick(); assert.equal(d.made, 0, 'nur der Spielleiter'); d.link.close();
   c.in('a', offer({ g: 'anderes' }));
   c.in('a', offer({ sid: 5 }));
   c.in('a', offer({ sdp: { type: 'rollback', sdp: 'x' } }));

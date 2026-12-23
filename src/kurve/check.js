@@ -8,7 +8,7 @@ const PHASES = ['ready', 'count', 'run', 'pause', 'end', 'over'];
 
 const num = (v, lo, hi) => (typeof v === 'number' && v >= lo && v <= hi ? v : null); // NaN fällt durch beide Vergleiche
 const int = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : null);
-const BIG = 1e9;
+const BIG = 1e9, VER = 2 ** 50; // Fassungen dürfen springen, siehe Session.outbid
 const isPow = (p) => typeof p === 'string' && Object.hasOwn(POWERS, p);
 const bad = () => { throw new Error('ungültig'); };
 const need = (v) => (v === null || v === undefined ? bad() : v);
@@ -29,9 +29,9 @@ export function cleanState(S, n) {
     if (!S || typeof S !== 'object' || !PHASES.includes(S.ph)) return null;
     const seats = (a, lo, hi) => (Array.isArray(a) && a.length === n ? a.map((v) => need(int(v, lo, hi))) : bad());
     const out = {
-      v: need(int(S.v, 1, BIG)), by: need(int(S.by, 0, n - 1)), r: need(int(S.r, 1, BIG)), no: need(int(S.no, 1, BIG)), ph: S.ph,
+      v: need(int(S.v, 1, VER)), by: need(int(S.by, 0, n - 1)), r: need(int(S.r, 1, BIG)), no: need(int(S.no, 1, BIG)), ph: S.ph,
       st: Array.isArray(S.st) && S.st.length === n ? S.st.map(place) : bad(),
-      sc: seats(S.sc, 0, BIG), al: seats(S.al, 0, 1),
+      sc: seats(S.sc, 0, BIG), al: seats(S.al, 0, 1), dt: seats(S.dt, 0, MAX_TICKS), why: seats(S.why, 0, 3), sd: need(int(S.sd, 0, 2 ** 31)),
       it: list(S.it, ITEM_MAX + 5, (i) => (Array.isArray(i) && isPow(i[1]) ? [need(int(i[0], 1, BIG)), i[1], need(num(i[2], 0, FIELD)), need(num(i[3], 0, FIELD))] : bad())),
       fx: list(S.fx, MAX_FX, (f) => effect(f, n)),
       more: list(S.more, 60, (t) => need(int(t, 0, MAX_TICKS + 60))),
@@ -43,18 +43,28 @@ export function cleanState(S, n) {
   } catch { return null; }
 }
 
-// Paket eines Mitspielers, oder null.
+// Ein Stück Linie: [Platz, ab Schritt f, letzter Schritt t, Richtung, Punkte (x, y, Dicke in Zehnteln)].
+function line(q, n) {
+  if (!Array.isArray(q) || q.length !== 5) return null;
+  const i = int(q[0], 0, n - 1), f = int(q[1], 0, MAX_TICKS), t = int(q[2], 0, MAX_TICKS), h = num(q[3], -BIG, BIG), p = q[4];
+  if (i === null || f === null || t === null || h === null) return null;
+  if (!Array.isArray(p) || p.length > 900 || p.length % 3 || !p.every((v) => Number.isInteger(v) && v >= -400 && v <= FIELD * 10 + 400)) return null;
+  return { i, f, t, h: h / 1000, p };
+}
+
+// Paket eines anderen Handys, oder null.
+//   sv Fassung des Stands, r Runde, a wie weit der Absender jede Linie kennt, lines Linien, d ausgeschieden,
+//   k berührte Powerups, here wer beim Spielleiter verbunden ist
 export function cleanPacket(m, n, gameId) {
   if (!m || typeof m !== 'object' || m.g !== gameId) return null;
-  const sv = int(m.sv, 0, BIG), r = int(m.r, 0, BIG);
+  const sv = int(m.sv, 0, VER), r = int(m.r, 0, BIG);
   if (sv === null || r === null) return null;
-  const out = { sv, r, S: m.S ? cleanState(m.S, n) : null, path: null };
-  const f = int(m.f, 0, MAX_TICKS), t = int(m.t, 0, MAX_TICKS), h = num(m.h, -BIG, BIG);
-  if (f === null || t === null || h === null) return out;
-  if (!Array.isArray(m.p) || m.p.length > 900 || m.p.length % 3 || !Array.isArray(m.a) || m.a.length !== n) return out;
-  if (!m.p.every((v) => Number.isInteger(v) && v >= -400 && v <= FIELD * 10 + 400) || !m.a.every((v) => int(v, 0, MAX_TICKS) !== null)) return out;
-  out.path = { f, t, h: h / 1000, a: m.a, d: m.d === 1, p: m.p, k: Array.isArray(m.k) ? m.k.filter((k) => int(k, 1, BIG) !== null).slice(0, ITEM_MAX) : [] };
-  return out;
+  return {
+    sv, r, S: m.S ? cleanState(m.S, n) : null, d: m.d === 1, here: int(m.o, 0, 2 ** n - 1),
+    a: Array.isArray(m.a) && m.a.length === n && m.a.every((v) => int(v, 0, MAX_TICKS) !== null) ? m.a : null,
+    lines: Array.isArray(m.q) && m.q.length <= n ? m.q.map((q) => line(q, n)).filter(Boolean) : [],
+    k: Array.isArray(m.k) ? m.k.slice(0, ITEM_MAX).filter((k) => int(k, 1, BIG) !== null) : [],
+  };
 }
 
 const REACH = SPEED * 4 + 1;

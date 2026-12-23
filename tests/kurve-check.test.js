@@ -18,7 +18,7 @@ test('Text, falsche Längen, unbekannte Powerups und Unsinn werden abgelehnt', (
   const muts = [
     (S) => { S.no = evil; }, (S) => { S.sc[1] = evil; }, (S) => { S.sc = [1, 2]; }, (S) => { S.win = 7; }, (S) => { S.ph = evil; }, (S) => { S.ph = 'over'; },
     (S) => { S.st[0][0] = 1e9; }, (S) => { S.st[0] = null; }, (S) => { S.it = Array(5000).fill([1, 'g_fast', 5, 5]); }, (S) => { S.it[0][1] = 'constructor'; },
-    (S) => { S.it[0][1] = '__proto__'; }, (S) => { S.fx[0][4] = null; }, (S) => { S.fx[1][4] = [9, [0, 0, 0], [0, 0, 0]]; }, (S) => { S.fx[2][2] = -1; }, (S) => { S.T = Infinity; }, (S) => { S.v = 1.5; }, (S) => { S.by = 3; }, (S) => { delete S.al; },
+    (S) => { S.it[0][1] = '__proto__'; }, (S) => { S.fx[0][4] = null; }, (S) => { S.fx[1][4] = [9, [0, 0, 0], [0, 0, 0]]; }, (S) => { S.fx[2][2] = -1; }, (S) => { S.T = Infinity; }, (S) => { S.v = 1.5; }, (S) => { S.by = 3; }, (S) => { delete S.al; }, (S) => { S.why[0] = evil; }, (S) => { S.dt = [1]; }, (S) => { S.sd = -1; },
   ];
   muts.forEach((f, i) => { const S = state(); f(S); assert.equal(cleanState(S, 3), null, 'Fall ' + i); });
   for (const x of [null, 5, 'x', [], {}]) assert.equal(cleanState(x, 3), null);
@@ -47,12 +47,16 @@ test('Mitspieler kann den Stand nicht fälschen, nur der Spielleiter bestimmt', 
   const fake = { ...state(), v: S.v + 50, by: 1, sc: [0, 99, 0] };
   w.s.receive(1, { g: 'g', sv: fake.v, r: 0, S: fake });
   assert.equal(w.s.S.sc[1], 0);
+  // Auch nicht als Erster, bevor der Spielleiter etwas geschickt hat, und nicht beim Spielleiter selbst.
+  const early = make(2, 0);
+  early.s.receive(1, { g: 'g', sv: fake.v, r: 0, S: fake });
+  assert.equal(early.s.S, null);
   const h = make(0, 0);
-  h.s.receive(1, { g: 'g', sv: 0, r: 0 }); h.s.receive(2, { g: 'g', sv: 0, r: 0 });
-  h.s.host(0);
-  h.t = 20000; h.s.lastHeard = 19900; h.s.catchUp = 0;
   h.s.receive(1, { g: 'g', sv: fake.v, r: 0, S: fake });
-  assert.equal(h.s.S.sc[1], 0);
+  h.s.host(0);
+  assert.deepEqual(h.s.S.sc, [0, 0, 0]);
+  h.s.receive(1, { g: 'g', sv: fake.v, r: 0, S: fake });
+  assert.deepEqual(h.s.S.sc, [0, 0, 0], 'einer allein genügt nie');
 });
 
 test('Powerup gibt es nur, wenn man wirklich dort war', () => {
@@ -63,7 +67,7 @@ test('Powerup gibt es nur, wenn man wirklich dort war', () => {
   const [x, y] = w.s.S.st[1];
   const far = [x > 500 ? 60 : 940, y > 500 ? 60 : 940];
   w.s.S.it.push([777, 'g_fast', ...far], [778, 'g_fast', x, y]);
-  const pk = (k) => ({ g: 'g', sv: 1, r: w.s.r, f: 0, t: 0, p: [], h: 0, a: [0, 0, 0], k });
+  const pk = (k) => ({ g: 'g', sv: 1, r: w.s.r, q: [[1, 0, 0, 0, []]], a: [0, 0, 0], k });
   w.s.receive(1, pk([777]));
   assert.ok(w.s.S.it.some((i) => i[0] === 777));
   w.s.receive(1, pk([778]));
@@ -76,10 +80,11 @@ test('Zufallsmüll bringt kein Handy zum Absturz', () => {
   const w = make(0, 0);
   for (const i of [1, 2]) w.s.receive(i, { g: 'g', sv: 0, r: 0 });
   w.s.host(0); w.s.next(); w.s.ref.S.cd = 1; w.s.tick();
-  const keys = ['sv', 'r', 'f', 't', 'p', 'h', 'a', 'k', 'd', 'S'];
+  const keys = ['sv', 'r', 'q', 'a', 'k', 'd', 'S', 'o'];
   for (let i = 0; i < 20000; i++) {
-    const m = { g: 'g', sv: 1, r: w.s.r, f: 0, t: 5, p: [1, 2, 3], h: 0, a: [0, 0, 0], k: [1] };
-    for (let j = 0; j < 3; j++) m[keys[Math.floor(rnd() * keys.length)]] = junk();
+    const m = { g: 'g', sv: 1, r: w.s.r, q: [[1 + (i % 2), 0, 5, 0, [1, 2, 3]]], a: [0, 0, 0], k: [1] };
+    if (rnd() < 0.5) m.q[0][Math.floor(rnd() * 5)] = junk();
+    for (let j = 0; j < 2; j++) m[keys[Math.floor(rnd() * keys.length)]] = junk();
     if (rnd() < 0.3) { m.S = state(); const ks = Object.keys(m.S); m.S[ks[Math.floor(rnd() * ks.length)]] = junk(); }
     w.s.receive(1 + (i % 2), m);
     if (i % 50 === 0) w.s.tick();

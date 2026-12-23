@@ -32,6 +32,7 @@
 .g-kurve .kv-card b { display: block; font-size: 21px; font-weight: 600; }
 .g-kurve .kv-card p { margin: 4px 0 0; font-size: 16px; color: #ddd; }
 .g-kurve .kv-card p.win { font-size: 22px; font-weight: 700; }
+.g-kurve .kv-card p.stop { font-size: 14px; color: #fb8; }
 .g-kurve .kv-card small { display: block; margin-top: 8px; font-size: 13px; color: #aaa; }
 .g-kurve .kv-card button { margin-top: 6px; min-height: 40px; padding: 0 12px; border: 0; background: none; color: #ff0; font: 15px Sarabun, system-ui, sans-serif; text-decoration: underline; cursor: pointer; touch-action: manipulation; }
 .g-kurve .kv-keys { height: 20%; min-height: 96px; flex-shrink: 0; display: flex; gap: 4px; padding: 0 4px 4px; touch-action: none; cursor: pointer; }

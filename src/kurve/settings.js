@@ -19,7 +19,7 @@ export const settings = {
         <section><h4>Powerups</h4><div class="seg two"><button type="button" data-all="1" class="${on.size === POWER_IDS.length ? 'on' : ''}"><b>Alle an</b></button><button type="button" data-all="0" class="${on.size ? '' : 'on'}"><b>Alle aus</b><small>klassisch</small></button></div></section>
         ${GROUPS.map(([g, title]) => `<section><h4>${title}</h4><div class="kv-pows">${POWER_IDS.filter((id) => POWERS[id].group === g).map(tog).join('')}</div></section>`).join('')}
         <section><h4>Verbindung</h4><div class="seg two"><button type="button" data-direct="1" class="${c.direct ? 'on' : ''}" aria-pressed="${c.direct}"><b>Direkt</b><small>am schnellsten</small></button><button type="button" data-direct="0" class="${c.direct ? '' : 'on'}" aria-pressed="${!c.direct}"><b>Über Vermittler</b><small>etwas träger</small></button></div>
-        <p class="hint">Direkt heißt von Handy zu Handy. Mitspieler könnten dabei technisch deine IP-Adresse sehen. Klappt es in einem Netz nicht, geht es von selbst über die Vermittler.</p></section>
+        <p class="hint">Direkt heißt von Handy zu Handy. Der Spielleiter könnte dabei technisch die IP-Adressen der anderen sehen und sie seine. Klappt es in einem Netz nicht, geht es von selbst über die Vermittler.</p></section>
         <p class="hint">Ziel: 10 Punkte je Gegner (zu dritt also ${goalFor(3)}) und 2 Punkte Vorsprung. Nach „Achtung, die Kurve!“ von Eigil Nikolajsen, <a href="https://achtung.life" target="_blank" rel="noopener">achtung.life</a>, <a href="src/kurve/LIZENZ-achtung.txt" target="_blank">MIT-Lizenz</a>.</p>
       </div>`;
       el.querySelectorAll('canvas').forEach((cv) => {

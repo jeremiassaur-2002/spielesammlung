@@ -39,6 +39,7 @@ export class Probe {
     this.sims = Array.from({ length: n }, (_, i) => (i === me ? null : new Session({ gameId, n, me: i, cfg, isHost: () => false, hostSeat: () => me, now, rnd })));
   }
 
+  pair(i) { return i !== this.me; }
   isDirect() { return true; }
   count() { return this.n - 1; }
   trying() { return false; }
@@ -59,7 +60,7 @@ export class Probe {
       if ((this.t + i * 2) % 5 === 0) steer(s);
       s.tick();
       if ((this.t + i) % 3) return;
-      for (let j = 0; j < this.n; j++) if (j !== i) this.post(i, j, s.pack([j]));
+      this.post(i, this.me, s.pack([this.me]));
     });
   }
 

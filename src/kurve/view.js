@@ -1,10 +1,13 @@
 // Bildschirm von Achtung die Kurve: Kopfzeile, Punkte, Feld und die beiden Tasten.
 import { FIELD, TPS, BORDER, SIZE, ITEM_R, COLORS, goalFor } from './rules.js';
 import { drawPower } from './icons.js';
+import { WHY } from './referee.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const YELLOW = 'rgb(255,255,0)';
 const REVERSED = 'rgb(70,110,255)'; // in der Vorlage reines Blau, auf Schwarz am Handy kaum zu sehen
+// Was am Rundenende bei allen steht, wenn das Handy des Spielleiters jemanden gestoppt hat.
+const STOPPED = { [WHY.line]: 'ist durch eine Linie gefahren', [WHY.move]: 'hat sich regelwidrig bewegt', [WHY.gone]: 'war nicht mehr verbunden' };
 const arrow = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 export class View {
@@ -116,6 +119,7 @@ export class View {
     else if (ph === 'pause') h = `<b>Pause</b><p>${host ? '„Weiter“ setzt fort' : boss + ' setzt gleich fort'}</p>`;
     else if (ph === 'end') h = `<b>Runde ${S.no} vorbei</b><p>${go('die nächste')}</p>`;
     else if (ph === 'over') h = `<b>Konec hry</b><p class="win" style="color:${COLORS[S.win]}">${esc(this.roster[S.win].name)} gewinnt!</p><p>${go('eine neue Partie')}</p>`;
+    if (ph === 'end' || ph === 'over') S.why.forEach((w, i) => { if (STOPPED[w]) h += `<p class="stop">${esc(this.roster[i].name)} ${STOPPED[w]}</p>`; });
     if (h && ph !== 'wait') h += `<small>${esc(this.on.status())}</small>`;
     if (h && !host) h += '<button type="button" data-a="leave">Raum verlassen</button>';
     if (h === this.cardHtml) return;

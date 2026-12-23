@@ -1,12 +1,11 @@
 // Einstieg von Achtung die Kurve: verbindet Spielstand, Verbindung und Bildschirm mit der App.
-import { TPS, normalizeCfg } from './rules.js';
+import { Clock, TPS, normalizeCfg } from './rules.js';
 import { Session } from './session.js';
 import { Link } from './link.js';
 import { View } from './view.js';
 import { settings } from './settings.js';
 import { Probe, probeRoster } from './probe.js';
 
-const STEP = 1000 / TPS;
 const DIRECT_MS = 30, ROOM_MS = 80, IDLE_MS = 400;
 
 let game = null;
@@ -28,13 +27,21 @@ function mount(container, ctx) {
   const cfg = normalizeCfg(ctx.cfg);
   const me = roster.findIndex((p) => p.id === room.deviceId);
   const n = roster.length;
-  // Spielleiter ist, wer gerade den Raum leitet und mitspielt.
-  const isHost = () => me >= 0 && !!room.isAdmin;
-  let view = null, link = null, raf = 0, last = 0, acc = 0, sentDirect = 0, sentRoom = 0, dirty = true;
-  const session = new Session({ gameId: ctx.gameId, n, me, cfg, isHost, hostSeat: () => roster.findIndex((p) => p.id === room.adminId), onChange: () => { dirty = true; } });
+  // Spielleiter ist, wer die Partie gestartet hat. Nur wenn sein Handy weg ist, übernimmt, wer jetzt den Raum leitet.
+  const seatOf = (id) => roster.findIndex((p) => p.id === id);
+  const starter = seatOf(ctx.host);
+  const hostSeat = () => {
+    if (starter >= 0 && (starter === me || room.isOnline(ctx.host))) return starter;
+    const a = seatOf(room.adminId);
+    return a >= 0 ? a : roster.findIndex((p) => room.isOnline(p.id));
+  };
+  const isHost = () => me >= 0 && hostSeat() === me;
+  const clock = new Clock();
+  let view = null, link = null, raf = 0, sentDirect = 0, sentRoom = 0, dirty = true;
+  const session = new Session({ gameId: ctx.gameId, n, me, cfg, isHost, hostSeat, store: ctx.save ? { save: ctx.save, load: ctx.load } : null, onChange: () => { dirty = true; } });
   const onPacket = (seat, m) => session.receive(seat, m);
   link = solo ? new Probe({ n, me, gameId: ctx.gameId, cfg, onPacket }) : new Link({
-    room, roster, me, gameId: ctx.gameId, direct: cfg.direct, onPacket,
+    room, roster, me, gameId: ctx.gameId, hub: hostSeat, direct: cfg.direct, onPacket,
     onChange: () => { dirty = true; },
   });
   view = new View(container, {
@@ -43,10 +50,11 @@ function mount(container, ctx) {
       next: () => { if (['run', 'count'].includes(session.phase)) session.pause(); else session.next(); dirty = true; send(true); },
       home: () => ctx.toLobby(),
       leave: () => ctx.leave(),
-      hostName: () => { const h = (room.lobby || []).find((p) => p.id === room.adminId) || roster[0]; return h && h.name; },
+      hostName: () => (roster[hostSeat()] || roster[0]).name,
       status: () => {
         if (solo) return 'Testfassung: simulierte Mitspieler';
-        const others = roster.filter((_, i) => i !== me && session.here(i)).length;
+        // Der Spielleiter ist mit allen verbunden, die anderen nur mit ihm.
+        const others = roster.filter((_, i) => link.pair(i) && session.here(i)).length;
         if (!others || me < 0) return '';
         const d = link.count();
         if (d < others && link.trying()) return 'Direkte Verbindung wird aufgebaut …';
@@ -64,22 +72,21 @@ function mount(container, ctx) {
     if (urgent || now - sentDirect >= (run ? DIRECT_MS : IDLE_MS)) {
       sentDirect = now;
       session.urgent = false;
-      for (let i = 0; i < n; i++) if (i !== me && link.isDirect(i)) link.send(i, session.pack([i]));
+      const to = roster.map((_, i) => i).filter((i) => link.pair(i));
+      for (const i of to) if (link.isDirect(i)) link.send(i, session.pack([i]));
       if (urgent) sentRoom = Math.min(sentRoom, now - (run ? ROOM_MS : IDLE_MS));
     }
     if (now - sentRoom >= (run ? ROOM_MS : IDLE_MS)) {
-      const rest = roster.map((_, i) => i).filter((i) => i !== me && !link.isDirect(i) && room.isOnline(roster[i].id));
+      const rest = roster.map((_, i) => i).filter((i) => link.pair(i) && !link.isDirect(i) && room.isOnline(roster[i].id));
       if (rest.length) { sentRoom = now; link.sendRoom(session.pack(rest)); }
     }
   }
 
   function frame(now) {
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(250, Math.max(0, now - (last || now)));
-    last = now;
-    acc += dt;
-    let k = 0;
-    while (acc >= STEP) { acc -= STEP; session.tick(); if (solo) link.tick(); k++; }
+    const k = clock.steps(now);
+    session.owed = (clock.owed * TPS) / 1000;
+    for (let i = 0; i < k; i++) { session.tick(); if (solo) link.tick(); }
     if (k) send();
     if (dirty) { dirty = false; view.refresh(); }
     view.draw(now);
@@ -88,7 +95,7 @@ function mount(container, ctx) {
   // Läuft auch, wenn der Bildschirm nicht gezeichnet wird.
   const timer = setInterval(() => { session.host(Date.now()); send(); view.refresh(); }, 250);
   const onHide = () => {
-    if (document.hidden) { if (session.ref) { session.pause(); send(true); } } else last = 0;
+    if (document.hidden) { if (session.ref) { session.pause(); send(true); } } else clock.reset();
   };
   document.addEventListener('visibilitychange', onHide);
   raf = requestAnimationFrame(frame);

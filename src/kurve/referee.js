@@ -2,11 +2,14 @@
 // Der ganze Stand steckt in S (reines JSON), damit ihn jedes Handy kennt und notfalls weiterführen kann.
 //   v Fassung, by Platz des Schiedsrichters, r laufende Rundennummer, no angezeigte Runde,
 //   ph Phase (ready, count, run, pause, end, over), st Startplätze [x, y, Richtung], sc Punkte, al wer noch fährt,
-//   it Powerups auf dem Feld [id, Art, x, y], fx eingesammelte [id, Art, Platz, Zeit, Zusatz], T Zeit in Schritten, cd Vorlauf
+//   it Powerups auf dem Feld [id, Art, x, y], fx eingesammelte [id, Art, Platz, Zeit, Zusatz], T Zeit in Schritten, cd Vorlauf,
+//   sd Startwert für die Lücken dieser Runde, dt letzter gültiger Schritt je Ausgeschiedenem, why Grund (siehe WHY)
 import { FIELD, TPS, ITEM_PROB, ITEM_MAX, ITEM_R, SPEED, POWERS, powersOn, goalFor, tenth } from './rules.js';
 import { MAX_TICKS } from './check.js';
 
 export const COUNT = 3 * TPS;
+// Warum jemand raus ist: selbst gemeldet, oder vom Schiedsrichter festgestellt.
+export const WHY = { self: 0, line: 1, move: 2, gone: 3 };
 
 // Startplätze: Abstand zueinander, und niemand fährt gleich gegen die Wand.
 export function startPlaces(n, rnd) {
@@ -35,11 +38,12 @@ export class Referee {
       this.S = state;
       if (state.by !== seat) { state.by = seat; state.v += 100; }
     } else {
-      this.S = { v: 1, by: seat, r: 1, no: 1, ph: 'ready', st: startPlaces(n, rnd), sc: Array(n).fill(0), al: Array(n).fill(1), it: [], fx: [], more: [], id: 1, T: 0, cd: 0, win: null };
+      this.S = { v: 1, by: seat, r: 1, no: 1, ph: 'ready', st: startPlaces(n, rnd), sc: Array(n).fill(0), al: Array(n).fill(1), dt: Array(n).fill(0), why: Array(n).fill(0), it: [], fx: [], more: [], id: 1, T: 0, cd: 0, win: null, sd: this.seed() };
     }
   }
 
   bump() { this.S.v++; }
+  seed() { return Math.floor(this.rnd() * 2 ** 31); }
   alive() { return this.S.al.reduce((s, a) => s + a, 0); }
 
   // „Weiter“: nächste Runde, neue Partie oder Ende der Pause. present = wer gerade verbunden ist.
@@ -50,6 +54,7 @@ export class Referee {
     if (S.ph === 'over') { S.sc = S.sc.map(() => 0); S.no = 0; S.win = null; }
     if (S.ph !== 'ready') { S.r++; S.no++; S.st = startPlaces(this.n, this.rnd); }
     S.al = present.map((p) => (p ? 1 : 0));
+    S.dt = S.al.map(() => 0); S.why = S.al.map(() => 0); S.sd = this.seed();
     S.it = []; S.fx = []; S.more = []; S.T = 0;
     S.ph = 'count'; S.cd = COUNT;
     this.bump();
@@ -70,7 +75,7 @@ export class Referee {
       return;
     }
     if (S.ph !== 'run') return;
-    if (S.T >= MAX_TICKS) { S.al.fill(0); this.finish(); this.bump(); return; }
+    if (S.T >= MAX_TICKS) { S.al.fill(0); S.dt.fill(MAX_TICKS); this.finish(); this.bump(); return; }
     S.T++;
     if (this.rnd() < ITEM_PROB) this.spawn();
     while (S.more.length && S.more[0] <= S.T) { S.more.shift(); this.spawn(); }
@@ -85,11 +90,13 @@ export class Referee {
     this.bump();
   }
 
-  // Ein Spieler ist ausgeschieden: Jeder, der noch fährt, bekommt einen Punkt.
-  death(seat) {
+  // Ein Spieler ist ausgeschieden: Jeder, der noch fährt, bekommt einen Punkt. at = sein letzter gültiger Schritt.
+  death(seat, at = MAX_TICKS, why = WHY.self) {
     const S = this.S;
     if (!S.al[seat] || !['run', 'pause', 'count'].includes(S.ph)) return false;
     S.al[seat] = 0;
+    S.dt[seat] = at;
+    S.why[seat] = why;
     S.al.forEach((a, i) => { if (a) S.sc[i]++; });
     if (this.alive() <= 1) this.finish();
     this.bump();
