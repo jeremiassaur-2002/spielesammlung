@@ -86,3 +86,37 @@ test('Ohne Bewegungssensor gibt es auch bei „nur schütteln“ den Knopf', () 
 });
 
 test('Plätze tauschen', () => { assert.deepEqual(swapped(['a', 'b', 'c'], 'c', 'a'), ['c', 'b', 'a']); assert.deepEqual(swapped(['a'], 'a', 'x'), ['a']); });
+
+test('Schütteln: gefragt wird nur, wenn das Gerät ohne Erlaubnis schweigt', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const phone = async (n, answer) => {
+    const heard = new Set();
+    const ev = { requestPermission: async () => answer };
+    globalThis.window = { DeviceMotionEvent: answer ? ev : {}, isSecureContext: true, navigator: { maxTouchPoints: 5 }, addEventListener: (_, f) => heard.add(f), removeEventListener: (_, f) => heard.delete(f) };
+    return { dice: await import(`../src/ui/dice.js?handy=${n}`), move: (x) => { for (const f of heard) f({ accelerationIncludingGravity: { x, y: 0, z: 9.8 } }); } };
+  };
+  try {
+    // Android mit der neuen Frage, Werte kommen trotzdem von selbst
+    const a = await phone('android', 'prompt'); let shaken = 0; let none = 0;
+    a.dice.onShake(() => { shaken++; }, () => { none++; });
+    for (const x of [0, 30, -30, 30, -30]) a.move(x);
+    t.mock.timers.tick(1500);
+    assert.deepEqual([shaken > 0, none, a.dice.needsPermission()], [true, 0, false]);
+    // iPhone: schweigt bis zur Erlaubnis
+    const i = await phone('iphone', 'granted'); none = 0; shaken = 0;
+    assert.equal(i.dice.needsPermission(), false);
+    i.dice.onShake(() => {}, () => { none++; })();
+    i.dice.onShake(() => {}, () => { none++; });
+    t.mock.timers.tick(1500);
+    assert.deepEqual([none, i.dice.needsPermission()], [1, true]);
+    assert.equal(await i.dice.askPermission(), true);
+    i.dice.onShake(() => { shaken++; });
+    for (const x of [0, 30, -30, 30, -30]) i.move(x);
+    assert.ok(shaken > 0);
+    // Ohne Sensor und ohne Frage bleibt der Knopf
+    const k = await phone('ohne', null); none = 0;
+    k.dice.onShake(() => {}, () => { none++; });
+    t.mock.timers.tick(1500);
+    assert.deepEqual([none, k.dice.needsPermission(), await k.dice.askPermission()], [1, false, false]);
+  } finally { delete globalThis.window; }
+});

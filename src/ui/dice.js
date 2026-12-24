@@ -37,29 +37,32 @@ export class ShakeMeter {
     return true;
   }
 }
-let sensor = null; // null: unbekannt, true: liefert Werte, false: gibt es hier nicht oder ist verboten
+let sensor = null; // null: unbekannt, true: liefert Werte, 'frage': schweigt bis zur Erlaubnis, false: gibt es hier nicht oder ist verboten
 const env = () => (typeof window === 'undefined' ? {} : window);
 // Bewegung gibt es nur über https und nur auf Geräten mit Touch; am Computer melden manche Browser leere Werte.
 const maybeSensor = () => { const w = env(); return sensor !== false && !!w.DeviceMotionEvent && w.isSecureContext !== false && ((w.navigator && w.navigator.maxTouchPoints) || 0) > 0; };
-// iPhone: Der Browser fragt erst nach einem Tippen um Erlaubnis.
-export const needsPermission = () => maybeSensor() && sensor === null && typeof env().DeviceMotionEvent.requestPermission === 'function';
+const canAsk = () => typeof env().DeviceMotionEvent.requestPermission === 'function';
+// Auf dem iPhone kommen erst nach einem Tippen mit Erlaubnis Werte. Manche Android-Browser kennen die Frage auch, liefern
+// aber ohne sie. Deshalb wird erst zugehört und nur gefragt, wenn nichts kommt.
+export const needsPermission = () => maybeSensor() && sensor === 'frage';
 export async function askPermission() {
   if (!needsPermission()) return maybeSensor();
   try { sensor = (await window.DeviceMotionEvent.requestPermission()) === 'granted' ? true : false; } catch { sensor = false; }
   return sensor;
 }
-// Meldet Schütteln, bis die zurückgegebene Funktion aufgerufen wird. onNone: Das Gerät liefert keine Werte.
-export function onShake(fn, onNone = () => {}) {
+// Meldet Schütteln, bis die zurückgegebene Funktion aufgerufen wird. onNone: Das Gerät liefert keine Werte oder braucht
+// erst eine Erlaubnis (needsPermission). onLive: Der erste Wert ist da.
+export function onShake(fn, onNone = () => {}, onLive = () => {}) {
   if (!maybeSensor()) { onNone(); return () => {}; }
   const m = new ShakeMeter(); let seen = false;
   const f = (e) => {
     const a = e.accelerationIncludingGravity;
     if (!a || a.x === null) return;
-    seen = true; sensor = true;
+    if (!seen) { seen = true; sensor = true; onLive(); }
     if (m.feed(a, performance.now())) fn();
   };
   window.addEventListener('devicemotion', f);
-  const t = setTimeout(() => { if (!seen) { sensor = sensor === true ? true : false; onNone(); } }, 1200);
+  const t = setTimeout(() => { if (!seen) { sensor = sensor === null && canAsk() ? 'frage' : false; onNone(); } }, 1000);
   return () => { clearTimeout(t); window.removeEventListener('devicemotion', f); };
 }
 
@@ -81,7 +84,7 @@ export function askRoll(el, { mode = 'beides', label = 'Würfeln', hint = 'Schü
     const p = el.querySelector('[data-roll-ask]');
     if (p) p.addEventListener('click', async () => { if (!(await askPermission())) none = true; listen(); draw(); });
   };
-  const listen = () => { off(); off = none || needsPermission() ? () => {} : onShake(roll, () => { none = true; draw(); }); };
+  const listen = () => { off(); off = none || needsPermission() ? () => {} : onShake(roll, () => { none = !needsPermission(); draw(); }, () => { if (none || el.querySelector('[data-roll-ask]')) { none = false; draw(); } }); };
   function stop() { done = true; off(); el.innerHTML = ''; el.classList.remove('roll-ask'); }
   draw(); listen();
   return { stop };
