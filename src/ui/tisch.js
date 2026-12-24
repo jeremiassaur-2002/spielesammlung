@@ -20,12 +20,11 @@ export function seatBox(others, W, H) {
 
 // Mittelpunkte der Mitspieler, Index 0 = Platz nach mir. Sie verteilen sich gleichmäßig entlang des Randes, gemessen in
 // Kästchen, damit sich keine überdecken.
-// top: Alle sitzen in der oberen Hälfte, unten bleibt Platz für Karten in der Tischmitte.
-export function seatPoints(others, W, H, showMe = false, top = false) {
+export function seatPoints(others, W, H, showMe = false) {
   if (!others) return [];
   const { w, h } = seatBox(others, W, H);
   const g = tableGeo(W, H, h);
-  const from = top && others < 6 ? (others > 3 && H < 400 ? 0.97 : 1.07) : others > 9 ? (showMe ? 0.66 : 0.60) : others > 5 ? 0.78 : others > 2 ? 0.92 : 1.0; // Anfang links, in π; Ende spiegelbildlich rechts
+  const from = others > 9 ? (showMe ? 0.66 : 0.60) : others > 5 ? 0.78 : others > 2 ? 0.92 : 1.0; // Anfang links, in π; Ende spiegelbildlich rechts
   const N = 400; const pts = []; let sum = 0; let last = null;
   for (let i = 0; i <= N; i++) {
     const t = (from + ((3 - 2 * from) * i) / N) * Math.PI;
@@ -58,7 +57,6 @@ const THEME = { rim: '#5a3a22', felt: '#1d5a3c', line: '#3f8a63', plate: '#24140
 // seats: alle Plätze in Sitzordnung: { name, lines?: [Text], head?: SVG, cards?: Zahl, on?: ist dran, dim?: abwesend, tag? }
 // me: eigener Platz (null = Zuschauer, dann sitzt Platz 0 unten in der Reihe mit den anderen oben).
 // showMe: auch den eigenen Platz unten zeigen (sonst liegt dort die Hand).
-// top: Mitspieler nur in der oberen Hälfte (bis 5 Mitspieler).
 // center: HTML für die Tischmitte (Text von anderen vorher maskieren) oder ein Element.
 export class Tisch {
   constructor(el, { theme = {}, back = '', onSeat = null } = {}) {
@@ -78,13 +76,13 @@ export class Tisch {
   draw() {
     const W = this.el.clientWidth; const H = this.el.clientHeight;
     if (!this.x || !W || !H) return;
-    const { seats, me = 0, center = '', showMe = false, top = false } = this.x;
+    const { seats, me = 0, center = '', showMe = false } = this.x;
     const n = seats.length;
     const order = me === null ? seats.map((_, i) => i) : Array.from({ length: n - 1 }, (_, i) => (me + 1 + i) % n);
     const { small, w, h } = seatBox(order.length, W, H);
     const g = tableGeo(W, H, h);
     const path = (d) => rimPath(g.rx - d, g.ry - d, g.cx, g.cy);
-    const pts = seatPoints(order.length, W, H, showMe && me !== null, top);
+    const pts = seatPoints(order.length, W, H, showMe && me !== null);
     if (showMe && me !== null) { order.push(me); pts.push({ x: W / 2, y: H - h / 2 - 1 }); }
     this.spots = new Map(order.map((s, i) => [s, pts[i]]));
     const fans = order.map((s, i) => this.fan(seats[s].cards, pts[i], g, small ? 0.62 : 0.9)).join('');

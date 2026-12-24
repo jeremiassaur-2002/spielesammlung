@@ -1,5 +1,6 @@
 // Durak: der Spieltisch. Zeichnet nur, was in der eigenen Sicht steht (view.js), und meldet Wünsche an die Spielleitung.
-import { Tisch, headSVG, seatBox } from '../ui/tisch.js';
+import { headSVG, seatBox } from '../ui/tisch.js';
+import { TopTisch } from './platz.js';
 import { Hand, cardSVG, PIPS } from '../ui/karten.js';
 import { sortHand } from '../deck.js';
 import { nameOf } from '../names.js';
@@ -65,7 +66,7 @@ export class Table {
     this.mid.className = 'mid';
     this.mid.innerHTML = '<div class="vines"></div><div class="pile"></div><div class="pairs"></div>';
     [this.vinesEl, this.pileEl, this.pairsEl] = this.mid.children;
-    this.tisch = new Tisch(this.tblEl, { theme: THEME, back: BACK, onSeat: (i) => this.seat(i) });
+    this.tisch = new TopTisch(this.tblEl, { theme: THEME, back: BACK, onSeat: (i) => this.seat(i) });
     this.hand = new Hand(this.cardsEl, { onTap: (k) => this.tap(cardId(k)) });
     this.el.addEventListener('click', (e) => this.click(e));
     this.onKey = (e) => { if (e.key === 'Escape' && !this.layEl.hidden) this.closeLay(); };
@@ -257,7 +258,7 @@ export class Table {
         on: v.stage !== 'end' && (v.waiting.includes(i) || (i === v.att && !foe)), head: headSVG(p.name, i, { hat: (i === fool ? cap(0.82) : '') + (p.out ? '' : countBadge(p.count)) }),
       };
     });
-    this.tisch.update({ seats, me: v.me, center: this.mid, top: true });
+    this.tisch.update({ seats, me: v.me, center: this.mid });
     this.renderPairs();
     this.renderPile();
     this.layout(true);

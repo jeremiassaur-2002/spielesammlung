@@ -11,7 +11,8 @@ import { DEFAULTS, normalize, foolName } from '../src/durak/config.js';
 import { eventText, rulesHTML, theCard, taskText } from '../src/durak/text.js';
 import { cardKey, cardId } from '../src/durak/cards.js';
 import { replay, pairGrid } from '../src/durak/ui.js';
-import { seatPoints, seatBox } from '../src/ui/tisch.js';
+import { seatBox } from '../src/ui/tisch.js';
+import { topPoints } from '../src/durak/platz.js';
 import { makeDeck } from '../src/deck.js';
 import { c, cs, game, setup, randomAction } from './durak-helpers.js';
 
@@ -236,7 +237,7 @@ test('Kartenpaare passen in jedes Feld', () => {
 test('Spieltisch mit Platz in der Mitte: Die Mitspieler sitzen oben, nichts überdeckt sich', () => {
   for (const [W, H] of [[320, 250], [320, 332], [320, 400], [360, 400], [390, 500], [430, 560], [768, 640], [1280, 460]]) for (let n = 1; n <= 5; n++) {
     const { w, h } = seatBox(n, W, H);
-    const pts = seatPoints(n, W, H, false, true);
+    const pts = topPoints(n, W, H);
     pts.forEach((p, i) => {
       assert.ok(p.x >= w / 2 && p.x <= W - w / 2 && p.y >= h / 2, `${n} auf ${W}x${H} im Bild`);
       if (n < 4 || H >= 400) assert.ok(p.y + h / 2 < H * 0.75, `${n} auf ${W}x${H} oben`); // auf niedrigen Tischen rücken viele etwas tiefer

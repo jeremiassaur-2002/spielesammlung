@@ -10,6 +10,7 @@ Kartenspiel für 2 bis 6 Spieler. Grundlage: [Podkidnoy Durak](https://www.pagat
 | `view.js` | was ein Platz sehen darf, Prüfung einer Sicht, Stand für den Computer aus seiner Sicht |
 | `bots.js` | Leicht, Mittel (Faustregeln), Schwer (merkt sich Karten, probiert Züge aus, rechnet den Schluss zu zweit genau) |
 | `rules.js` | Anschluss an die gemeinsame Spielleitung `src/partie.js`, prüft jeden Zug von außen |
+| `platz.js` | gemeinsamer Spieltisch mit Mitspielern in der oberen Hälfte |
 | `ui.js`, `art.js`, `text.js`, `settings.js`, `durak.css` | Tisch, Zeichnungen, Texte, Warteraum, Aussehen |
 
 ## Festlegungen
