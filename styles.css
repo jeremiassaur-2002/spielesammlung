@@ -98,7 +98,7 @@ input { font: inherit; }
   border: 0; border-radius: 0; cursor: pointer; text-align: center; min-height: 0; overflow: hidden;
 }
 .tile svg { flex: 0 1 auto; min-height: 0; width: auto; height: 100px; max-width: 86%; margin-bottom: 3px; }
-.hall .tile svg { flex: 0 1 min(62%, 170px); }
+.hall .tile svg { flex: 0 1 min(74%, 170px); }
 .tile b { flex: none; font-size: var(--fs, 18px); font-weight: 800; line-height: 1.1; text-wrap: balance; hyphens: manual; }
 .tile small { flex: none; font-size: clamp(12px, calc(var(--fs, 18px) * .84), 15px); line-height: 1.2; white-space: nowrap; }
 .tile:active { filter: brightness(1.12); }
