@@ -73,4 +73,4 @@ const PROPS = [
   '<rect x="-30" y="-8" width="58" height="16" rx="7" fill="#2b2b2b"/><circle cx="-18" cy="10" r="7" fill="#d23b2a"/><circle cx="16" cy="10" r="7" fill="#d23b2a"/>',
   '<rect x="-26" y="-46" width="52" height="60" rx="6" fill="#2b2b2b"/><circle cx="0" cy="-8" r="16" fill="#6b6b6b"/><circle cx="0" cy="-8" r="6" fill="#2b2b2b"/><circle cx="0" cy="-34" r="6" fill="#6b6b6b"/>',
 ];
-export const roomSVG = (age) => `<svg class="rz-room" viewBox="0 0 390 372" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M0 0h390v372H0Z" fill="#ef9f1c"/><g stroke="#f7b53d" stroke-width="10">${Array.from({ length: 14 }, (_, i) => `<path d="M${i * 30 + 4} 0v312"/>`).join('')}</g><rect y="312" width="390" height="60" fill="#8f5420"/><path d="M0 316h390" stroke="#c97f3a" stroke-width="8"/><g transform="translate(300 326) ${age === 2 ? 'rotate(8)' : ''}">${PROPS[age] || ''}</g></svg>`;
+export const roomSVG = (age) => `<svg class="rz-room" viewBox="0 0 390 372" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><g transform="translate(300 326) ${age === 2 ? 'rotate(8)' : ''}">${PROPS[age] || ''}</g></svg>`;

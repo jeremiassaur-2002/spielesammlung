@@ -62,6 +62,7 @@
 /* ---------- Kinderzimmer ---------- */
 .g-rotz .rz-stage { grid-area: stage; position: relative; min-height: 0; overflow: hidden; background: #ef9f1c; container: rzstage / size; }
 .g-rotz .rz-bg, .g-rotz .rz-room { position: absolute; inset: 0; width: 100%; height: 100%; }
+.g-rotz .rz-bg { --floor: min(16.2cqh, 15.4cqw); background: linear-gradient(#c97f3a, #c97f3a) 0 calc(100% - var(--floor)) / 100% 8px no-repeat, linear-gradient(#8f5420, #8f5420) 0 100% / 100% var(--floor) no-repeat, repeating-linear-gradient(90deg, #f7b53d 0 9px, #ef9f1c 9px 28px); }
 .g-rotz .rz .rz-me { position: absolute; left: -6%; bottom: 0; width: min(70%, 78cqh); padding: 0; border: 0; background: none; }
 .g-rotz .rz-me .rz-kid { width: 100%; height: auto; }
 .g-rotz .rz-panel { position: absolute; right: 10px; top: 10px; width: 174px; padding: 9px 13px 8px; background: var(--paper); border-radius: 4px 16px 4px 16px; display: grid; gap: 5px; }
@@ -77,7 +78,7 @@
 .g-rotz .rz-event b { font-weight: 800; color: #ffd75a; margin-right: 5px; }
 
 /* Karte, die gerade gespielt wird */
-.g-rotz .rz-scene { position: absolute; inset: 0; z-index: 3; display: grid; justify-items: center; align-content: center; gap: 6px; padding: 8px 12px; background: rgba(51, 32, 10, .86); color: #fff; text-align: center; }
+.g-rotz .rz-scene { grid-area: stage; z-index: 3; min-height: 0; overflow: hidden; container: rzstage / size; display: grid; justify-items: center; place-content: center; gap: 6px; padding: 8px 12px; background: rgba(51, 32, 10, .95); color: #fff; text-align: center; grid-auto-rows: max-content; grid-template-columns: minmax(0, 430px); }
 .g-rotz .rz-scene .who { font-size: 16px; line-height: 1.2; }
 .g-rotz .rz-act { display: flex; align-items: flex-end; justify-content: center; gap: 8px; }
 .g-rotz .rz-act .rz-kid { width: clamp(44px, 26cqh, 104px); height: auto; }
@@ -102,7 +103,7 @@
 .g-rotz .rz .rz-card.act.tr-k, .g-rotz .rz .rz-card.act.tr-c, .g-rotz .rz .rz-card.act.tr-f, .g-rotz .rz .rz-card.act.tr-t { background: linear-gradient(var(--ink) 70%, var(--tr) 70%); }
 .g-rotz .rz .rz-card.def { background: var(--ink); }
 .g-rotz .rz-card strong { font-size: 29px; line-height: 1; }
-.g-rotz .rz-card.word strong { font-size: calc(var(--kw) * .152); line-height: 1.15; white-space: nowrap; }
+.g-rotz .rz-card.word strong { font-size: clamp(13px, calc(var(--kw) * .16), 18px); line-height: 1.05; hyphens: manual; }
 .g-rotz .rz-ct { font-size: clamp(13px, calc(var(--kw) * .155), 15px); font-weight: 800; line-height: 1.1; overflow-wrap: anywhere; }
 .g-rotz .rz-card small { font-size: 13.5px; line-height: 1.1; font-weight: 500; }
 .g-rotz .rz .rz-card.big { width: min(350px, 94%); height: auto; min-height: 96px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 14px; padding: 10px 14px; border-radius: 16px; text-align: left; }
@@ -122,6 +123,8 @@
 @keyframes rz-drain { from { transform: scaleX(var(--from)); } to { transform: scaleX(0); } }
 .g-rotz .rz-fan { position: relative; height: calc(var(--kh) + 14px); margin: 18px auto 0; max-width: 620px; }
 .g-rotz .rz-fan .rz-card { position: absolute; top: 0; transition: transform .16s, left .2s, filter .16s; }
+.g-rotz .rz .rz-fan .tight .rz-ct { font-size: 12px; line-height: 1; }
+.g-rotz .rz .rz-fan .bare small { display: none; }
 .g-rotz .rz-fan .rz-card.rest { filter: brightness(.86) saturate(.75); }
 .g-rotz .rz .rz-fan .rz-card:is(.sel, .ready) { border-color: var(--ink); box-shadow: 0 0 0 3px #fff; }
 .g-rotz .rz-acts { display: flex; gap: 8px; max-width: 560px; min-height: 50px; margin: 6px auto 0; padding: 0 12px; }
@@ -197,32 +200,71 @@
   .g-rotz .rz-panel p.sum { padding-top: 2px; }
   .g-rotz .rz-panel p.sum b { font-size: 23px; }
   .g-rotz .rz-act h3 { font-size: 22px; }
-  .g-rotz .rz-scene { gap: 3px; }
   .g-rotz .rz .rz-card.big { min-height: 0; padding: 7px 12px; }
   .g-rotz .rz-card.big .rz-ct { font-size: 18px; }
   .g-rotz .rz-card.big strong { font-size: 32px; }
   .g-rotz .rz-card.big.word strong { font-size: 20px; }
+  .g-rotz .rz-stamp { justify-self: end; margin: -26px 5% 0 0; padding: 4px 12px 5px; border-width: 3px; }
+  .g-rotz .rz-stamp b { font-size: 24px; }
+  .g-rotz .rz-stamp span { font-size: 14px; }
+}
+/* Sehr wenig Platz: Eigenschaften zu zweit nebeneinander, Szene ohne Zwischenzeilen */
+@container rzstage (max-height: 178px) {
+  .g-rotz .rz-panel { width: 248px; grid-template-columns: 1fr 1fr; gap: 5px 12px; }
+  .g-rotz .rz-panel h2 { grid-column: 1; }
+  .g-rotz .rz-panel p.sum { grid-area: 1 / 2; border: 0; padding: 0; justify-content: flex-end; }
+  .g-rotz .rz-panel p.sum span { display: none; }
+  .g-rotz .rz-panel p { font-size: 14.5px; gap: 5px; }
+  .g-rotz .rz-panel p.goal { margin: 0 -5px; padding: 1px 5px; }
+  .g-rotz .rz .rz-me { left: -8%; }
+  .g-rotz .rz-act .rz-kid { width: 38px; }
+  .g-rotz .rz-scene:has(.rz-stamp) .who { display: none; }
 }
 @media (max-height: 740px) and (orientation: portrait) {
-  .g-rotz .rz { --kw: 90px; --kh: 134px; padding-bottom: calc(8px + var(--safe-b)); }
+  .g-rotz .rz { --kh: 134px; padding-bottom: calc(8px + var(--safe-b)); }
   .g-rotz .rz .rz-event { margin-top: 7px; min-height: 36px; }
+  .g-rotz .rz-scene { grid-row: event-start / stage-end; margin-top: 7px; gap: 3px; padding: 4px 12px; }
   .g-rotz .rz-low { padding-top: 6px; }
   .g-rotz .rz-fan { margin-top: 14px; height: calc(var(--kh) + 10px); }
   .g-rotz .rz-card strong { font-size: 25px; }
   .g-rotz .rz .rz-btn { min-height: 46px; }
   .g-rotz .rz-acts { min-height: 46px; }
 }
+@media (max-height: 610px) and (orientation: portrait) {
+  .g-rotz .rz { --kh: 118px; }
+  .g-rotz .rz-kids { padding-top: 6px; }
+  .g-rotz .rz-title h1 { font-size: 21px; }
+  .g-rotz .rz .rz-event { font-size: 14px; padding: 3px 10px; min-height: 32px; }
+  .g-rotz :is(.many, .three) .rz-chip > i { display: none; }
+  .g-rotz .many .rz-chip .rz-kid { width: 34px; height: 36px; }
+  .g-rotz .rz-say { min-height: 44px; }
+  .g-rotz .rz-did { font-size: 15px; }
+  .g-rotz .rz-fan { margin-top: 10px; }
+  .g-rotz .rz .rz-card { padding: 6px 5px 5px 7px; }
+  .g-rotz .rz-fan .rz-ct { font-size: clamp(12px, calc(var(--kw) * .155), 15px); line-height: 1.04; }
+  .g-rotz .rz-fan small { font-size: 12.5px; }
+}
+/* Querformat: links das eigene Zimmer, rechts die anderen Kinder und die Hand */
 @media (orientation: landscape) and (max-height: 560px) {
-  .g-rotz .rz { grid-template: "top top" auto "warn warn" auto "stage kids" auto "stage event" auto "stage low" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.05fr); --kw: 86px; --kh: 122px; padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
-  .g-rotz .rz-title { display: flex; gap: 12px; align-items: baseline; }
-  .g-rotz .rz-stage { margin-top: 8px; border-radius: 0 16px 0 0; }
-  .g-rotz .rz .rz-event { margin: 6px 12px 0; min-height: 34px; border-radius: 10px; font-size: 14px; }
-  .g-rotz .rz-kids { padding-top: 8px; }
-  .g-rotz .rz-low { align-self: end; padding-top: 4px; }
-  .g-rotz .rz-fan { margin-top: 16px; height: calc(var(--kh) + 6px); }
+  .g-rotz .rz { grid-template: "warn warn" auto "top kids" auto "event low" auto "stage low" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.05fr); --kh: clamp(92px, calc(100dvh - 240px), 150px); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); padding-bottom: calc(6px + var(--safe-b)); }
+  .g-rotz .rz-top { align-self: start; }
+  .g-rotz .rz-kids { padding-top: 0; }
+  .g-rotz .rz .rz-event { margin-top: 6px; min-height: 34px; padding: 3px 12px; font-size: 14px; }
+  .g-rotz .rz-stage { border-radius: 0 0 16px 0; }
+  .g-rotz .rz-low { align-self: end; padding-top: 0; }
+  .g-rotz .rz-say { min-height: 42px; }
+  .g-rotz .rz-fan { margin-top: 14px; height: calc(var(--kh) + 8px); }
   .g-rotz .rz-card strong { font-size: 22px; }
   .g-rotz .rz .rz-btn { min-height: 44px; }
   .g-rotz .rz-acts { min-height: 44px; margin-top: 2px; }
+}
+@media (orientation: landscape) and (max-height: 350px) {
+  .g-rotz .rz .rz-card { padding: 4px 5px 3px 7px; }
+  .g-rotz .rz-fan .rz-ct { font-size: 12px; line-height: 1.02; }
+  .g-rotz .rz-fan small { font-size: 12px; }
+  .g-rotz .many .rz-cs strong { font-size: 15px; }
+  .g-rotz :is(.many, .three) .rz-chip > i { display: none; }
+  .g-rotz .many .rz-chip .rz-kid { width: 34px; height: 36px; }
 }
 @media (min-width: 760px) and (min-height: 561px) {
   .g-rotz .rz-panel { right: calc(50% - 350px); width: 220px; }

@@ -13,7 +13,7 @@ const LAYERS = ['taufe', 'alter', 'urkunde', 'aus']; // Fenster, die das Spiel s
 function cardHTML(id, event, big = false) {
   const c = cardOf(id); const f = face(id, event);
   const cls = c.kind === 'streich' ? 'up' : c.kind === 'brav' ? 'down' : isDefence(id) ? 'def' : 'act';
-  return { cls: `${cls} ${c.t ? 'tr-' + c.t : ''} ${f.head.length > 3 ? 'word' : ''}`, html: `<strong>${f.head}</strong><span class="rz-ct">${big ? esc(c.title) : esc(shy(c.title))}</span><small>${f.foot}</small>` };
+  return { cls: `${cls} ${c.t ? 'tr-' + c.t : ''} ${f.head.length > 3 ? 'word' : ''}`, html: `<strong>${big ? f.head : f.head.replace(/(Sturm|Mit)(?=[a-zäöü])/, '$1&shy;')}</strong><span class="rz-ct">${big ? esc(c.title) : esc(shy(c.title))}</span><small>${f.foot}</small>` };
 }
 
 export class Table {
@@ -24,7 +24,8 @@ export class Table {
       <p class="rz-warn" role="status" hidden></p>
       <div class="rz-kids" role="group" aria-label="Die anderen Kinder"></div>
       <button type="button" class="rz-event" data-ui="event"></button>
-      <div class="rz-stage"><div class="rz-bg"></div><button type="button" class="rz-me" data-kid="-1"></button><div class="rz-panel"></div><div class="rz-scene" aria-live="polite" hidden></div></div>
+      <div class="rz-stage"><div class="rz-bg"></div><button type="button" class="rz-me" data-kid="-1"></button><div class="rz-panel"></div></div>
+      <div class="rz-scene" aria-live="polite" hidden></div>
       <div class="rz-low"><div class="rz-say"><p class="rz-todo" role="status"></p><p class="rz-did"></p><div class="rz-time"></div></div><div class="rz-fan" role="group" aria-label="Deine Karten"></div><div class="rz-acts"></div></div>
       <div class="rz-lay" hidden></div>
     </div>`;
@@ -213,7 +214,7 @@ export class Table {
       if (isNew) { b = document.createElement('button'); b.type = 'button'; b.dataset.card = id; } else old.delete(id);
       const x = cardHTML(id, this.event); const c = cardOf(id);
       const cls = `rz-card ${x.cls} ${this.sel === id ? 'sel' : ''} ${this.hit && isDefence(id) ? 'ready' : ''} ${!can(id) ? 'rest' : ''}`;
-      if (b.className !== cls) b.className = cls;
+      b.className = cls;
       if (b.dataset.h !== x.html) { b.dataset.h = x.html; b.innerHTML = x.html; }
       b.setAttribute('aria-pressed', this.sel === id); b.setAttribute('aria-label', `${face(id, this.event).head} ${face(id, this.event).foot}: ${c.title}`);
       now.set(id, b);
@@ -227,7 +228,7 @@ export class Table {
   placeFan() {
     const list = [...this.fanEl.children]; const n = list.length; if (!n) return;
     const W = this.fanEl.clientWidth; const land = this.fanEl.clientHeight;
-    const w = Math.min(Math.round(land * 0.62), Math.floor((W - 14) / n + 9));
+    const w = Math.min(Math.max(Math.round(land * 0.62), 90), Math.floor((W - 14) / n + 9));
     this.fanEl.style.setProperty('--kw', w + 'px');
     const step = n > 1 ? Math.min(w - 9, (W - w - 10) / (n - 1)) : 0;
     list.forEach((b, i) => {
@@ -236,6 +237,9 @@ export class Table {
       b.style.transform = `translateY(${sel ? -14 : Math.round(Math.abs(o) * 5)}px) rotate(${sel ? 0 : (o * (n > 4 ? 2 : 3.4)).toFixed(1)}deg)`;
       b.style.zIndex = sel ? 9 : i + 1;
     });
+    // Lange Texte auf kleinen Karten: erst enger setzen, dann die Fußzeile weglassen.
+    for (const c of ['tight', 'bare']) for (const b of list) b.classList.remove(c);
+    for (const c of ['tight', 'bare']) for (const b of list.filter((x) => x.scrollHeight > x.clientHeight + 1)) b.classList.add(c);
   }
   renderActs() {
     const v = this.v; const go = !this.sent; let h = '';
