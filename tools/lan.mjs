@@ -15,13 +15,21 @@ function build() {
   if (classes) return classes;
   classes = mkdtempSync(join(tmpdir(), 'lan-'));
   process.on('exit', () => rmSync(classes, { recursive: true, force: true }));
-  const r = spawnSync('javac', ['--release', '8', '-Xlint:-options', '-d', classes, join(src, 'LanHub.java'), join(src, 'LanServer.java'), join(root, 'tools/lan/LanProbe.java')], { encoding: 'utf8' });
+  const r = spawnSync('javac', ['--release', '8', '-encoding', 'UTF-8', '-Xlint:-options', '-d', classes, ...['LanHub', 'LanServer', 'AppFiles', 'LanAddress'].map((n) => join(src, n + '.java')), ...['LanProbe', 'FilesProbe'].map((n) => join(root, 'tools/lan', n + '.java'))], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error(r.stderr);
   return classes;
 }
 
 const esc = (s) => s.replace(/\\/g, '\\\\').replace(/\n/g, '\\n');
 const unesc = (s) => s.replace(/\\(n|\\)/g, (_, c) => (c === 'n' ? '\n' : '\\'));
+
+// Ein Start der App im Kleinen (AppFiles.java): Zeilen, die FilesProbe ausgibt. Nicht synchron, damit der Test den Webserver spielen kann.
+export const startFiles = (...args) => new Promise((resolve) => {
+  const p = spawn('java', ['-Dstdout.encoding=UTF-8', '-Dfile.encoding=UTF-8', '-cp', build(), 'de.zauberstich.app.FilesProbe', ...args], { stdio: ['ignore', 'pipe', 'ignore'] });
+  let out = '';
+  p.stdout.on('data', (d) => { out += d; });
+  p.on('close', () => resolve(out.trim().split('\n')));
+});
 
 // host: die Verbindung, die in der App die eigene Seite des Spielleiters hat.
 export async function startLan({ dir = root, port = 0 } = {}) {

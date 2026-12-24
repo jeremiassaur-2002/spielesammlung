@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stampHtml } from '../tools/stamp.mjs';
+import { stampHtml, fileList } from '../tools/stamp.mjs';
 
 const HTML = `<!DOCTYPE html><html><head>
 <link rel="stylesheet" href="styles.css?v=1">
@@ -29,4 +29,9 @@ test('stampHtml ist idempotent', () => {
   const again = stampHtml(once, ['src/engine.js', 'src/room.js'], 'w1');
   assert.equal((again.match(/importmap/g) || []).length, 1);
   assert.match(again, /"\.\/src\/room\.js": "\.\/src\/room\.js\?v=w1"/);
+});
+
+test('fileList: Version zuerst, dann Prüfsumme und Pfad, sortiert', () => {
+  assert.equal(fileList('v1', [{ path: 'src/b.js', data: 'b' }, { path: 'index.html', data: 'a' }]),
+    'v v1\nca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb index.html\n3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d src/b.js\n');
 });
