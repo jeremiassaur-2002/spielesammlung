@@ -3,10 +3,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, applyAction, LANES, LEN } from '../src/wurf/engine.js';
 import { normalize } from '../src/wurf/config.js';
-import { viewFor } from '../src/wurf/session.js';
-import { bergSVG, layersOf, dieSVG, badgeSVG, FIGURES, cx, cy } from '../src/wurf/board.js';
+import { rulesFor } from '../src/wurf/rules.js';
+import { bergSVG, layersOf, badgeSVG, FIGURES, cx, cy } from '../src/wurf/board.js';
 import { eventText, todoText, rulesHTML, listOf, esc } from '../src/wurf/text.js';
 
+// Die Sicht wie in der Partie, dazu der eigene Platz.
+const viewFor = (s, me) => ({ ...rulesFor('p0').view(s), me });
 const broken = /undefined|NaN|null|\[object|Infinity/;
 const sixes = () => [6, 6, 6, 6];
 const start = (n = 3, cfg = {}) => createGame({ players: Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'P' + i })), cfg: normalize(cfg) });
@@ -45,10 +47,6 @@ test('Der Berg zeichnet jeden Stand einer Partie ohne Lücken', () => {
   assert.deepEqual(done.climbers, []);
   assert.ok(done.flags.includes(FIGURES[0].color));
   for (const x of [l, done]) for (const k of ['trail', 'camps', 'flags']) assert.ok(!broken.test(x[k]), k);
-});
-
-test('Jede Augenzahl hat ein Bild mit richtig vielen Punkten', () => {
-  for (let n = 1; n <= 6; n++) assert.equal((dieSVG(n).match(/<circle/g) || []).length, n);
 });
 
 test('Aufzählungen klingen wie gesprochen', () => {

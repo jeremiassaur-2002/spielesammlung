@@ -1,5 +1,6 @@
-// Noch ein Wurf als Spiel der Sammlung: verbindet Tisch (ui.js) und Spielleitung (session.js).
-import { openSession } from './session.js';
+// Noch ein Wurf als Spiel der Sammlung: verbindet Tisch (ui.js) und Regeln (rules.js) mit der gemeinsamen Partie.
+import { openPartie } from '../partie.js';
+import { rulesFor } from './rules.js';
 import { Table } from './ui.js';
 import { settings } from './settings.js';
 
@@ -11,8 +12,8 @@ export default {
     const table = new Table(container, ctx);
     const mine = { table, session: null };
     open = mine;
-    mine.session = openSession(ctx, {
-      onView: (v) => { if (open === mine) table.show(v); },
+    mine.session = openPartie(ctx, rulesFor(ctx.host), {
+      onView: (v, m) => { if (open === mine) table.show(v, m); },
       onStatus: (x) => { if (open === mine) table.status(x); },
     });
     table.connect(mine.session);

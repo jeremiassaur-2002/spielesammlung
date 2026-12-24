@@ -23,10 +23,6 @@ export const FIGURES = [
 const figure = (i, x = 0, y = 0, k = 1) => { const f = FIGURES[i % FIGURES.length]; return `<g transform="translate(${r1(x)} ${r1(y)}) scale(${k})" fill="${f.color}" stroke="${f.line || INK}" stroke-width="2" stroke-linejoin="round">${f.d}</g>`; };
 export const badgeSVG = (i) => `<svg class="fig" viewBox="-10 -10 20 20" aria-hidden="true">${figure(i)}</svg>`;
 
-// ---------- Würfel ----------
-const PIPS = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] };
-export const dieSVG = (n) => `<svg class="die" viewBox="-25 -25 50 53" role="img" aria-label="Würfel ${n}"><rect x="-25" y="-22" width="50" height="50" rx="10" fill="#000" opacity=".25"/><rect x="-25" y="-25" width="50" height="50" rx="10" fill="#fff"/>${PIPS[n].map(([x, y]) => `<circle cx="${x * 13}" cy="${y * 13}" r="4.800" fill="#1b1b1b"/>`).join('')}</svg>`;
-
 // ---------- Berg ----------
 const tops = LANES.map((l) => YB - CH * LEN[l] - 17);
 const ledge = (l, i) => {
@@ -61,10 +57,10 @@ export const climberSVG = () => `<circle r="21" fill="${GOLD}" opacity=".28"/><c
 
 // So stehen mehrere Lager nebeneinander auf einer Stufe.
 const SPOTS = {
-  1: [[0, 0]], 2: [[-7.5, 0], [7.5, 0]], 3: [[-8, 4.5], [8, 4.5], [0, -6]], 4: [[-7, -6], [7, -6], [-7, 6.5], [7, 6.5]],
-  5: [[-9.5, -6], [0, -6], [9.5, -6], [-5, 6.5], [5, 6.5]], 6: [[-9.5, -6], [0, -6], [9.5, -6], [-9.5, 6.5], [0, 6.5], [9.5, 6.5]],
+  1: [[0, 0]], 2: [[-7.5, 0], [7.5, 0]], 3: [[-8, 5.5], [8, 5.5], [0, -6.5]], 4: [[-7.5, -6.5], [7.5, -6.5], [-7.5, 6.5], [7.5, 6.5]],
+  5: [[-10.5, -6.5], [0, -6.5], [10.5, -6.5], [-5.5, 6.5], [5.5, 6.5]], 6: [[-10.5, -6.5], [0, -6.5], [10.5, -6.5], [-10.5, 6.5], [0, 6.5], [10.5, 6.5]],
 };
-const SIZE = { 1: 1, 2: 0.86, 3: 0.7, 4: 0.66, 5: 0.55, 6: 0.55 };
+const SIZE = { 1: 1, 2: 0.86, 3: 0.76, 4: 0.72, 5: 0.6, 6: 0.6 };
 
 // Alles Bewegliche: Spur des laufenden Zugs, Lager, Fahnen und wo die Kletterer stehen.
 export function layersOf(v, on = shown(v)) {

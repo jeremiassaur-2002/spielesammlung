@@ -28,7 +28,7 @@ const LIST = [
   game('schach', 'zwei', 'Setz den König matt', 2, 16, { seats: 2, ready: false }),
   game('muehle', 'zwei', 'Drei in einer Reihe, dann fliegt ein Stein', 2, 16, { seats: 2, ready: false }),
   game('schiffe', 'zwei', 'Finde die Flotte des anderen', 2, 16, { seats: 2, ready: false }),
-  game('wurf', 'wuerfel', 'Weiterklettern oder lieber sichern', 2, 6, { ready: false }),
+  game('wurf', 'wuerfel', 'Weiterklettern oder lieber sichern', 2, 6, { ready: true }),
   game('maexchen', 'wuerfel', 'Würfeln, verdeckt ansagen, anzweifeln', 2, 8, { ready: false }),
   game('fuchs', 'wuerfel', 'Höher bieten oder anzweifeln', 2, 8, { ready: false }),
   game('tictactoe', 'zwei', 'Drei in einer Reihe', 2, 16, { seats: 2, ready: false }),

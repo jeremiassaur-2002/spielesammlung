@@ -6,7 +6,7 @@ import { botAction } from './bots.js';
 import { normalize } from './config.js';
 
 // Tempo am Tisch in ms. Darin steckt jeweils die Zeit, die die Würfel zum Rollen brauchen.
-const PACE = { start: 1000, pick: 2100, chosen: 1000, bust: 3200 };
+const PACE = { start: 900, pick: 1800, chosen: 850, bust: 3200 };
 const TIRED = 2; // So viele Sekunden bekommt noch, wessen Zugzeit in diesem Zug schon einmal abgelaufen ist.
 
 // Nur bekannte Felder mit bekannten Typen kommen aus dem Netz in die Regeln.
