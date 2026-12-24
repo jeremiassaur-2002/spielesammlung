@@ -9,7 +9,7 @@
   color: #fff; background: radial-gradient(120% 60% at 50% 48%, #2465d8, #0f379a);
   user-select: none; -webkit-user-select: none;
 }
-.g-murmeln [hidden] { display: none; }
+.g-murmeln .vm [hidden] { display: none; }
 .g-murmeln .vm button { font: inherit; color: inherit; cursor: pointer; }
 .g-murmeln .vm button:disabled { cursor: default; }
 .g-murmeln .vm button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }

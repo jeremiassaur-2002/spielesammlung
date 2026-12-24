@@ -1,6 +1,6 @@
 // Vier Murmeln: Computer in drei Stufen und Tipps.
-// Rechnet mit Alpha-Beta-Suche auf einem eigenen, schnellen Brett. Mittel sieht zwei Züge weit und schätzt ungenau, Schwer so weit, wie die
-// Bedenkzeit reicht, am Ende der Partie bis zum Schluss.
+// Rechnet mit Alpha-Beta-Suche auf einem eigenen, schnellen Brett. Mittel sieht zwei Züge weit und schätzt ungenau,
+// Schwer so weit, wie die Bedenkzeit reicht, am Ende der Partie bis zum Schluss.
 import { COLS, ROWS, openTubes } from './engine.js';
 
 export const LEVELS = ['leicht', 'mittel', 'schwer'];

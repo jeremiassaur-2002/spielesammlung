@@ -1,11 +1,13 @@
 // Vier Murmeln: Computer und Tipps.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, applyAction, openTubes, lines, COLS, ROWS } from '../src/murmeln/engine.js';
+import { create, act, openTubes, lines, COLS, ROWS } from '../src/murmeln/engine.js';
 import { botMove, botThink, hintFor, LEVELS, makeRand } from '../src/murmeln/bots.js';
 
 const two = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }];
-const at = (text, first = 0) => Array.from(text, (x) => Number(x) - 1).reduce((s, col) => applyAction(s, { t: 'drop', seat: s.turn, col }), createGame({ players: two, first }));
+const move = (s, seat, a) => { const c = structuredClone(s); act(c, seat, a); return c; };
+const at = (text, first = 0) => Array.from(text, (x) => Number(x) - 1).reduce((s, col) => move(s, s.turn, { t: 'drop', col }), create({ players: two, first }));
+const count = (s) => s.tubes.flat().length;
 const FAST = { nodes: 20000 };
 const mirror = (text) => Array.from(text, (x) => 8 - Number(x)).join('');
 
@@ -13,7 +15,7 @@ test('Eine offene Vier wird von Mittel und Schwer immer genommen', () => {
   for (const [moves, col] of [['112233', 3], ['121212', 0], ['414141', 3], ['1223343446', 3]]) {
     for (const [m, c] of [[moves, col], [mirror(moves), 6 - col]]) for (const lvl of ['mittel', 'schwer']) for (let k = 0; k < 5; k++) {
       const s = at(m);
-      const next = applyAction(s, { t: 'drop', seat: s.turn, col: botMove(s, s.turn, lvl, { ...FAST, rand: makeRand(k) }) });
+      const next = move(s, s.turn, { t: 'drop', col: botMove(s, s.turn, lvl, { ...FAST, rand: makeRand(k) }) });
       assert.equal(next.winner, s.turn, `${lvl} ${m}, erwartet Röhre ${c + 1}`);
     }
   }
@@ -51,8 +53,8 @@ function solve(tubes, seat, left, memo) {
 // Zufällige Stellung mit so vielen Murmeln, noch nicht entschieden.
 function randomPosition(stones, rand) {
   for (;;) {
-    let s = createGame({ players: two });
-    while (s.phase === 'play' && s.seq < stones) { const o = openTubes(s); s = applyAction(s, { t: 'drop', seat: s.turn, col: o[Math.floor(rand() * o.length)] }); }
+    let s = create({ players: two });
+    while (s.phase === 'play' && count(s) < stones) { const o = openTubes(s); s = move(s, s.turn, { t: 'drop', col: o[Math.floor(rand() * o.length)] }); }
     if (s.phase === 'play') return s;
   }
 }
@@ -62,11 +64,11 @@ test('Schwer spielt Endspiele fehlerfrei: gleiches Ergebnis wie vollständiges D
   let decisive = 0;
   for (let k = 0; k < 40; k++) {
     const s = randomPosition(26, rand);
-    const left = COLS * ROWS - s.seq;
+    const left = COLS * ROWS - count(s);
     const memo = new Map();
     const value = solve(structuredClone(s.tubes), s.turn, left, memo);
     const col = botMove(s, s.turn, 'schwer', { nodes: 2000000, rand });
-    const n = applyAction(s, { t: 'drop', seat: s.turn, col });
+    const n = move(s, s.turn, { t: 'drop', col });
     const got = n.phase === 'end' ? (n.winner === null ? 0 : 1) : -solve(structuredClone(n.tubes), n.turn, left - 1, memo);
     assert.equal(got, value, 'Stellung ' + JSON.stringify(s.tubes) + ' Röhre ' + col);
     if (value) decisive++;
@@ -78,13 +80,13 @@ test('Jede Stufe macht in ganzen Partien nur erlaubte Züge und lässt den Stand
   assert.deepEqual(LEVELS, ['leicht', 'mittel', 'schwer']);
   for (const lvl of [...LEVELS, 'quatsch', undefined]) for (let k = 0; k < 6; k++) {
     const rand = makeRand(k + 1);
-    let s = createGame({ players: two, first: k % 2 });
+    let s = create({ players: two, first: k % 2 });
     while (s.phase === 'play') {
       const text = JSON.stringify(s);
       const col = botMove(s, s.turn, lvl, { nodes: 1500, rand });
       assert.ok(openTubes(s).includes(col), lvl);
       assert.equal(JSON.stringify(s), text);
-      s = applyAction(s, { t: 'drop', seat: s.turn, col });
+      s = move(s, s.turn, { t: 'drop', col });
     }
   }
 });
@@ -93,8 +95,8 @@ function duel(a, b, games, nodes) {
   let points = 0;
   for (let k = 0; k < games; k++) {
     const rand = makeRand(100 + k);
-    let s = createGame({ players: two, first: k % 2 });
-    while (s.phase === 'play') s = applyAction(s, { t: 'drop', seat: s.turn, col: botMove(s, s.turn, s.turn ? b : a, { nodes, rand }) });
+    let s = create({ players: two, first: k % 2 });
+    while (s.phase === 'play') s = move(s, s.turn, { t: 'drop', col: botMove(s, s.turn, s.turn ? b : a, { nodes, rand }) });
     points += s.winner === 0 ? 1 : s.winner === null ? 0.5 : 0;
   }
   return points / games;
@@ -117,8 +119,8 @@ test('Schwer spielt nicht jede Partie gleich', () => {
   const seen = new Set();
   for (let k = 0; k < 12; k++) {
     const rand = makeRand(k * 7 + 1);
-    let s = createGame({ players: two }); let text = '';
-    for (let i = 0; i < 6; i++) { const col = botMove(s, s.turn, 'schwer', { nodes: 3000, rand }); text += col; s = applyAction(s, { t: 'drop', seat: s.turn, col }); }
+    let s = create({ players: two }); let text = '';
+    for (let i = 0; i < 6; i++) { const col = botMove(s, s.turn, 'schwer', { nodes: 3000, rand }); text += col; s = move(s, s.turn, { t: 'drop', col }); }
     seen.add(text);
   }
   assert.ok(seen.size > 1);

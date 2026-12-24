@@ -1,7 +1,7 @@
 // Vier Murmeln: Sätze, Zeichnungen und Einstellungen ohne Browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, applyAction, viewFor, looksRight, openTubes, COLS } from '../src/murmeln/engine.js';
+import { create, act, openTubes, COLS } from '../src/murmeln/engine.js';
 import { makeRand } from '../src/murmeln/bots.js';
 import { headline, tubeLabel, tipLabel, warnings, rulesHTML, esc } from '../src/murmeln/text.js';
 import { marble, boardSVG, X, Y } from '../src/murmeln/art.js';
@@ -9,9 +9,12 @@ import { settings } from '../src/murmeln/settings.js';
 import { TIPS } from '../src/murmeln/config.js';
 
 const broken = /undefined|NaN|null|\[object/;
-const game = (cfg, players = [{ id: 'a', name: 'Ben' }, { id: 'b', name: 'Anna' }]) => createGame({ players, cfg });
-const drops = (s, cols) => [...cols].reduce((x, c) => applyAction(x, { t: 'drop', seat: x.turn, col: c - 1 }), s);
-const said = (s, seat, o) => { const h = headline(viewFor(s, seat), o); return `${h.big} | ${h.small}`; };
+const game = (cfg, players = [{ id: 'a', name: 'Ben' }, { id: 'b', name: 'Anna' }]) => create({ players, cfg });
+const move = (s, seat, a) => { const c = structuredClone(s); act(c, seat, a); return c; };
+// So bekommt das Brett den Stand: dazu der eigene Platz und wer gerade weg ist.
+const seen = (s, me, o = {}) => ({ ...s, me, away: [null, null], tip: null, ...o });
+const drops = (s, cols) => [...cols].reduce((x, c) => move(x, x.turn, { t: 'drop', col: c - 1 }), s);
+const said = (s, seat, o) => { const h = headline(seen(s, seat, o)); return `${h.big} | ${h.small}`; };
 
 test('Die Überschrift sagt jedem, wer dran ist und was zuletzt fiel', () => {
   const s = game();
@@ -33,32 +36,34 @@ test('Das Ende der Runde nennt Gewinner, Richtung oder Unentschieden', () => {
 });
 
 test('Ein Tipp nennt den Grund, die andere Person erfährt nur, dass einer genommen wurde', () => {
-  const hint = (s, col, why) => applyAction(s, { t: 'hint', seat: s.turn, col: col - 1, why });
   const near = drops(game({ tips: 'drei' }), '112233');
-  assert.equal(said(hint(near, 4, 'sieg'), 0), 'Hier hast du vier! | Waagerecht. Tipp die Röhre an, dann fällt die Murmel.');
-  assert.equal(said(hint(near, 4, 'sieg'), 1), 'Ben ist dran | Ben hat sich einen Tipp geholt.');
-  assert.equal(said(hint(drops(game({ tips: 'drei' }), '11223'), 4, 'sperren'), 1), 'Hier musst du sperren! | Sonst hat Ben dort gleich vier.');
-  assert.equal(said(hint(game({ tips: 'drei' }), 4, 'gut'), 0), 'Nimm die markierte Röhre | Dort stehst du am besten.');
-  assert.equal(tipLabel(viewFor(near, 0)), 'Tipp, noch 3');
-  assert.equal(tipLabel({ ...viewFor(near, 0), hints: [0, 3] }), 'Kein Tipp mehr');
-  assert.equal(tipLabel(viewFor(game({ tips: 'immer' }), 0)), 'Tipp');
+  const took = (s) => move(s, s.turn, { t: 'tip' });
+  assert.equal(said(took(near), 0), 'Einen Moment | Der Computer sucht eine gute Röhre.');
+  assert.equal(said(took(near), 0, { tip: { col: 3, why: 'sieg' } }), 'Hier hast du vier! | Waagerecht. Tipp die Röhre an, dann fällt die Murmel.');
+  assert.equal(said(took(near), 1), 'Ben ist dran | Ben hat sich einen Tipp geholt.');
+  assert.equal(said(took(drops(game({ tips: 'drei' }), '11223')), 1, { tip: { col: 3, why: 'sperren' } }), 'Hier musst du sperren! | Sonst hat Ben dort gleich vier.');
+  assert.equal(said(took(game({ tips: 'drei' })), 0, { tip: { col: 3, why: 'gut' } }), 'Nimm die markierte Röhre | Dort stehst du am besten.');
+  assert.equal(tipLabel(seen(near, 0)), 'Tipp, noch 3');
+  assert.equal(tipLabel(seen({ ...near, hints: [0, 3] }, 0)), 'Kein Tipp mehr');
+  assert.equal(tipLabel(seen(game({ tips: 'immer' }), 0)), 'Tipp');
 });
 
 test('Jede Röhre hat eine Ansage für Vorleseprogramme', () => {
-  const v = viewFor(drops(game(), '1112222223'), 0);
+  const v = seen(drops(game(), '1112222223'), 0);
   assert.equal(tubeLabel(v, 0), 'Röhre 1, 3 Murmeln, oben Rot');
   assert.equal(tubeLabel(v, 1), 'Röhre 2, voll');
   assert.equal(tubeLabel(v, 2), 'Röhre 3, 1 Murmel, oben Blau');
   assert.equal(tubeLabel(v, 6), 'Röhre 7, leer');
 });
 
-test('Wer weg ist, steht oben, und nur der Spielleiter kann einen Computer einspringen lassen', () => {
-  const v = { ...viewFor(game(), 0), away: [null, 'offline'] };
-  assert.deepEqual(warnings(v, {}), [{ text: 'Anna ist gerade nicht da. Die Partie wartet.' }]);
-  assert.deepEqual(warnings(v, { isHost: true }), [{ text: 'Anna ist gerade nicht da. Die Partie wartet.', seat: 1, on: true, label: 'Computer einspringen lassen' }]);
-  assert.deepEqual(warnings({ ...v, away: [null, 'computer'] }, { isHost: true }), [{ text: 'Für Anna spielt gerade ein Computer.', seat: 1, on: false, label: 'Lieber warten' }]);
-  assert.deepEqual(warnings({ ...v, away: [null, null] }, { lost: true }), [{ text: 'Der Spielleiter ist gerade nicht erreichbar. Die Partie wartet.' }]);
-  assert.deepEqual(warnings(viewFor(game(), 0), {}), []);
+test('Oben steht, wer gerade fehlt oder vertreten wird', () => {
+  const at = (away, me = 0) => seen(game(), me, { away });
+  assert.deepEqual(warnings(at([null, null]), {}), []);
+  assert.deepEqual(warnings(at([null, 'offline']), {}), [{ text: 'Anna ist gerade nicht da. So lange spielt ein Computer.' }]);
+  assert.deepEqual(warnings(at([null, 'computer']), {}), [{ text: 'Für Anna spielt gerade ein Computer.' }]);
+  assert.deepEqual(warnings(at([null, 'computer'], 1), {}), [{ text: 'Für dich spielt gerade ein Computer.', ui: 'back', label: 'Selbst weiterspielen' }]);
+  assert.deepEqual(warnings(at(['offline', null], 0), {}), []);
+  assert.deepEqual(warnings(at([null, null]), { lost: true }), [{ text: 'Der Spielleiter ist gerade nicht erreichbar. Die Partie wartet.' }]);
 });
 
 test('Fremde Namen werden nie zu HTML', () => {
@@ -71,10 +76,9 @@ test('Zu jedem Stand gibt es vollständige Sätze und eine vollständige Zeichnu
     let s = game({ tips });
     while (s.phase === 'play') {
       const open = openTubes(s);
-      s = applyAction(s, { t: 'drop', seat: s.turn, col: open[Math.floor(r() * open.length)] });
+      s = move(s, s.turn, { t: 'drop', col: open[Math.floor(r() * open.length)] });
       for (const seat of [0, 1, null]) {
-        const v = viewFor(s, seat);
-        assert.ok(looksRight(JSON.parse(JSON.stringify(v))));
+        const v = seen(s, seat);
         const h = headline(v);
         assert.ok(h.big);
         assert.doesNotMatch(h.big + h.small + tipLabel(v), broken);

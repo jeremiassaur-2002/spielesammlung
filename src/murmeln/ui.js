@@ -1,7 +1,8 @@
 // Vier Murmeln: das Brett. Zeichnet nur, was der Spielleiter schickt; einzig die eigene Murmel fällt schon beim Loslassen.
 import { sfx, soundOn, setSound } from '../ui/sound.js';
-import { gameOf } from '../games.js';
+import { nameOf } from '../names.js';
 import { ROWS, COLS } from './engine.js';
+import { hintFor } from './bots.js';
 import { W, TOP, X, Y, marble, icon, boardSVG, ICON } from './art.js';
 import { esc, headline, tubeLabel, tipLabel, warnings, rulesHTML } from './text.js';
 
@@ -12,9 +13,9 @@ const fallMs = (row) => 190 + Math.sqrt(Y(row) - TOP) * 17;
 
 export class Board {
   constructor(root, ctx) {
-    Object.assign(this, { ctx, v: null, session: null, lost: false, aim: null, pend: null, asking: null, spot: [3, 3], hold: 0, timers: new Set() });
+    Object.assign(this, { ctx, v: null, session: null, lost: false, aim: null, pend: null, asking: false, spot: [3, 3], hold: 0, timers: new Set() });
     root.innerHTML = `<div class="vm">
-      <header class="vh"><button type="button" class="vi" data-ui="menu" aria-label="Menü">${ICON.menu}</button><div class="vt"><b>${esc(gameOf('murmeln').name)}</b><span class="rd"></span></div><button type="button" class="vi" data-ui="rules" aria-label="Regeln">?</button></header>
+      <header class="vh"><button type="button" class="vi" data-ui="menu" aria-label="Menü">${ICON.menu}</button><div class="vt"><b>${esc(nameOf('murmeln'))}</b><span class="rd"></span></div><button type="button" class="vi" data-ui="rules" aria-label="Regeln">?</button></header>
       <div class="warn" role="status"></div>
       <div class="plates"></div>
       <div class="stage"><div class="bd">${boardSVG()}${Array.from({ length: COLS }, (_, i) => `<button type="button" class="tube" data-c="${i}" style="left:${((X(i) - 26) / W) * 100}%;width:${(52 / W) * 100}%"></button>`).join('')}</div></div>
@@ -30,8 +31,9 @@ export class Board {
     document.addEventListener('keydown', this.keys);
     this.bindTubes();
   }
-  connect(session) { this.session = session; if (this.v) this.render(); }
+  connect(session) { this.session = session; }
   destroy() {
+    this.gone = true;
     document.removeEventListener('keydown', this.keys);
     for (const t of this.timers) clearTimeout(t);
     this.timers.clear();
@@ -44,17 +46,29 @@ export class Board {
   }
 
   // ---------- Neuer Stand ----------
-  show(v) {
-    const fresh = !this.v || v.seq !== this.v.seq;
-    this.v = v;
-    if (fresh || !this.session.busy) this.pend = null;
-    if (fresh) this.asking = null;
-    if (v.last) this.spot[v.last.seat] = v.last.col;
+  // m kommt von der Spielleitung: m.q zählt die Stände, m.me ist der eigene Platz (ab dem dritten schaut man zu).
+  show(state, m) {
+    const fresh = m.q !== this.q;
+    this.q = m.q;
+    const me = m.me !== null && m.me < 2 ? m.me : null;
+    this.v = { ...state, me, away: m.away, tip: fresh || !this.v ? null : this.v.tip };
+    if (fresh || !this.session.busy) { this.pend = null; this.asking = false; }
+    if (state.last) this.spot[state.last.seat] = state.last.col;
+    this.render();
+    if (fresh && me !== null && state.hint === me) this.think();
+  }
+  // Der Tipp ist genehmigt und gezählt, ausgerechnet wird er hier.
+  async think() {
+    const { q, v } = this;
+    const stop = () => this.gone || this.q !== q;
+    const tip = await hintFor(v, v.me, { stop });
+    if (!tip || stop()) return;
+    this.v.tip = tip;
     this.render();
   }
   status({ err, lost }) {
     if (lost !== undefined) this.lost = lost;
-    if (err) { this.pend = null; this.asking = null; this.ctx.toast(err); }
+    if (err) { this.pend = null; this.asking = false; this.ctx.toast(err); }
     if (this.v) this.render();
   }
   get mine() { const { v } = this; return v.phase === 'play' && v.me !== null && v.turn === v.me && !this.pend && !this.lost; }
@@ -67,8 +81,8 @@ export class Board {
       b.setAttribute('aria-label', tubeLabel(this.v, i));
       b.setAttribute('aria-disabled', String(!this.mine || !this.free(i)));
     });
-    this.set('.warn', warnings(this.v, { isHost: !!this.session && this.session.isHost, lost: this.lost })
-      .map((w) => `<p>${esc(w.text)}${w.label ? ` <button type="button" data-ui="proxy" data-seat="${w.seat}" data-on="${w.on ? 1 : ''}">${w.label}</button>` : ''}</p>`).join(''));
+    this.set('.warn', warnings(this.v, { lost: this.lost })
+      .map((w) => `<p>${esc(w.text)}${w.ui ? ` <button type="button" data-ui="${w.ui}">${w.label}</button>` : ''}</p>`).join(''));
     this.renderText();
   }
 
@@ -118,12 +132,12 @@ export class Board {
   // Schwebende Murmel, Fallweg und Landeplatz
   renderHover() {
     const { v } = this;
-    const hint = v.hint && v.hint.col !== undefined && this.mine ? v.hint.col : null;
+    const hint = v.tip && this.mine ? v.tip.col : null;
     const sure = this.mine && this.aim !== null ? this.aim : hint;
     const on = v.phase === 'play' && !this.pend;
     let col = sure ?? (on ? this.spot[v.turn] : 3);
     if (sure === null && on && !this.free(col)) col = [0, 1, 2, 3, 4, 5, 6].filter((c) => this.free(c)).sort((a, b) => Math.abs(a - col) - Math.abs(b - col))[0];
-    this.set('.hover', on ? `<g class="hv" data-s="${v.seq}">${marble(v.turn)}</g>` : '');
+    this.set('.hover', on ? `<g class="hv" data-q="${this.q}">${marble(v.turn)}</g>` : '');
     const el = this.hover.firstElementChild;
     if (el) el.style.transform = at(X(col), TOP);
     const target = sure !== null && this.free(sure) ? sure : null;
@@ -138,20 +152,21 @@ export class Board {
     this.el.querySelector('.rd').textContent = `Runde ${v.round}`;
     if (Date.now() < this.hold) return; // die letzte Murmel fällt noch
     const h = headline(v);
-    this.set('.l1', (this.mine && v.hint ? ICON.bulb : '') + esc(h.big));
+    this.set('.l1', (this.mine && v.tip ? ICON.bulb : '') + esc(h.big));
     this.set('.l2', esc(h.small));
     const plate = (i) => `<div class="pl${v.turn === i ? ' on' : ''}${v.winner === i ? ' won' : ''}">${icon(i)}<span class="nm">${i === v.me ? 'Du' : esc(v.players[i].name)}</span><b aria-label="${v.score[i]} gewonnen">${v.score[i]}</b></div>`;
     this.set('.plates', v.me === 1 ? plate(1) + plate(0) : plate(0) + plate(1));
-    const host = this.session && this.session.isHost;
+    const host = this.session.isHost;
+    const bots = v.players.every((p) => p.bot);
     if (v.phase === 'end') {
-      this.set('.acts', (v.me === null ? '' : '<button type="button" class="vb hot" data-ui="next">Noch eine Runde</button>') + (host ? '<button type="button" class="vb" data-ui="lobby">Zum Warteraum</button>' : ''));
+      this.set('.acts', (v.me === null && !(host && bots) ? '' : '<button type="button" class="vb hot" data-ui="next">Noch eine Runde</button>') + (host ? '<button type="button" class="vb" data-ui="lobby">Zum Warteraum</button>' : ''));
       const key = `${this.ctx.gameId}/${v.round}`;
       if (this.cheered !== undefined && this.cheered !== key && v.winner === v.me && v.me !== null) sfx.win();
       this.cheered = key;
       return;
     }
     this.cheered = null;
-    const may = this.mine && !v.hint && this.asking === null && (!v.hints || v.hints[v.me] > 0);
+    const may = this.mine && v.hint === null && !this.asking && (!v.hints || v.hints[v.me] > 0);
     this.set('.acts', v.cfg.tips === 'aus' || v.me === null ? '' : `<button type="button" class="vb hot" data-ui="tip" ${may ? '' : 'disabled'}>${ICON.bulb}${tipLabel(v)}</button>`);
   }
 
@@ -193,7 +208,7 @@ export class Board {
     });
   }
   drop(col) {
-    if (!this.v || !this.session || !this.mine || this.session.busy) return;
+    if (!this.v || !this.mine || this.session.busy) return;
     if (!this.free(col)) { this.ctx.toast('Die Röhre ist voll.'); return; }
     // Bei Mitspielern antwortet der Spielleiter erst gleich; die Murmel fällt trotzdem sofort.
     if (!this.session.isHost) this.pend = { col };
@@ -209,9 +224,10 @@ export class Board {
       case 'menu': this.menu(); break;
       case 'rules': this.open(rulesHTML(this.v.cfg) + CLOSE); break;
       case 'close': this.close(); break;
-      case 'tip': this.asking = this.v.seq; this.session.act({ t: 'hint' }); this.renderText(); break;
+      case 'tip': this.asking = true; this.session.act({ t: 'tip' }); this.renderText(); break;
       case 'next': this.session.act({ t: 'next' }); break;
-      case 'proxy': this.session.setProxy(Number(b.dataset.seat), !!b.dataset.on); break;
+      case 'proxy': this.close(); this.session.setProxy(Number(b.dataset.seat), !!b.dataset.on); break;
+      case 'back': this.session.back(); break;
       case 'sound':
         setSound(!soundOn());
         try { localStorage.setItem('zst.sound', JSON.stringify(soundOn())); } catch { /* egal */ }
@@ -228,7 +244,10 @@ export class Board {
   // ---------- Blätter ----------
   menu() {
     const m = (ui, label) => `<button type="button" class="vb" data-ui="${ui}">${label}</button>`;
-    this.open(`<h3>Menü</h3>${m('rules', 'Regeln')}${m('sound', `Ton: ${soundOn() ? 'an' : 'aus'}`)}${this.session.isHost ? m('stop', 'Partie beenden') : ''}${m('leave', 'Raum verlassen')}${m('close', 'Schließen')}`);
+    const { v } = this;
+    // Der Spielleiter kann für Leute, die nicht mehr ziehen, einen Computer spielen lassen.
+    const stand = !this.session.isHost ? '' : v.players.map((p, i) => (p.bot || i === v.me ? '' : `<button type="button" class="vb" data-ui="proxy" data-seat="${i}" data-on="${v.away[i] === 'computer' ? '' : 1}">${esc(v.away[i] === 'computer' ? `${p.name} spielt wieder selbst` : `Computer für ${p.name} spielen lassen`)}</button>`)).join('');
+    this.open(`<h3>Menü</h3>${m('rules', 'Regeln')}${m('sound', `Ton: ${soundOn() ? 'an' : 'aus'}`)}${stand}${this.session.isHost ? m('stop', 'Partie beenden') : ''}${m('leave', 'Raum verlassen')}${m('close', 'Schließen')}`);
   }
   open(html) {
     if (this.layEl.hidden) this.back = document.activeElement;

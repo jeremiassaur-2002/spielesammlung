@@ -1,5 +1,5 @@
 // Vier Murmeln: Wie stark sind die Stufen gegeneinander? Aufruf: node tools/murmeln-levels.mjs [Partien] [Stellungen je Zug für Schwer] [nur diese Paarung, z. B. schwer-mittel]
-import { createGame, applyAction } from '../src/murmeln/engine.js';
+import { create, act } from '../src/murmeln/engine.js';
 import { botMove, makeRand } from '../src/murmeln/bots.js';
 
 const games = Number(process.argv[2] || 200);
@@ -11,12 +11,12 @@ for (const [a, b] of [['mittel', 'leicht'], ['schwer', 'mittel'], ['schwer', 'le
   let win = 0; let draw = 0; let ms = 0; let n = 0;
   for (let k = 0; k < games; k++) {
     const rand = makeRand(k + 1);
-    let s = createGame({ players, first: k % 2 });
+    const s = create({ players, first: k % 2 });
     while (s.phase === 'play') {
       const t = performance.now();
       const col = botMove(s, s.turn, s.turn ? b : a, { nodes, rand });
       if (!s.turn) { ms += performance.now() - t; n++; }
-      s = applyAction(s, { t: 'drop', seat: s.turn, col });
+      act(s, s.turn, { t: 'drop', col });
     }
     if (s.winner === 0) win++; else if (s.winner === null) draw++;
   }

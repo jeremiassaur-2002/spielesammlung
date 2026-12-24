@@ -1,20 +1,20 @@
 // Vier Murmeln: Regeln. Rein, ohne Oberfläche und Netz.
 // Platz 0 spielt Rot, Platz 1 Blau. tubes[röhre] listet die Plätze der Murmeln von unten nach oben.
-import { normalize } from './config.js';
+import { RuleError } from '../partie.js';
+import { TIPS, normalize } from './config.js';
 
 export const COLS = 7;
 export const ROWS = 6;
 export const TIPS_PER_ROUND = 3;
-export const WHYS = ['sieg', 'sperren', 'gut'];
-export class RuleError extends Error {}
 
 const empty = () => Array.from({ length: COLS }, () => []);
 const freshHints = (cfg) => (cfg.tips === 'drei' ? [TIPS_PER_ROUND, TIPS_PER_ROUND] : null);
 
-export function createGame({ players, cfg, first = 0 }) {
+// Alles liegt offen, deshalb sieht jeder den ganzen Stand. Nur die ersten zwei Plätze spielen.
+export function create({ players, cfg, first = 0 }) {
   const c = normalize(cfg);
   return {
-    v: 1, seq: 0, round: 1, cfg: c, players: players.map((p) => ({ ...p })),
+    round: 1, cfg: c, players: players.slice(0, 2).map((p) => ({ name: p.name, bot: !!p.bot })),
     first, turn: first, phase: 'play', tubes: empty(), last: null, line: [], winner: null,
     score: [0, 0], draws: 0, hints: freshHints(c), hint: null,
   };
@@ -38,8 +38,8 @@ export function lines(tubes, col, row) {
   return [...out.keys()].sort((a, b) => a - b).map((k) => out.get(k));
 }
 
-const RULES = {
-  drop(s, { seat, col }) {
+const MOVES = {
+  drop(s, seat, { col }) {
     if (s.phase !== 'play') throw new RuleError('Die Runde ist vorbei');
     if (seat !== s.turn) throw new RuleError('Du bist nicht dran');
     if (!Number.isInteger(col) || col < 0 || col >= COLS) throw new RuleError('Diese Röhre gibt es nicht');
@@ -53,56 +53,43 @@ const RULES = {
     s.phase = 'end';
     s.turn = null;
   },
-  // Die Röhre sucht der Spielleiter aus (bots.js), hier wird nur gezählt.
-  hint(s, { seat, col, why }) {
+  // Hier wird nur gezählt. Welche Röhre gut ist, rechnet das Handy aus, das den Tipp genommen hat: Es sieht ja alles.
+  tip(s, seat) {
     if (s.cfg.tips === 'aus') throw new RuleError('Tipps sind ausgeschaltet');
     if (s.phase !== 'play' || seat !== s.turn) throw new RuleError('Du bist nicht dran');
-    if (s.hint) throw new RuleError('Den Tipp hast du schon');
+    if (s.hint !== null) throw new RuleError('Den Tipp hast du schon');
     if (s.hints && !s.hints[seat]) throw new RuleError('Du hast keinen Tipp mehr');
-    if (!openTubes(s).includes(col) || !WHYS.includes(why)) throw new RuleError('Diese Röhre geht nicht');
     if (s.hints) s.hints[seat]--;
-    s.hint = { seat, col, why };
+    s.hint = seat;
   },
-  next(s) {
+  next(s, seat) {
     if (s.phase !== 'end') throw new RuleError('Die Runde läuft noch');
+    // Zuschauer dürfen nur weiterschalten, wenn zwei Computer spielen.
+    if (!s.players[seat] && !(seat >= 0 && s.players.every((p) => p.bot))) throw new RuleError('Du schaust gerade zu');
     s.round++;
     s.first = 1 - s.first;
     Object.assign(s, { turn: s.first, phase: 'play', tubes: empty(), last: null, line: [], winner: null, hints: freshHints(s.cfg), hint: null });
   },
 };
 
-export function applyAction(state, a) {
-  if (!a || !Object.hasOwn(RULES, a.t)) throw new RuleError('Ungültiger Zug');
-  const s = structuredClone(state);
-  RULES[a.t](s, a);
-  s.seq++;
-  return s;
+// Ändert s oder wirft RuleError. a ist fremder Inhalt.
+export function act(s, seat, a) {
+  if (!a || !Object.hasOwn(MOVES, a.t)) throw new RuleError('Ungültiger Zug');
+  MOVES[a.t](s, seat, a);
 }
 
-// Was ein Platz sieht. Alles liegt offen, nur der Tipp gehört dem, der ihn genommen hat.
-export function viewFor(s, seat) {
-  const { v, ...open } = s;
-  return {
-    ...structuredClone(open), me: seat,
-    players: s.players.map((p) => ({ name: p.name, bot: !!p.bot })),
-    hint: s.hint && s.hint.seat !== seat ? { seat: s.hint.seat } : s.hint && { ...s.hint },
-  };
-}
-
-// Prüft eine Sicht aus dem Netz, bevor das Brett sie zeichnet.
+// Prüft einen Stand aus dem Netz, bevor das Brett ihn zeichnet.
 const int = Number.isInteger;
-const inside = (n, max) => int(n) && n >= 0 && n < max;
-const seatOr = (x, none) => x === none || x === 0 || x === 1;
-const cell = (c) => Array.isArray(c) && c.length === 2 && inside(c[0], COLS) && inside(c[1], ROWS);
+const seat = (x) => x === 0 || x === 1;
+const seatOrNone = (x) => x === null || seat(x);
+const cell = (c) => Array.isArray(c) && c.length === 2 && int(c[0]) && c[0] >= 0 && c[0] < COLS && int(c[1]) && c[1] >= 0 && c[1] < ROWS;
 const pair = (a, ok) => Array.isArray(a) && a.length === 2 && a.every(ok);
 export function looksRight(v) {
-  return !!v && typeof v === 'object' && int(v.seq) && int(v.round) && int(v.draws)
-    && ['play', 'end'].includes(v.phase) && seatOr(v.turn, null) && seatOr(v.me, null) && seatOr(v.winner, null) && seatOr(v.first)
+  return !!v && typeof v === 'object' && int(v.round) && int(v.draws) && !!v.cfg && TIPS.includes(v.cfg.tips)
+    && (v.phase === 'play' ? seat(v.turn) : v.phase === 'end' && v.turn === null) && seatOrNone(v.winner) && seat(v.first)
     && pair(v.players, (p) => !!p && typeof p.name === 'string') && pair(v.score, int)
-    && Array.isArray(v.tubes) && v.tubes.length === COLS && v.tubes.every((t) => Array.isArray(t) && t.length <= ROWS && t.every((x) => x === 0 || x === 1))
+    && Array.isArray(v.tubes) && v.tubes.length === COLS && v.tubes.every((t) => Array.isArray(t) && t.length <= ROWS && t.every(seat))
     && Array.isArray(v.line) && v.line.every(cell)
-    && (v.last === null || (!!v.last && cell([v.last.col, v.last.row]) && seatOr(v.last.seat)))
-    && (v.away === undefined || pair(v.away, (x) => [null, 'offline', 'computer'].includes(x)))
-    && (v.hints === null || pair(v.hints, int))
-    && (v.hint === null || (!!v.hint && seatOr(v.hint.seat) && (v.hint.col === undefined || (inside(v.hint.col, COLS) && WHYS.includes(v.hint.why)))));
+    && (v.last === null || (!!v.last && cell([v.last.col, v.last.row]) && seat(v.last.seat)))
+    && (v.hints === null || pair(v.hints, int)) && seatOrNone(v.hint);
 }
