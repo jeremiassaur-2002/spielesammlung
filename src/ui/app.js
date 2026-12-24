@@ -12,6 +12,8 @@ import { levelChipHTML, levelSheetHTML } from './levelview.js';
 import { isSolo, showApkLink } from './mode.js';
 import { PagePool } from '../pagepool.js';
 import { randomId } from '../net.js';
+import { Lan, openHTML, waitHTML, helpHTML, drawBox, watchLink } from './lan.js';
+import { stayAwake } from './wach.js';
 import { moved, swapped, shuffled, versionMismatch } from '../seating.js';
 import { normalizeCfg, cfgChips, EDITIONS } from '../config.js';
 import { makeEntry, addEntry, tricksOf } from '../archive.js';
@@ -99,7 +101,7 @@ function openSheet(html, bind, o = {}) {
   const f = sh.querySelector('button');
   if (f) f.focus({ preventScroll: true });
 }
-function closeSheet() { $('#overlay').hidden = true; $('#sheet').innerHTML = ''; sheetKeep = false; }
+function closeSheet() { $('#overlay').hidden = true; $('#sheet').innerHTML = ''; sheetKeep = false; if (lanBroken()) openLan(); }
 // Frisch am Zug: ein selbst geöffnetes Blatt schließen, damit der Tisch zu sehen ist.
 function returnToTable() {
   if ($('#overlay').hidden || sheetKeep) return;
@@ -109,9 +111,41 @@ $('#overlay').addEventListener('click', (e) => { if (e.target.id === 'overlay') 
 
 function startMsg(t) { $('#startMsg').textContent = t || ''; }
 
+// ---------- Ohne Internet spielen (Hotspot der Android-App, siehe ui/lan.js) ----------
+const lan = new Lan(window, store, (st) => {
+  const code = lanWas();
+  if (!st.up) { openLan(); return; }
+  if (room && lanRoom) { closeSheet(); renderLobby(); invite(); return; } // Raum wieder offen: neue Codes zeigen
+  closeSheet();
+  enterRoom(code || newCode(), code ? null : pickedGame, true);
+});
+let lanRoom = false; // der offene Raum läuft ohne Internet
+// Raum, der schon einmal offen war (jetzt gerade oder vor einem Neustart der App).
+function lanWas() { const s = store.get('room'); return room && lanRoom ? room.code : !room && s && s.lan ? s.code : null; }
+const lanBroken = () => !!room && lanRoom && !!lan.app && !lan.state.up && !lan.busy;
+function openLan() {
+  if (!lan.app) { openSheet(helpHTML({ apk: apkHere || lan.oldApp, old: lan.oldApp })); return; }
+  openSheet(openHTML(lan.state, lanWas()), (sh) => {
+    sh.querySelectorAll('[data-lan]').forEach((b) => b.addEventListener('click', () => {
+      const mode = b.dataset.lan;
+      if (mode === 'reload') { location.reload(); return; }
+      if (mode === 'leave') { leaveRoom(); return; }
+      if (!checkName()) { closeSheet(); return; }
+      openSheet(waitHTML(mode), null, { keep: true });
+      lan.start(mode, new URL(import.meta.url).searchParams.get('v') || '');
+    }));
+  }, { keep: true });
+}
+$('#offBtn').addEventListener('click', openLan);
+const lanConn = (conn) => (conn ? `<span class="dot"></span>${lan.app ? 'Offen für alle in deinem WLAN' : 'Verbunden mit dem Handy des Spielleiters'}` : `<span class="dot off"></span>${lan.app ? 'Verbinde …' : 'Suche das Handy des Spielleiters. Bist du noch in seinem WLAN?'}`);
+if (lan.guest) watchLink(window, () => !room || !room.pool || room.pool.connectedCount() > 0);
+// Die Android-App hat eine neue Fassung geladen: gleich übernehmen, wenn gerade nichts läuft.
+window.zstUpdated = () => { if (!room && !lan.busy && $('#overlay').hidden && active('home')) location.reload(); };
+
 // ---------- Bildschirm-Sperre ----------
 let wake = null;
 async function wakeLock() {
+  if (lan.guest) { stayAwake(true); return; }
   try {
     if ('wakeLock' in navigator && !wake && !document.hidden) {
       wake = await navigator.wakeLock.request('screen');
@@ -119,7 +153,7 @@ async function wakeLock() {
     }
   } catch { /* nicht unterstützt */ }
 }
-function releaseWake() { try { if (wake) wake.release(); } catch { /* egal */ } wake = null; }
+function releaseWake() { stayAwake(false); try { if (wake) wake.release(); } catch { /* egal */ } wake = null; }
 document.addEventListener('visibilitychange', () => {
   if (room) room.setAway(document.hidden);
   if (document.hidden) return;
@@ -177,12 +211,12 @@ function checkName() {
   store.set('name', n);
   return n;
 }
-$('#createBtn').addEventListener('click', () => {
-  if (!checkName()) return;
+function newCode() {
   const r = new Uint8Array(5);
   crypto.getRandomValues(r);
-  enterRoom(Array.from(r, (x) => ALPHA[x % ALPHA.length]).join(''), pickedGame);
-});
+  return Array.from(r, (x) => ALPHA[x % ALPHA.length]).join('');
+}
+$('#createBtn').addEventListener('click', () => { if (checkName()) enterRoom(newCode(), pickedGame); });
 $('#joinBtn').addEventListener('click', () => {
   if (!checkName()) return;
   if (!CODE_RE.test(codeInput.value)) { startMsg('Der Raum-Code hat 5 Zeichen.'); codeInput.focus(); return; }
@@ -210,13 +244,14 @@ if (SOLO) {
   for (const el of [$('#roomCode'), $('.lobby-label'), $('#inviteBtn')]) el.hidden = true;
 }
 const apkLink = $('#apkLink'); // fehlt in der Fassung ohne Server
-if (apkLink) apkLink.hidden = !showApkLink({ solo: SOLO, ua: navigator.userAgent, platform: navigator.platform, touch: navigator.maxTouchPoints || 0 });
+const apkHere = !lan.guest && showApkLink({ solo: SOLO, ua: navigator.userAgent, platform: navigator.platform, touch: navigator.maxTouchPoints || 0 });
+if (apkLink) apkLink.hidden = !apkHere;
 $('#rulesBtn').addEventListener('click', openRules);
 $('#archiveBtn').addEventListener('click', openArchive);
 $('#statsBtn').addEventListener('click', () => openSheet(statsHTML(computeStats(archiveList(), deviceId)) + '<button type="button" class="btn" data-close>Schließen</button>'));
 $('#lookBtn').addEventListener('click', () => openLook());
 
-async function enterRoom(code, game = null) {
+async function enterRoom(code, game = null, offline = lan.guest) {
   unlockAudio();
   startMsg('');
   // Testfassung: kurz warten, ob die Seite andere Geräte erreichen kann.
@@ -225,10 +260,14 @@ async function enterRoom(code, game = null) {
   if (room) { room.close(); room = null; }
   const saved = store.get('room');
   const joinTs = saved && saved.code === code ? saved.joinTs : Date.now();
-  store.set('room', { code, joinTs });
+  const keep = (t) => store.set('room', { code, joinTs: t, ...(offline ? { lan: 1 } : {}) });
+  keep(joinTs);
+  lanRoom = offline;
+  if (!offline) lan.stop();
   const opts = { code, deviceId, name: store.get('name', 'Gast'), mqttLib: window.mqtt, joinTs, cfg: store.get('cfg', null), store, game, joining: !game && !(saved && saved.code === code) };
   if (testBroker) { opts.brokers = [testBroker]; opts.botDelay = [250, 500]; }
   if (SOLO) { opts.brokers = []; opts.solo = true; if (page) opts.makePool = (o) => new PagePool(page, o.scope, o); }
+  if (offline) opts.makePool = (o) => lan.makePool(o);
   // ?ts=0.1 (nur zum Testen): Zugzeit verkürzt
   const ts = Number(params.get('ts'));
   if (ts > 0 && ts < 1) { opts.timerScale = ts; opts.timerGraceMs = 300; table.timerScale = ts; }
@@ -239,7 +278,7 @@ async function enterRoom(code, game = null) {
   sayLog = [];
   table.clearSays();
   room.on('say', onSay);
-  room.on('joinTs', (t) => store.set('room', { code, joinTs: t }));
+  room.on('joinTs', keep);
   try { history.replaceState(null, '', location.pathname + location.search + '#' + code); } catch { /* egal */ }
   show('lobby');
   renderLobby();
@@ -454,6 +493,8 @@ function leaveRoom() {
   closeSheet();
   closePlugin();
   if (room) { room.leave(); room = null; }
+  lan.stop();
+  lanRoom = false;
   table.attach(null);
   store.set('room', null);
   try { history.replaceState(null, '', location.pathname + location.search); } catch { /* egal */ }
@@ -462,6 +503,14 @@ function leaveRoom() {
 }
 
 function confirmLeave() {
+  if (lanRoom && lan.app) {
+    openSheet(`<h3>Raum schließen?</h3><p>Der Raum läuft auf deinem Handy. Schließt du ihn, ist das Spiel für alle zu Ende.</p>
+      <div class="choice"><button type="button" data-close>Offen lassen</button><button type="button" id="reallyLeave">Schließen</button><button type="button" class="wide" id="codesBtn">Codes zum Mitspielen zeigen</button></div>`, (sh) => {
+      sh.querySelector('#reallyLeave').addEventListener('click', leaveRoom);
+      sh.querySelector('#codesBtn').addEventListener('click', invite);
+    });
+    return;
+  }
   const m = room && room.match;
   const inGame = !!m && m.mySeat !== null && !(room.game && room.game.state && room.game.state.phase === 'over');
   openSheet(`<h3>${inGame ? 'Spiel verlassen?' : 'Raum verlassen?'}</h3><p>${inGame ? `Mit dem Code ${room.code} kommst du jederzeit zurück. ${room.isHost && gameOf(m.game).pauses ? 'Du leitest das Spiel: Solange du weg bist, pausiert es für alle.' : 'Solange du weg bist, geht es ohne dich weiter.'}` : 'Du kannst mit dem Code jederzeit wieder beitreten.'}</p>
@@ -478,7 +527,10 @@ function renderLobby() {
   $('#roomCode').textContent = room.code;
   const conn = room.pool ? room.pool.connectedCount() : 0;
   const game = gameOf(room.gameId);
-  $('#lobbyConn').innerHTML = paged() ? '<span class="dot"></span>Testfassung: Geräte mit dieser Seite können beitreten' : SOLO ? '<span class="dot"></span>Ohne Netz: Mitspieler sind ' + (game.bots ? 'Computer' : 'simuliert')
+  $('#inviteBtn').hidden = SOLO || lanRoom;
+  $('#lanBox').hidden = !lanRoom || !lan.app;
+  if (lanRoom && lan.app) drawBox($('#lanBox'), lan, room.code);
+  $('#lobbyConn').innerHTML = lanRoom ? lanConn(conn) : paged() ? '<span class="dot"></span>Testfassung: Geräte mit dieser Seite können beitreten' : SOLO ? '<span class="dot"></span>Ohne Netz: Mitspieler sind ' + (game.bots ? 'Computer' : 'simuliert')
     : conn ? `<span class="dot"></span>Verbunden (${conn} von ${room.urls.length} Servern)` : '<span class="dot off"></span>Verbinde …';
   const lob = room.lobby;
   const admin = room.isAdmin;
@@ -659,6 +711,7 @@ function copyText(t) {
 
 async function invite() {
   if (!room) return;
+  if (lanRoom) { openSheet('<h3>Mitspielen</h3><div class="lan-box" id="lanSheet"></div><button type="button" class="btn" data-close>Schließen</button>', (sh) => drawBox(sh.querySelector('#lanSheet'), lan, room.code)); return; }
   const url = location.origin + location.pathname + '#' + room.code;
   const text = 'Spiel ' + gameOf(room.gameId).name + ' mit mir! Raum-Code: ' + room.code;
   if (window.ZstAndroid && window.ZstAndroid.share) { window.ZstAndroid.share(text + '\n' + url); return; }
@@ -679,7 +732,7 @@ function openMenu() {
     <button type="button" data-m="rules">Regeln und Sonderkarten</button>
     <button type="button" data-m="tips">Tipps</button>
     <button type="button" data-m="look">Aussehen</button>
-    <button type="button" data-m="invite">Einladen (Code ${esc(room.code)})</button>
+    ${lanRoom && !lan.app ? '' : `<button type="button" data-m="invite">${lanRoom ? 'Codes zum Mitspielen' : `Einladen (Code ${esc(room.code)})`}</button>`}
     <button type="button" data-m="sound">Ton: ${soundOn() ? 'an' : 'aus'}</button>
     ${SOLO && !page ? '' : `<button type="button" data-m="say">Reaktionen: ${sayOn() ? 'an' : 'aus'}</button>`}
     ${room.isHost || (room.isAdmin && room.hostGone) ? '<button type="button" data-m="stop">Partie beenden, zurück in den Warteraum</button>' : ''}
@@ -832,7 +885,7 @@ window.zstBack = () => {
 
 // ---------- Startbildschirm ----------
 let pickedGame = 'wizard';
-function goHome() { closeSheet(); show('home'); home.draw(); }
+function goHome() { closeSheet(); if (lan.guest) { openInvite(''); return; } show('home'); home.draw(); }
 function openStart(id) {
   const g = gameOf(id);
   pickedGame = g.id;
@@ -845,6 +898,7 @@ function openStart(id) {
   $('#heroFan').hidden = !wizard;
   for (const id2 of ['rulesBtn', 'archiveBtn', 'statsBtn', 'lookBtn']) $('#' + id2).hidden = !wizard;
   $('#createBtn').hidden = !g.ready;
+  $('#offBtn').hidden = !g.ready || SOLO || lan.guest;
   startMsg(g.ready ? '' : g.name + ' wird gerade gebaut.');
   show('start');
 }
@@ -854,15 +908,22 @@ $('#homeBackBtn').addEventListener('click', goHome);
 // ---------- Start: wieder einsteigen oder Einladung ----------
 const saved = store.get('room');
 const hashCode = (location.hash.match(/^#([A-HJ-NP-Z2-9]{5})$/) || [])[1];
-if (hashCode && (!saved || saved.code !== hashCode)) {
+function openInvite(code) {
   openStart('wizard');
-  $('#startTitle').textContent = 'Einladung';
-  $('#startTag').textContent = 'Jemand hat dich in einen Raum eingeladen.';
+  $('#startTitle').textContent = lan.guest ? 'Mitspielen' : 'Einladung';
+  $('#startTag').textContent = lan.guest ? 'Du spielst ohne Internet im WLAN des Spielleiters mit.' : 'Jemand hat dich in einen Raum eingeladen.';
   $('#createBtn').hidden = true;
+  $('#offBtn').hidden = true;
+  $('#homeBackBtn').hidden = lan.guest;
   $('#heroFan').hidden = true;
-  codeInput.value = hashCode;
+  if (code) codeInput.value = code;
   startMsg(store.get('name') ? '' : 'Gib deinen Namen ein und tippe auf „Beitreten“.');
+}
+if (hashCode && (!saved || saved.code !== hashCode)) {
+  openInvite(hashCode);
   if (store.get('name')) $('#joinBtn').focus(); else nameInput.focus();
 } else if (saved && saved.code && store.get('name')) {
-  enterRoom(saved.code);
-}
+  if (!saved.lan || lan.guest) enterRoom(saved.code);
+  else if (lan.state.up) enterRoom(saved.code, null, true);
+  else openLan();
+} else if (lan.guest) goHome();

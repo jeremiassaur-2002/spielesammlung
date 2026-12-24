@@ -17,15 +17,20 @@ export const wsLink = (url, WS = globalThis.WebSocket) => (on) => {
   return { send: (x) => ws.send(x), close: () => ws.close() };
 };
 
-// Der Spielleiter selbst: über die Android-App. bridge: { lanJoin(), lanSend(text) }, Antworten kommen über bridge.onText.
+// Der Spielleiter selbst: über die Android-App. bridge: { lanJoin(), lanSend(text), up() }, Antworten kommen über
+// bridge.onText, und bridge.onDown meldet, dass der Server aus ist oder neu gestartet wurde.
 export const appLink = (bridge) => (on) => {
+  if (bridge.up && !bridge.up()) throw new Error('Server ist aus');
   bridge.onText = (t) => on.text(t);
+  bridge.onDown = () => on.down();
   bridge.lanJoin();
-  return { send: (x) => bridge.lanSend(x), close: () => { bridge.onText = () => {}; } };
+  return { send: (x) => bridge.lanSend(x), close: () => { bridge.onText = () => {}; bridge.onDown = () => {}; } };
 };
 
+// keep: { get(), set(x) } merkt sich auf dem Gerät des Spielleiters, was der Vermittler aufheben soll. Beendet Android die App,
+// ist der Vermittler weg; nach dem Neustart hat der Raum damit wieder alles, auch die laufende Partie.
 export class LanPool {
-  constructor({ link, will, onMessage, onStatus, deadMs = DEAD_MS }) {
+  constructor({ link, will, onMessage, onStatus, scope = '', keep = null, deadMs = DEAD_MS }) {
     this.deadMs = deadMs;
     this.link = link;
     this.will = will;
@@ -39,7 +44,13 @@ export class LanPool {
     this.off = false;
     this.tries = 0;
     this.server = null;
+    this.scope = scope;
+    this.keep = keep;
+    const old = keep && keep.get();
+    if (old && old.scope === scope && Array.isArray(old.mine)) { this.mine = new Map(old.mine); this.server = old.server; }
   }
+
+  remember() { if (this.keep && !this.off) this.keep.set({ scope: this.scope, server: this.server, mine: [...this.mine] }); }
 
   connect() {
     if (this.off) return;
@@ -75,13 +86,14 @@ export class LanPool {
     if (t[0] === 'H') { this.hello(topic); return; }
     if (cut < 0 || (t[0] !== 'P' && t[0] !== 'R')) return;
     const text = t.slice(cut + 1);
-    if (t[0] === 'R') this.mine.delete(topic); // jemand anderes hat es neu gesetzt
+    if (t[0] === 'R' && this.mine.has(topic) && this.mine.get(topic) !== text) { this.mine.delete(topic); this.remember(); } // jemand anderes hat es neu gesetzt
     if (text) this.onMessage(topic, text);
   }
 
   hello(server) {
     const fresh = server !== this.server;
     this.server = server;
+    if (fresh) this.remember();
     this.tries = 0;
     this.up = true;
     this.send('I' + this.id);
@@ -104,7 +116,7 @@ export class LanPool {
 
   publish(topic, text, retain = false) {
     if (this.off) return;
-    if (retain) { if (text) this.mine.set(topic, text); else this.mine.delete(topic); }
+    if (retain) { if (text) this.mine.set(topic, text); else this.mine.delete(topic); this.remember(); }
     const x = (retain ? 'R' : 'P') + topic + '\n' + text;
     if (this.up) { this.send(x); return; }
     // Aufzuhebendes geht beim ersten Verbinden über mine raus, danach muss es in die Warteschlange.

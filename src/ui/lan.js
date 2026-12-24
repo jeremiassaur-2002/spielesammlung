@@ -22,12 +22,16 @@ export function wifiText(ssid, pass) {
 export const lanUrl = (st, code, i = 0) => `http://${st.ips[i % st.ips.length]}:${st.port}/#${code}`;
 
 export class Lan {
-  constructor(w, onState) {
+  // store: { get(k), set(k, v) } auf diesem Gerät
+  constructor(w, store, onState) {
     this.w = w;
+    this.keep = { get: () => store.get('lan'), set: (x) => store.set('lan', x) };
     this.onState = onState;
     // Seite vom Handy des Spielleiters geladen: Dieses Gerät spielt immer ohne Internet mit.
     this.guest = !!w.document.querySelector('meta[name="zst-lan"]');
     this.app = w.ZstAndroid && w.ZstAndroid.lanStart ? w.ZstAndroid : null;
+    this.oldApp = !!w.ZstAndroid && !this.app; // Android-App von vor dem Spielen ohne Internet
+    this.busy = false; // Raum wird gerade geöffnet
     this.pick = 0; // welche der möglichen Adressen
     this.step = 1;
     this.bridge = { onText: () => {}, onDown: () => {}, up: () => this.state.up, lanJoin: () => this.app.lanJoin(), lanSend: (t) => this.app.lanSend(t) };
@@ -39,6 +43,7 @@ export class Lan {
       const was = this.state;
       this.state = cleanState(x);
       this.pick = 0;
+      this.busy = false;
       if (was.up) this.bridge.onDown(); // auch beim Neustart: Die alte Verbindung gibt es nicht mehr
       this.onState(this.state);
     };
@@ -46,11 +51,24 @@ export class Lan {
 
   makePool(o) {
     const { host } = this.w.location;
-    return new LanPool({ ...o, link: this.guest ? wsLink(`ws://${host}/lan`) : appLink(this.bridge) });
+    return new LanPool({ ...o, ...(this.guest ? { link: wsLink(`ws://${host}/lan`) } : { link: appLink(this.bridge), keep: this.keep }) });
   }
 
-  start(mode, version) { this.step = mode === 'hotspot' ? 1 : 2; this.app.lanStart(mode, version); }
-  stop() { if (this.app && this.state.up) { this.state = { ...this.state, up: false }; this.app.lanStop(); } }
+  start(mode, version) {
+    clearTimeout(this.closing);
+    this.busy = true;
+    this.step = mode === 'hotspot' ? 1 : 2;
+    this.app.lanStart(mode, version);
+  }
+
+  // Kurz warten: Die Abmeldung des Spielleiters soll die anderen noch erreichen.
+  stop(ms = 500) {
+    if (!this.app) return;
+    this.keep.set(null);
+    if (!this.state.up) return;
+    this.state = { ...this.state, up: false };
+    this.closing = setTimeout(() => this.app.lanStop(), ms);
+  }
 }
 
 export const LAN_ERRORS = {
@@ -65,27 +83,31 @@ export const LAN_ERRORS = {
   fassung: 'Die App hat gerade eine neue Fassung geladen. Lade sie neu, damit alle dieselbe haben.',
 };
 
-export function openHTML(st, again = false) {
-  return `<h3>Ohne Internet spielen</h3>${st.error ? `<p class="lan-err" role="alert">${esc(LAN_ERRORS[st.error] || LAN_ERRORS.server)}</p>` : `<p>Dein Handy öffnet einen Raum für alle, die bei dir sind. Die anderen brauchen nur ihre Kamera, auch auf dem iPhone. Sie müssen nichts installieren.</p>`}
+// code: Der Raum läuft schon und soll wieder aufgehen, sonst null.
+export function openHTML(st, code = null) {
+  const intro = st.error ? `<p class="lan-err" role="alert">${esc(LAN_ERRORS[st.error] || LAN_ERRORS.server)}</p>`
+    : code ? `<p>Dein Raum ${esc(code)} ist zu. Öffne ihn wieder, dann geht es weiter, wo ihr wart.</p>`
+      : '<p>Dein Handy öffnet einen Raum für alle, die bei dir sind. Die anderen brauchen nur ihre Kamera, auch auf dem iPhone. Sie müssen nichts installieren.</p>';
+  return `<h3>Ohne Internet spielen</h3>${intro}
     <div class="lan-pick">${st.error === 'fassung' ? '<button type="button" class="btn" data-lan="reload">Neu laden</button>' : `
       ${st.hotspot ? '<button type="button" class="btn" data-lan="hotspot">Hotspot öffnen</button><p class="hint">Dein Handy macht ein eigenes WLAN auf. Es verbraucht kein Datenvolumen.</p>' : ''}
-      <button type="button" class="btn ${st.hotspot ? 'second' : ''}" data-lan="wlan">Schon im selben WLAN</button><p class="hint">Alle sind im gleichen WLAN, oder du hast deinen Hotspot selbst eingeschaltet.</p>`}</div>
-    <button type="button" class="linkbtn" data-close>${again ? 'Später' : 'Abbrechen'}</button>`;
+      <button type="button" class="btn ${st.hotspot ? 'ghost' : ''}" data-lan="wlan">Schon im selben WLAN</button><p class="hint">Alle sind im gleichen WLAN, oder du hast deinen Hotspot selbst eingeschaltet.</p>`}</div>
+    ${code ? '<button type="button" class="linkbtn" data-lan="leave">Raum schließen</button>' : '<button type="button" class="linkbtn" data-close>Abbrechen</button>'}`;
 }
 export const waitHTML = (mode) => `<h3>Ohne Internet spielen</h3><p>${mode === 'hotspot' ? 'Der Hotspot wird geöffnet. Fragt Android nach einer Erlaubnis, stimme bitte zu.' : 'Der Raum wird geöffnet.'}</p>`;
 
-export function helpHTML({ apk }) {
-  return `<h3>Ohne Internet spielen</h3><p>Das geht, wenn ihr beieinander seid und einer von euch die Android-App hat.</p>
-    <ol class="lan-list"><li>Er öffnet in der Android-App ein Spiel und tippt dort auf „Ohne Internet spielen“.</li><li>Ihr anderen scannt mit der Kamera zwei Codes von seinem Bildschirm: erst das WLAN, dann das Spiel. Das geht auch mit dem iPhone.</li></ol>
-    <p class="hint">Ein iPhone kann mitspielen, aber den Raum nicht öffnen: Apple erlaubt das Webseiten nicht.</p>
+export function helpHTML({ apk, old }) {
+  return `<h3>Ohne Internet spielen</h3>${old ? '<p>Deine Android-App ist noch die alte Fassung. Lade sie einmal neu, dann kannst du einen Raum ohne Internet öffnen.</p>'
+    : `<p>Das geht, wenn ihr beieinander seid und einer von euch die Android-App hat.</p>
+    <ol class="lan-list"><li>Wer die App hat, öffnet darin ein Spiel und tippt auf „Ohne Internet spielen“.</li><li>Die anderen scannen mit der Kamera zwei Codes von diesem Handy: erst das WLAN, dann das Spiel. Das geht auch mit dem iPhone.</li></ol>
+    <p class="hint">Ein iPhone kann mitspielen, aber den Raum nicht öffnen: Apple erlaubt das Webseiten nicht.</p>`}
     ${apk ? '<a class="btn" href="zauberstich.apk" download>Android-App laden</a>' : ''}<button type="button" class="${apk ? 'linkbtn' : 'btn'}" data-close>Schließen</button>`;
 }
 
 // QR-Code als Zeichnung, schwarz auf weiß mit dem Rand, den Kameras brauchen.
 export async function qrSVG(text) {
-  const { qrcode, stringToBytes } = await import('../../vendor/qrcode.min.js');
+  const { qrcode } = await import('../../vendor/qrcode.min.js');
   qrcode.stringToBytes = (s) => [...new TextEncoder().encode(s)];
-  void stringToBytes;
   const q = qrcode(0, 'M');
   q.addData(text);
   q.make();
@@ -93,6 +115,18 @@ export async function qrSVG(text) {
   let d = '';
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x + 4} ${y + 4}h1v1h-1z`;
   return `<svg viewBox="0 0 ${n + 8} ${n + 8}" shape-rendering="crispEdges" role="img" aria-label="QR-Code"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+
+// Mitspieler ohne Verbindung: in jedem Spiel oben sagen, woran es liegt. up(): verbunden, oder gerade in keinem Raum.
+export function watchLink(w, up, afterMs = 4000) {
+  const el = w.document.createElement('div');
+  el.className = 'lan-lost';
+  el.setAttribute('role', 'status');
+  el.hidden = true;
+  el.textContent = 'Keine Verbindung zum Handy des Spielleiters. Bist du noch in seinem WLAN?';
+  w.document.body.appendChild(el);
+  let last = Date.now();
+  return w.setInterval(() => { if (up()) last = Date.now(); el.hidden = Date.now() - last < afterMs; }, 500);
 }
 
 // Kasten im Warteraum des Spielleiters: ein Code nach dem anderen, damit die Kamera nicht den falschen nimmt.

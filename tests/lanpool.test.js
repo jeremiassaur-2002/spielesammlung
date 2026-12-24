@@ -56,6 +56,30 @@ test('LanPool: verbindet neu; nur ein neu gestarteter Vermittler bekommt das Eig
   p.close();
 });
 
+test('LanPool: der Spielleiter bringt nach einem Neustart der App alles wieder mit', () => {
+  let box = null;
+  const keep = { get: () => (box ? JSON.parse(box) : null), set: (x) => { box = JSON.stringify(x); } };
+  const start = (o = {}) => { const l = fakeLink(); const p = new LanPool({ link: l.link, onMessage() {}, scope: 'r', keep, ...o }); p.connect(); return { l, p }; };
+  const a = start();
+  a.l.open.text('Heins');
+  a.p.publish('r/start', 'Partie', true); a.p.publish('r/cfg', 'alt', true); a.p.publish('r/hb', 'da');
+  a.l.open.text('Rr/cfg\nvon jemand anderem');
+  a.p.close();
+  a.p.publish('r/spaet', 'zählt nicht mehr', true);
+  // Seite neu geladen, Vermittler läuft noch: nichts noch einmal schicken.
+  const b = start(); b.l.open.text('Heins');
+  assert.deepEqual(b.l.sent, ['I' + b.p.id]);
+  b.p.close();
+  // App neu gestartet: Der Vermittler ist leer.
+  const c = start(); c.l.open.text('Hzwei');
+  assert.deepEqual(c.l.sent, ['I' + c.p.id, 'Rr/start\nPartie']);
+  c.p.close();
+  // Ein anderer Raum bekommt nichts davon.
+  const d = start({ scope: 'x' }); d.l.open.text('Hdrei');
+  assert.deepEqual(d.l.sent, ['I' + d.p.id]);
+  d.p.close();
+});
+
 test('LanPool: stumme Verbindung gilt als tot', async () => {
   const l = fakeLink();
   const p = new LanPool({ link: l.link, onMessage() {}, deadMs: 100 });
