@@ -8,10 +8,10 @@ import { askRoll, throwDice, dieSVG } from '../ui/dice.js';
 import { sfx, soundOn, setSound } from '../ui/sound.js';
 
 const ICON = '<svg viewBox="0 0 22 22" aria-hidden="true"><path d="M3 5.500h16M3 11h16M3 16.500h16" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/></svg>';
-const CLOSE = '<button type="button" class="wb" data-ui="close">Schließen</button>';
+const CLOSE = '<div class="eb"><button type="button" class="wb" data-ui="close">Schließen</button></div>';
 const PARTS = ['sub', 'warn', 'chips', 'field', 'dice', 'say', 'go', 'camp', 'time', 'end', 'lay'];
 const LEVEL = { leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer' };
-const REST_MS = 1200; // Wer noch vom letzten Wurf her schüttelt, löst nicht gleich den nächsten aus.
+const REST_MS = 1000; // So lange muss das Handy nach einem Wurf ruhig sein, bevor Schütteln wieder zählt.
 const die = (n) => `<i>${dieSVG(n, { bg: '#fff', ink: '#1b1b1b' })}</i>`;
 
 export class Table {
@@ -126,6 +126,7 @@ export class Table {
     if (this.dead) return;
     const v = this.now;
     this.el.classList.toggle('mine', this.mine && v.phase !== 'end');
+    this.el.classList.toggle('touch', v.cfg.roll !== 'knopf' && navigator.maxTouchPoints > 0);
     this.set('sub', `${WORDS[v.cfg.peaks]} Gipfel gewinnen`);
     this.renderWarn();
     this.renderChips();
@@ -258,7 +259,10 @@ export class Table {
         this.ask = null;
         const t = performance.now();
         const shaken = t - this.tapped > 100;
-        if (shaken && (!this.layEl.hidden || (!first && t < this.rest))) this.renderActs(); else this.go('roll');
+        // Wer nach dem letzten Wurf einfach weiterschüttelt, riskiert damit nicht gleich den nächsten.
+        const early = !first && t < this.rest;
+        if (early) this.rest = t + REST_MS;
+        if (shaken && (early || !this.layEl.hidden)) this.renderActs(); else this.go('roll');
       },
     });
     this.ask = { key, stop: a.stop };

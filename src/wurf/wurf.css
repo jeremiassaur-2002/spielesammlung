@@ -85,11 +85,12 @@
 .g-wurf .say p { margin: 0; line-height: 1.2; font-variant-numeric: lining-nums; }
 .g-wurf .say .big { font-size: 20px; font-weight: 800; text-wrap: balance; }
 .g-wurf .say .small { min-height: 1.2em; font-size: 16px; color: var(--soft); }
-.g-wurf .acts { grid-area: acts; position: relative; display: flex; align-items: flex-end; gap: 8px; min-height: 52px; }
-.g-wurf .go { flex: 1 1 0; min-width: 0; gap: 4px; }
+.g-wurf .acts { grid-area: acts; position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; gap: 8px; min-height: 52px; }
+/* Platz für den Hinweis zum Schütteln, damit der Berg nicht springt, wenn man drankommt. */
+@media (orientation: portrait) { .g-wurf .touch .acts { min-height: 96px; } }
+.g-wurf .go { gap: 4px; }
 .g-wurf .go:empty { display: none; }
 .g-wurf .wt .wb, .g-wurf .wt .roll-btn { min-height: 52px; width: 100%; max-width: none; padding: 4px 10px; border: 2px solid var(--gold); border-radius: 14px; background: var(--gold); color: var(--deep); font-size: 18px; line-height: 1.1; font-weight: 800; }
-.g-wurf .wt .camp { flex: 1 1 0; min-width: 0; }
 .g-wurf .wt .wb.line, .g-wurf .wt .line .roll-btn { background: var(--bg); color: #fff; border-color: #ffb3a3; }
 .g-wurf .wt .wb:disabled, .g-wurf .wt .roll-btn:disabled { opacity: .45; }
 .g-wurf .roll-hint { min-height: 34px; font-size: 16px; line-height: 1.1; gap: 6px; }
@@ -148,6 +149,7 @@
 @media (orientation: landscape) and (max-height: 430px) {
   .g-wurf .sh, .g-wurf .ec { max-width: 560px; }
   .g-wurf .ef { display: none; }
+  .g-wurf .mn { grid-template-columns: 1fr 1fr; }
   .g-wurf .eb { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: center; }
   .g-wurf .chips { margin-top: 6px; }
   .g-wurf .wt .who { min-height: 30px; font-size: 16px; }
@@ -155,6 +157,8 @@
   .g-wurf .say { min-height: 46px; padding: 3px; }
   .g-wurf .say .big { font-size: 18px; }
   .g-wurf .wt .wb, .g-wurf .wt .roll-btn { min-height: 46px; }
+  .g-wurf .roll-hint:not(:only-child) { display: none; }
+  .g-wurf .go.roll-ask { flex-direction: row; }
 }
 @media (prefers-reduced-motion: reduce) {
   .g-wurf .kl, .g-wurf .kl.falls { transition: none; }
