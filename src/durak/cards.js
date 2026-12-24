@@ -1,4 +1,6 @@
 // Durak: die Karten. Eine Karte ist eine Zahl von 0 bis 51: Farbe * 13 + (Wert − 2). Bube 11, Dame 12, König 13, Ass 14.
+import { RANKS, rankName as named, cardName as fullName } from '../deck.js';
+
 export const SUITS = ['c', 's', 'h', 'd'];
 export const SUIT_NAMES = { c: 'Kreuz', s: 'Pik', h: 'Herz', d: 'Karo' };
 export const DECKS = [24, 36, 52];
@@ -22,8 +24,9 @@ export function beats(b, a, trump) {
   return sb === sa ? b > a : sb === trump;
 }
 
-const RANK_NAMES = { 11: 'Bube', 12: 'Dame', 13: 'König', 14: 'Ass' };
-const RANK_SHORT = { 11: 'B', 12: 'D', 13: 'K', 14: 'A' };
-export const rankName = (r) => RANK_NAMES[r] || String(r);
-export const rankShort = (id) => RANK_SHORT[rankOf(id)] || String(rankOf(id));
-export const cardName = (id) => `${SUIT_NAMES[suitOf(id)]}-${rankName(rankOf(id))}`;
+// Schreibweise der gemeinsamen Karten (src/deck.js): 'h10', 'rB', 'kA'.
+const SHORT = { c: 'k', s: 'p', h: 'h', d: 'r' };
+export const cardKey = (id) => SHORT[suitOf(id)] + RANKS[rankOf(id) - 2];
+export const cardId = (key) => cardOf(SUITS.find((s) => SHORT[s] === key[0]), RANKS.indexOf(key.slice(1)) + 2);
+export const rankName = (r) => named(RANKS[r - 2]);
+export const cardName = (id) => fullName(cardKey(id));

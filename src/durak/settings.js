@@ -1,7 +1,7 @@
 // Durak: Einstellungen im Warteraum (nutzt die Formular-Klassen der App).
-import { DECKS, STARTS, UNTIL, TIMERS, STAND_INS, normalize, problems, chips } from './config.js';
+import { DECKS } from './cards.js';
+import { STARTS, UNTIL, TIMERS, normalize, problems, chips } from './config.js';
 
-const LEVEL = { leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer' };
 const DECK = { 24: 'Kleines Deck, von der Neun an', 36: 'Üblich, von der Sechs an', 52: 'Großes Deck, von der Zwei an' };
 const START = {
   links: ['Links vom Durak', 'Der Durak gibt, der Nächste greift an.'],
@@ -21,8 +21,7 @@ export function formHTML(c) {
 <section><h4>Regeln</h4><div class="opts">${Object.keys(RULES).map((k) => btn('rule', k, c[k], `${RULES[k][0]}: ${c[k] ? 'an' : 'aus'}`, RULES[k][1])).join('')}</div></section>
 <section><h4>Wer beginnt die nächste Runde?</h4><div class="seg three">${STARTS.map((k) => btn('start', k, c.start === k, ...START[k])).join('')}</div></section>
 <section><h4>Dauer</h4><div class="seg three">${UNTIL.map((n) => btn('until', n, c.until === n, n ? `${n}-mal Durak` : 'Offen', n ? 'Dann ist die Partie vorbei.' : 'Ihr spielt, so lange ihr wollt.')).join('')}</div></section>
-<section><h4>Zugzeit</h4><div class="seg four">${TIMERS.map((t) => btn('timer', t, c.timer === t, t ? t + ' s' : 'Aus')).join('')}</div></section>
-<section><h4>Vertretung</h4><div class="seg three">${STAND_INS.map((l) => btn('standIn', l, c.standIn === l, LEVEL[l])).join('')}</div><p class="hint">So spielt der Computer für jemanden, der die Verbindung verliert oder dessen Zugzeit abläuft.</p></section>
+<section><h4>Zugzeit</h4><div class="seg four">${TIMERS.map((t) => btn('timer', t, c.timer === t, t ? t + ' s' : 'Aus')).join('')}</div><p class="hint">Ist die Zeit um, spielt der Computer diesen einen Zug.</p></section>
 </div>`;
 }
 

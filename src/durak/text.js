@@ -64,3 +64,34 @@ ${li('Werden die letzten Spieler gleichzeitig fertig, ist es unentschieden.')}
 ${cfg.until ? li(`Die Partie ist vorbei, sobald jemand ${cfg.until}-mal Durak war.`) : ''}
 </ul>`;
 }
+
+// Was gerade zu tun ist: große Zeile und kleine Zeile. on: die offene Karte, um die es gerade geht.
+export function taskText(v, on = null) {
+  const nm = (i) => v.players[i].name;
+  const L = v.legal || {};
+  const T = (big, small = '') => ({ big, small });
+  if (v.stage === 'end') return T(endText(v, v.result && v.result.durak));
+  const mine = v.me !== null;
+  if (mine && v.players[v.me].out) return T('Du bist alle Karten los!', 'Die anderen spielen noch aus, wer der Durak ist.');
+  const def = v.def === v.me; const att = v.att === v.me;
+  if (v.stage === 'lead') {
+    if (att) return T(`Greif ${nm(v.def)} an!`, 'Eine Karte, oder mehrere mit gleichem Wert.');
+    return T(`${nm(v.att)} ist dran.`, `Greift gleich ${def ? 'dich' : nm(v.def)} an.`);
+  }
+  if (v.stage === 'beat') {
+    const open = v.table.filter((p) => p.d === null).map((p) => p.a);
+    if (!def) return T(`${nm(v.def)} verteidigt sich.`, L.lay && L.lay.length ? 'Du kannst schon nachlegen.' : '');
+    const a = open.includes(on) ? on : open[0];
+    const shift = L.shift && L.shift.length ? ' Oder schieb mit gleichem Wert weiter.' : '';
+    const big = `Schlag ${theCard(a)}!`;
+    if (!L.beat || !L.beat[a] || !L.beat[a].length) return T(big, shift ? 'Keine Karte passt.' + shift : 'Keine Karte passt, du musst aufnehmen.');
+    const s = suitOf(a);
+    return T(big, `Höheres ${SUIT_NAMES[s]}${s === v.trump ? '' : ' oder ' + SUIT_NAMES[v.trump]}.${shift || (open.length > 1 ? ` ${open.length} sind offen.` : '')}`);
+  }
+  const more = v.taking ? `Gibst du ${nm(v.def)} noch etwas mit?` : 'Willst du nachlegen?';
+  const calm = v.taking ? `${def ? 'Du nimmst' : nm(v.def) + ' nimmt'} auf.` : `${def ? 'Du hast' : nm(v.def) + ' hat'} alles geschlagen.`;
+  if (!def && L.act && L.lay.length) return T(more, 'Nur Werte, die schon auf dem Tisch liegen.');
+  if (!def && mine && v.done) return T('Du bist fertig.', v.cfg.others ? 'Vielleicht legt noch jemand nach.' : '');
+  if (def) return T(calm, v.taking ? 'Vielleicht bekommst du noch etwas dazu.' : 'Vielleicht legt noch jemand nach.');
+  return T(calm, L.act ? 'Du kannst nichts nachlegen.' : '');
+}

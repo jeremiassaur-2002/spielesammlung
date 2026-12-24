@@ -6,8 +6,9 @@
 import { chachaRng, shuffle, randInt } from '../rng.js';
 import { deckIds, suitOf, rankOf, beats, cardOf, lowRank } from './cards.js';
 import { normalize, handSize } from './config.js';
+import { RuleError } from '../partie.js';
 
-export class RuleError extends Error {}
+export { RuleError };
 const fail = (text) => { throw new RuleError(text); };
 const MAX_ATTACK = 6;
 const KEEP_EVENTS = 60;

@@ -6,9 +6,8 @@ export const MAX_PLAYERS = 6;
 export const STARTS = ['links', 'durak', 'trumpf'];
 export const UNTIL = [0, 3, 5];
 export const TIMERS = [0, 15, 30, 60];
-export const STAND_INS = ['leicht', 'mittel', 'schwer'];
 
-export const DEFAULTS = { deck: 36, shift: false, others: true, swap: false, start: 'links', until: 0, timer: 0, standIn: 'mittel' };
+export const DEFAULTS = { deck: 36, shift: false, others: true, swap: false, start: 'links', until: 0, timer: 0 };
 
 const one = (list, x, d) => (list.includes(x) ? x : d);
 const flag = (x, d) => (typeof x === 'boolean' ? x : d);
@@ -23,7 +22,6 @@ export function normalize(raw) {
     start: one(STARTS, r.start, DEFAULTS.start),
     until: one(UNTIL, r.until, DEFAULTS.until),
     timer: one(TIMERS, r.timer, DEFAULTS.timer),
-    standIn: one(STAND_INS, r.standIn, DEFAULTS.standIn),
   };
 }
 
