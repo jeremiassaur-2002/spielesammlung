@@ -74,7 +74,7 @@ ask.stop();                          // wenn man nicht mehr dran ist
 await throwDice(el, [3, 5]);         // rollt und bleibt auf dem Ergebnis liegen; --die: Größe
 ```
 
-`askRoll` kümmert sich um die Erlaubnis auf dem iPhone und zeigt den Knopf immer dort, wo es keinen Sensor gibt. Farben über
+`askRoll` hört erst zu, fragt nur bei Bedarf nach der Erlaubnis (iPhone) und zeigt den Knopf immer dort, wo es keinen Sensor gibt. Farben über
 `--roll-bg`, `--roll-ink`. `askRoll` nur einmal je Wurf aufrufen, nicht bei jedem Zeichnen neu.
 
 ## Spieltisch und Karten (`src/ui/tisch.js`, `src/ui/karten.js`, `src/deck.js`)
