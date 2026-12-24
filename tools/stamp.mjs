@@ -24,6 +24,15 @@ export function stampHtml(html, files, v) {
   return out;
 }
 
+// Nach einem Merge streiten sich in index.html meist nur die Stempel. Solche Stellen löst der neue Stempel auf, alles andere nicht.
+export function settle(html) {
+  const bare = (t) => t.replace(/\?v=[\w-]+/g, '').replace(/'sha256-[^']*'/g, '').replace(/^\s*"\.\/src\/[^"]*": "[^"]*",?$\n?/gm, '');
+  return html.replace(/^<{7} .*\n([\s\S]*?)^={7}\n([\s\S]*?)^>{7} .*\n/gm, (all, a, b) => {
+    if (bare(a) !== bare(b)) throw new Error('Merge-Konflikt in index.html, der nicht nur den Stempel betrifft:\n' + all);
+    return a;
+  });
+}
+
 // files.txt für die Android-App: erste Zeile die Version, dann je Datei Prüfsumme und Pfad. Daraus baut sie ihre eigene Kopie
 // und aktualisiert sie, sobald Netz da ist (AppFiles.java). Die Namensdatei wird auch ohne neuen Stempel geändert, deshalb
 // steht bei ihr „frei“ statt einer Prüfsumme.
@@ -60,7 +69,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const manifest = join(root, 'manifest.webmanifest');
   const m = JSON.parse(readFileSync(manifest, 'utf8'));
   if (m.name !== app) writeFileSync(manifest, readFileSync(manifest, 'utf8').replace(/("(?:short_)?name": )"[^"]*"/g, (_, k) => k + JSON.stringify(app)));
-  writeFileSync(file, stampHtml(nameHtml(readFileSync(file, 'utf8'), app), files, v));
+  writeFileSync(file, stampHtml(nameHtml(settle(readFileSync(file, 'utf8')), app), files, v));
   const all = ['index.html', 'styles.css', 'manifest.webmanifest'];
   for (const d of ['src', 'vendor', 'icons', 'fonts']) if (existsSync(join(root, d))) all.push(...listJs(join(root, d), '').map((p) => relative(root, p).split('\\').join('/')));
   const bad = all.filter((p) => !/^[A-Za-z0-9_-][A-Za-z0-9._-]*(\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$/.test(p));

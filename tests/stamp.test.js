@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stampHtml, fileList } from '../tools/stamp.mjs';
+import { readFileSync } from 'node:fs';
+import { stampHtml, fileList, settle } from '../tools/stamp.mjs';
 
 const HTML = `<!DOCTYPE html><html><head>
 <link rel="stylesheet" href="styles.css?v=1">
@@ -34,4 +35,20 @@ test('stampHtml ist idempotent', () => {
 test('fileList: Version zuerst, dann Prüfsumme und Pfad, sortiert', () => {
   assert.equal(fileList('v1', [{ path: 'src/b.js', data: 'b' }, { path: 'index.html', data: 'a' }]),
     'v v1\nca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb index.html\n3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d src/b.js\n');
+});
+
+test('settle: löst nach einem Merge nur Stempel-Konflikte auf', () => {
+  const hunk = (a, b) => `<p>vor</p>\n<<<<<<< HEAD\n${a}\n=======\n${b}\n>>>>>>> origin/zweig\n<p>nach</p>\n`;
+  assert.equal(settle(hunk('<link href="styles.css?v=aaa">', '<link href="styles.css?v=bbb">')), '<p>vor</p>\n<link href="styles.css?v=aaa">\n<p>nach</p>\n');
+  const map = settle(hunk('  "./src/a.js": "./src/a.js?v=1",\n  "./src/b.js": "./src/b.js?v=1",', '  "./src/a.js": "./src/a.js?v=2",'));
+  assert.ok(!/[<>=]{7}/.test(map));
+  assert.throws(() => settle(hunk('<button id="offBtn">', '<button id="neuBtn">')), /nicht nur den Stempel/);
+});
+
+test('index.html hat jeden Knopf, an den app.js sich beim Laden hängt', () => {
+  const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+  const html = read('index.html');
+  const ids = [...read('src/ui/app.js').matchAll(/^\$\('#([\w-]+)'\)\./gm)].map((m) => m[1]);
+  assert.ok(ids.length > 10);
+  assert.deepEqual(ids.filter((id) => !html.includes(`id="${id}"`)), []);
 });

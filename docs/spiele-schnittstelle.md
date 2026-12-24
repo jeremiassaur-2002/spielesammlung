@@ -157,5 +157,6 @@ weniger. Prüfen mit `S=<Ordner> GAME=<Kennung> node tools/lan-browser.mjs`: Jed
 
 ## Ausliefern
 
-`node tools/stamp.mjs` nach jeder Änderung an `src/` oder `styles.css`. Es schreibt auch `files.txt`; bei einem Merge-Konflikt
-darin oder in `index.html` einfach neu stempeln. Testfassung ohne Netz: `node tools/solo.mjs <Ordner>`.
+`node tools/stamp.mjs` nach jeder Änderung an `src/` oder `styles.css`. Es schreibt auch `files.txt`. Bei einem Merge-Konflikt
+in `index.html` oder `files.txt` nichts von Hand auflösen und keine Seite ganz übernehmen, sondern neu stempeln: Das löst
+Stempel-Konflikte auf und meldet echte. Testfassung ohne Netz: `node tools/solo.mjs <Ordner>`.
