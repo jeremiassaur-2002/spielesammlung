@@ -91,8 +91,10 @@ export class Sheet {
   renderMarks(first) {
     const { v, pend, size } = this;
     const cells = pend ? v.cells.map((c, i) => (i === pend.i ? v.me : c)) : v.cells;
-    // Neue Runde: Das alte Blatt verschwindet.
-    if ([...this.marks].some(([i, m]) => cells[i] !== m.seat)) this.wipe();
+    // Neue Runde: Das alte Blatt verschwindet. Wurde nur der eigene Zug abgelehnt, geht nur dieses Zeichen weg.
+    const gone = [...this.marks].filter(([i, m]) => cells[i] !== m.seat);
+    if (gone.length === 1 && this.round === v.round) { gone[0][1].el.remove(); this.marks.delete(gone[0][0]); } else if (gone.length) this.wipe();
+    this.round = v.round;
     const add = cells.flatMap((c, i) => (c !== null && !this.marks.has(i) ? [i] : []));
     const live = !first && add.length === 1;
     for (const i of add) {
@@ -102,14 +104,18 @@ export class Sheet {
       if (live) this.draw(el);
     }
     const fields = v.fields || [];
-    fields.forEach((f, i) => {
-      if ((f !== 0 && f !== 1) || this.bigs.has(i)) return;
+    const won = fields.flatMap((f, i) => ((f === 0 || f === 1) && !this.bigs.has(i) ? [i] : []));
+    for (const i of won) {
+      const f = fields[i];
       this.bd.querySelector('.bigs').insertAdjacentHTML('beforeend', bigMark(i, f));
       const el = this.bd.querySelector('.bigs').lastElementChild;
       this.bigs.set(i, el);
-      if (live) this.draw(el, 260);
-    });
-    if (live && v.phase === 'end' && !calm()) { this.hold = Date.now() + (v.fields ? 900 : 520); this.later(this.hold - Date.now() + 5, () => this.render()); }
+      if (!first && won.length === 1) this.draw(el, live ? 260 : 0);
+    }
+    // Das Ergebnis steht erst da, wenn das letzte Zeichen gemalt ist.
+    const over = v.phase === 'end' && this.phase === 'play';
+    this.phase = v.phase;
+    if (over && !calm()) { this.hold = Date.now() + (v.fields ? 900 : 520); this.later(this.hold - Date.now() + 5, () => this.render()); }
     const end = v.phase === 'end' && Date.now() >= this.hold;
     const line = new Set(end ? v.line : []);
     for (const [i, m] of this.marks) {

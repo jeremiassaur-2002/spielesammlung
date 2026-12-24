@@ -29,7 +29,7 @@
 .g-tictactoe .tt .nt button:focus-visible { outline-color: #fff; }
 
 /* Namen und Strichlisten */
-.g-tictactoe .ps { grid-area: names; display: flex; gap: 20px; padding: 16px 10px 0; }
+.g-tictactoe .ps { grid-area: names; width: 100%; max-width: 620px; justify-self: center; display: flex; gap: 20px; padding: 16px 10px 0; }
 .g-tictactoe .tt .pl { position: relative; flex: 1 1 0; min-width: 0; height: 84px; padding: 0 4px; border: 0; background: none; text-align: left; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; }
 .g-tictactoe .tt .pl.p0 { color: var(--p0); }
 .g-tictactoe .tt .pl.p1 { color: var(--p1); }
