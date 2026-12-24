@@ -1,11 +1,14 @@
 // Durak: Einstellungen im Warteraum (nutzt die Formular-Klassen der App).
 import { DECKS } from './cards.js';
-import { STARTS, UNTIL, TIMERS, normalize, problems, chips } from './config.js';
+import { STARTS, UNTIL, TIMERS, FOOL, normalize, problems, chips } from './config.js';
+import { esc } from './text.js';
+
+const F = esc(FOOL);
 
 const DECK = { 24: 'Kleines Deck, von der Neun an', 36: 'Üblich, von der Sechs an', 52: 'Großes Deck, von der Zwei an' };
 const START = {
-  links: ['Links vom Durak', 'Der Durak gibt, der Nächste greift an.'],
-  durak: ['Gegen den Durak', 'Der Durak wird zuerst angegriffen.'],
+  links: [`Links vom ${F}`, `Der ${F} gibt, der Nächste greift an.`],
+  durak: [`Gegen den ${F}`, `Der ${F} wird zuerst angegriffen.`],
   trumpf: ['Niedrigster Trumpf', 'Jede Runde beginnt wie die erste.'],
 };
 const RULES = {
@@ -20,7 +23,7 @@ export function formHTML(c) {
 <section><h4>Deck</h4><div class="seg three">${DECKS.map((d) => btn('deck', d, c.deck === d, `${d} Karten`, DECK[d])).join('')}</div>${c.deck === 24 ? '<p class="hint">Bei fünf oder sechs Spielern bekommt jeder vier Karten statt sechs.</p>' : ''}</section>
 <section><h4>Regeln</h4><div class="opts">${Object.keys(RULES).map((k) => btn('rule', k, c[k], `${RULES[k][0]}: ${c[k] ? 'an' : 'aus'}`, RULES[k][1])).join('')}</div></section>
 <section><h4>Wer beginnt die nächste Runde?</h4><div class="seg three">${STARTS.map((k) => btn('start', k, c.start === k, ...START[k])).join('')}</div></section>
-<section><h4>Dauer</h4><div class="seg three">${UNTIL.map((n) => btn('until', n, c.until === n, n ? `${n}-mal Durak` : 'Offen', n ? 'Dann ist die Partie vorbei.' : 'Ihr spielt, so lange ihr wollt.')).join('')}</div></section>
+<section><h4>Dauer</h4><div class="seg three">${UNTIL.map((n) => btn('until', n, c.until === n, n ? `${n}-mal ${F}` : 'Offen', n ? 'Dann ist die Partie vorbei.' : 'Ihr spielt, so lange ihr wollt.')).join('')}</div></section>
 <section><h4>Zugzeit</h4><div class="seg four">${TIMERS.map((t) => btn('timer', t, c.timer === t, t ? t + ' s' : 'Aus')).join('')}</div><p class="hint">Ist die Zeit um, spielt der Computer diesen einen Zug.</p></section>
 </div>`;
 }

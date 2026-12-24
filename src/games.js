@@ -18,7 +18,7 @@ const LIST = [
   game('laender', 'plan', 'Gebiete besetzen und die Nachbarn angreifen', 2, 6, { ready: false }),
   game('poker', 'karten', 'Setzen, bluffen, aussteigen', 2, 8, { ready: false }),
   game('skat', 'karten', 'Reizen, drücken, stechen', 3, 16, { seats: 3, ready: false }),
-  game('durak', 'karten', 'Angreifen, schlagen, nicht der Dumme sein', 2, 6, { ready: false }),
+  game('durak', 'karten', 'Angreifen, schlagen, nicht der Dumme sein', 2, 6, { ready: true }),
   game('schummler', 'karten', 'Verdeckt ablegen und dabei lügen', 3, 8, { ready: false }),
   game('doppelkopf', 'karten', 'Finde heraus, wer dein Partner ist', 4, 16, { seats: 4, ready: false }),
   game('arschloch', 'karten', 'Karten loswerden und König werden', 3, 8, { ready: false }),

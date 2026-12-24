@@ -1,7 +1,10 @@
 // Durak: Texte am Tisch und die Regeln in einfachen Worten.
+import { nameOf } from '../names.js';
+import { FOOL } from './config.js';
 import { cardName, SUIT_NAMES, rankOf, rankName, suitOf, isCard } from './cards.js';
 
 export const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const FOOL_HTML = esc(FOOL);
 export const cards = (n) => (n === 1 ? '1 Karte' : `${n} Karten`);
 // „die Herz-Acht“, „den Karo-Buben“, „das Pik-Ass“
 export function theCard(id) {
@@ -36,16 +39,16 @@ export function eventText(e, v) {
   }
 }
 export function endText(v, durak) {
-  if (durak === null || durak === undefined) return 'Unentschieden, niemand ist der Durak.';
-  return durak === v.me ? 'Du bist der Durak!' : `${v.players[durak].name} ist der Durak!`;
+  if (durak === null || durak === undefined) return `Unentschieden, niemand ist der ${FOOL}.`;
+  return durak === v.me ? `Du bist der ${FOOL}!` : `${v.players[durak].name} ist der ${FOOL}!`;
 }
 
 export function rulesHTML(cfg, size) {
   const li = (x) => `<li>${x}</li>`;
   const low = { 24: 'Neun', 36: 'Sechs', 52: 'Zwei' }[cfg.deck];
-  const begin = { links: 'Danach beginnt immer der Spieler links vom letzten Durak.', durak: 'Danach wird immer der letzte Durak zuerst angegriffen.', trumpf: 'So beginnt auch jede weitere Runde.' }[cfg.start];
-  return `<h3>So geht Durak</h3>
-<p>Werde deine Karten los. Wer am Ende als Einziger noch welche hat, ist der Durak, also der Dumme.</p>
+  const begin = { links: `Danach beginnt immer der Spieler links vom letzten ${FOOL_HTML}.`, durak: `Danach wird immer der letzte ${FOOL_HTML} zuerst angegriffen.`, trumpf: 'So beginnt auch jede weitere Runde.' }[cfg.start];
+  return `<h3>So geht ${esc(nameOf('durak'))}</h3>
+<p>Werde deine Karten los. Wer am Ende als Einziger noch welche hat, ist der ${FOOL_HTML}, also der Dumme.</p>
 <h4>Angreifen und schlagen</h4><ul>
 ${li('Wer angreift, legt seinem linken Nachbarn eine Karte hin, auf Wunsch auch mehrere mit gleichem Wert.')}
 ${li('Der Nachbar schlägt jede Karte einzeln: mit einer höheren in derselben Farbe oder mit Trumpf. Trumpf schlägt nur ein höherer Trumpf.')}
@@ -61,7 +64,7 @@ ${li(`Ihr spielt mit ${cfg.deck} Karten, von der ${low} bis zum Ass. Die offene 
 ${cfg.swap ? li(`<b>Tauschen:</b> Wer die Trumpf-${low} gezogen hat, darf sie gegen den offenen Trumpf tauschen, solange der Stapel noch liegt.`) : ''}
 ${li(`In der ersten Runde beginnt, wer den niedrigsten Trumpf hat. ${begin}`)}
 ${li('Werden die letzten Spieler gleichzeitig fertig, ist es unentschieden.')}
-${cfg.until ? li(`Die Partie ist vorbei, sobald jemand ${cfg.until}-mal Durak war.`) : ''}
+${cfg.until ? li(`Die Partie ist vorbei, sobald jemand ${cfg.until}-mal ${FOOL_HTML} war.`) : ''}
 </ul>`;
 }
 
@@ -72,7 +75,7 @@ export function taskText(v, on = null) {
   const T = (big, small = '') => ({ big, small });
   if (v.stage === 'end') return T(endText(v, v.result && v.result.durak));
   const mine = v.me !== null;
-  if (mine && v.players[v.me].out) return T('Du bist alle Karten los!', 'Die anderen spielen noch aus, wer der Durak ist.');
+  if (mine && v.players[v.me].out) return T('Du bist alle Karten los!', `Die anderen spielen noch aus, wer der ${FOOL} ist.`);
   const def = v.def === v.me; const att = v.att === v.me;
   if (v.stage === 'lead') {
     if (att) return T(`Greif ${nm(v.def)} an!`, 'Eine Karte, oder mehrere mit gleichem Wert.');
@@ -82,7 +85,7 @@ export function taskText(v, on = null) {
     const open = v.table.filter((p) => p.d === null).map((p) => p.a);
     if (!def) return T(`${nm(v.def)} verteidigt sich.`, L.lay && L.lay.length ? 'Du kannst schon nachlegen.' : '');
     const a = open.includes(on) ? on : open[0];
-    const shift = L.shift && L.shift.length ? ' Oder schieb mit gleichem Wert weiter.' : '';
+    const shift = L.shift && L.shift.length ? ' Oder schieb weiter.' : '';
     const big = `Schlag ${theCard(a)}!`;
     if (!L.beat || !L.beat[a] || !L.beat[a].length) return T(big, shift ? 'Keine Karte passt.' + shift : 'Keine Karte passt, du musst aufnehmen.');
     const s = suitOf(a);

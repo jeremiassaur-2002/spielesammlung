@@ -1,5 +1,10 @@
 // Durak: Einstellungen. Alles, was von außen kommt, läuft durch normalize.
 import { DECKS } from './cards.js';
+import { nameOf } from '../names.js';
+
+// So heißt, wer verliert: der Name des Spiels aus namen.js ohne Artikel („Der Dumme“ wird „Dumme“). Beliebiger Text!
+export const foolName = (name) => name.replace(/^(der|die|das)\s+(?=\S)/i, '');
+export const FOOL = foolName(nameOf('durak'));
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
@@ -29,8 +34,8 @@ export function normalize(raw) {
 export const handSize = (deck, n) => Math.min(6, Math.floor(deck / n));
 
 export function problems(cfg, n) {
-  if (n < MIN_PLAYERS) return ['Durak geht ab 2 Spielern. Lade Freunde ein oder nimm Computer dazu.'];
-  if (n > MAX_PLAYERS) return ['Durak geht mit höchstens 6 Spielern.'];
+  if (n < MIN_PLAYERS) return ['Dafür braucht es mindestens 2 Spieler. Lade Freunde ein oder nimm Computer dazu.'];
+  if (n > MAX_PLAYERS) return ['Hier können höchstens 6 mitspielen.'];
   return [];
 }
 
@@ -40,7 +45,7 @@ export function chips(cfg) {
   if (c.shift) out.push('Weiterschieben');
   out.push(c.others ? 'Alle legen nach' : 'Nur der Angreifer legt nach');
   if (c.swap) out.push('Trumpf tauschen');
-  out.push(c.until ? `Bis einer ${c.until}-mal Durak ist` : 'Offene Rundenzahl');
+  out.push(c.until ? `Bis einer ${c.until}-mal ${FOOL} ist` : 'Offene Rundenzahl');
   if (c.timer) out.push(`${c.timer} s Zugzeit`);
   return out;
 }

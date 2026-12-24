@@ -7,9 +7,11 @@ import { viewFor, looksRight, fromView } from '../src/durak/view.js';
 import { waiting, stageOf, applyAction, legalFor } from '../src/durak/engine.js';
 import { makeRand, botAction, hiddenIds } from '../src/durak/bots.js';
 import { settings, formHTML, applyInput } from '../src/durak/settings.js';
-import { DEFAULTS, normalize } from '../src/durak/config.js';
+import { DEFAULTS, normalize, foolName } from '../src/durak/config.js';
 import { eventText, rulesHTML, theCard, taskText } from '../src/durak/text.js';
 import { cardKey, cardId } from '../src/durak/cards.js';
+import { replay, pairGrid } from '../src/durak/ui.js';
+import { seatPoints, seatBox } from '../src/ui/tisch.js';
 import { makeDeck } from '../src/deck.js';
 import { c, cs, game, setup, randomAction } from './durak-helpers.js';
 
@@ -179,6 +181,12 @@ test('Karten heißen wie im gemeinsamen Deck', () => {
   assert.equal(theCard(c('sA')), 'das Pik-Ass');
 });
 
+test('Wer verliert, heißt wie das Spiel in der Namensdatei, ohne Artikel', () => {
+  assert.equal(foolName('Durak'), 'Durak');
+  assert.equal(foolName('Der Dumme'), 'Dumme');
+  assert.equal(foolName('Die'), 'Die');
+});
+
 test('Einstellungen: jeder fremde Inhalt wird sauber, das Formular schaltet jede Regel', () => {
   for (const raw of [null, 5, 'x', [], { deck: '36', shift: 1, start: '<b>', until: 99, timer: -1 }]) assert.deepEqual(settings.normalize(raw), DEFAULTS);
   assert.deepEqual(settings.problems(DEFAULTS, 4), []);
@@ -202,4 +210,36 @@ test('Texte: Jedes Ereignis und jede Aufgabe ergibt einen Satz, fremde Namen ble
     for (const e of s.ev) { const t = eventText(e, v); assert.ok(t === null || (/^[A-ZÄÖÜ]/.test(t) && !/undefined|null|NaN/.test(t)), e.e + ': ' + t); }
   }
   for (const start of ['links', 'durak', 'trumpf']) assert.ok(!/undefined/.test(rulesHTML(normalize({ start, swap: true, shift: true, until: 3 }), 6)));
+});
+
+test('Der letzte Zug eines Angriffs bleibt sichtbar, auch wenn gleich abgeräumt wird', () => {
+  let s = setup(['d7 cK', 'dB s8'], { deck: 'c6 c7 c8 c9 c10 cB cD dA h6', cfg: { others: false } });
+  s.limit = 1;
+  s = applyAction(s, { t: 'lay', seat: 0, cards: cs('d7') });
+  const old = viewFor(s, 0);
+  s = applyAction(s, { t: 'beat', seat: 1, card: c('dB'), on: c('d7') });
+  const now = viewFor(s, 0);
+  assert.equal(now.table.length, 0);
+  const evs = now.ev.filter((e) => e.i > old.ev.at(-1).i);
+  assert.deepEqual(replay(old.table, evs.slice(0, evs.findIndex((e) => e.e === 'beaten'))), [{ a: c('d7'), by: 0, d: c('dB') }]);
+  assert.equal(old.table[0].d, null);
+});
+
+test('Kartenpaare passen in jedes Feld', () => {
+  for (const [w, h] of [[318, 190], [240, 110], [760, 200], [120, 200]]) for (let n = 1; n <= 6; n++) {
+    const g = pairGrid(n, w, h);
+    assert.ok(g.rows * g.cols >= n);
+    assert.ok(g.cw === 26 || (g.cw * 1.36 * g.cols <= w + 1 && (g.cw * 1.92 + g.label) * g.rows <= h + 1), `${n} in ${w}x${h}`);
+  }
+});
+
+test('Spieltisch mit Platz in der Mitte: Die Mitspieler sitzen oben, nichts überdeckt sich', () => {
+  for (const [W, H] of [[320, 250], [320, 332], [320, 400], [360, 400], [390, 500], [430, 560], [768, 640], [1280, 460]]) for (let n = 1; n <= 5; n++) {
+    const { w, h } = seatBox(n, W, H);
+    const pts = seatPoints(n, W, H, false, true);
+    pts.forEach((p, i) => {
+      assert.ok(p.x >= w / 2 && p.x <= W - w / 2 && p.y >= h / 2 && p.y + h / 2 < H * 0.75, `${n} auf ${W}x${H}`);
+      for (const q of pts.slice(0, i)) assert.ok(Math.abs(p.x - q.x) > w - 1 || Math.abs(p.y - q.y) > h - 1, `${n} auf ${W}x${H}`);
+    });
+  }
 });
