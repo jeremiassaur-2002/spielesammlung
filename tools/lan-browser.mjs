@@ -2,6 +2,7 @@
 // nachgebauten App (https-Adresse, Brücke ZstAndroid), die Mitspieler über die Netzadresse dieses Computers, also wie auf
 // den Handys ohne sicheren Kontext. Jede andere Adresse ist gesperrt; eine Anfrage dorthin gilt als Fehler.
 // Aufruf: S=<Ordner für Bilder> [GAME=wizard] [GUESTS=2] [PLAY=60] [ROOT=<Ordner der App>] node tools/lan-browser.mjs
+// NORTC=1 sperrt die direkte Verbindung der Kurve, dann läuft auch sie über den Server.
 import { readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { networkInterfaces } from 'node:os';
@@ -66,6 +67,7 @@ async function open(n, url, host, size = { width: 390, height: 844 }) {
     bad(n, 'will ins Internet:', u.href);
     await r.abort();
   });
+  if (process.env.NORTC) await c.addInitScript(() => { delete window.RTCPeerConnection; });
   const p = await c.newPage();
   watch(p, n);
   p.on('response', (r) => { if (r.status() >= 400) bad(n, r.status(), r.url()); });
@@ -166,9 +168,10 @@ if (GAME === 'wizard') {
   await app.die();
   await until(async () => /ausgegangen/.test(await text(A, '.lan-err')), 'Anna erfährt, dass der Hotspot aus ist'); await shot(A, 'hotspot-weg');
   await A.mouse.click(195, 40); ok(await A.locator('[data-lan="hotspot"]').count(), 'Blatt lässt sich nicht aus Versehen wegtippen');
-  await pause(3000); await shot(B, 'gast-ohne-verbindung');
+  await until(async () => /Keine Verbindung zum Handy/.test(await text(B, '.lan-lost')), 'Ben erfährt, woran es liegt'); await shot(B, 'gast-ohne-verbindung');
   await A.click('[data-lan="hotspot"]');
   await until(async () => /AndroidShare_4002/.test(await scan(A, '#lanSheet')), 'neue Codes werden gleich gezeigt'); await shot(A, 'neue-codes');
+  await until(async () => !(await text(B, '.lan-lost')), 'Bens Hinweis verschwindet wieder');
   await A.click('#sheet [data-close]');
   await moves(A, 'nach neuem Hotspot geht es weiter'); await moves(B, 'auch bei Ben');
   // Die App wird ganz beendet und neu gestartet.
@@ -179,6 +182,19 @@ if (GAME === 'wizard') {
   await moves(A, 'nach App-Neustart geht es weiter', 40000); await moves(B, 'auch bei Ben', 40000);
   const end = Date.now() + Number(process.env.PLAY || 20) * 1000;
   while (Date.now() < end) { await pause(5000); console.log('      ', await state(A), '|', await state(B)); }
+}
+if (GAME === 'kurve') {
+  await A.click('[data-a="next"]'); await pause(5000); await shot(A, 'kurve-anna'); await shot(B, 'kurve-gast');
+  const pts = (p) => p.evaluate(() => document.querySelector('.kv-scores').innerText.replace(/\(du\)|\s+/g, ' '));
+  await until(async () => /[1-9]/.test((await pts(A)).replace(/[A-Za-z]/g, '')), 'jemand punktet', 40000);
+  await pause(4000); console.log('      ', await pts(A), '|', await pts(B), '|', await text(B, '.kv-card'));
+  ok((await pts(A)).replace(/ /g, '') === (await pts(B)).replace(/ /g, ''), 'alle sehen denselben Spielstand'); await shot(B, 'kurve-ende');
+}
+if (GAME === 'meme') {
+  const p = (await Promise.all([A, ...guests].map(async (x) => ((await x.getByText('Eigenes Meme').count()) ? x : null)))).find(Boolean);
+  await p.getByText('Eigenes Meme').click(); await pause(500);
+  await p.setInputFiles('input[type="file"]', { name: 'foto.png', mimeType: 'image/png', buffer: readFileSync(join(ROOT, 'icons/icon-192.png')) });
+  await pause(2500); await shot(p, 'meme-eigen'); console.log('      ', (await text(p, '#sheet, .blatt, #play')).replace(/\s+/g, ' ').slice(0, 200));
 }
 // Verlassen: Anna schließt den Raum.
 await A.evaluate(() => { clearInterval(window.__auto); window.zstBack(); });

@@ -15,6 +15,7 @@ Vor jeder Runde sagst du an, wie viele Stiche du machst. Triffst du genau, gibt 
 
 - [So kommst du ins Spiel](#so-kommst-du-ins-spiel)
 - [Eine Partie starten](#eine-partie-starten)
+- [Ohne Internet spielen](#ohne-internet-spielen)
 - [Was die App kann](#was-die-app-kann)
 - [Regeln und Einstellungen](#regeln-und-einstellungen)
 - [Computer-Spieler](#computer-spieler)
@@ -28,7 +29,7 @@ Vor jeder Runde sagst du an, wie viele Stiche du machst. Triffst du genau, gibt 
 
 | Gerät | So geht's |
 |---|---|
-| **Android** | [zauberstich.apk](zauberstich.apk) laden und öffnen. Beim ersten Mal fragt Android, ob Apps aus dieser Quelle installiert werden dürfen; das einmal erlauben. Die App lädt immer die neueste Fassung aus dem Netz, du musst sie also nie neu installieren. |
+| **Android** | [zauberstich.apk](zauberstich.apk) laden und öffnen. Beim ersten Mal fragt Android, ob Apps aus dieser Quelle installiert werden dürfen; das einmal erlauben. Die App bringt alle Spiele mit und holt sich neue Fassungen von selbst, sobald Netz da ist. Wer sie vor dem Spielen ohne Internet installiert hat, muss sie dafür **einmal** neu laden. |
 | **iPhone / iPad** | Den Link oben in Safari öffnen, auf **Teilen** tippen, dann **Zum Home-Bildschirm**. Danach startet Zauberstich wie eine App, ohne Adressleiste. |
 | **Computer** | Einfach den Link im Browser öffnen. |
 
@@ -47,6 +48,29 @@ Spielarchiv, Statistik).
 Verliert jemand die Verbindung, können die anderen mit einem Tipp den Computer für ihn spielen lassen (die
 **Vertretung**); mit Zugzeit übernimmt der Computer nach Ablauf von selbst. Kommt er zurück, holt sein Handy den
 Stand nach und er spielt weiter. Ist der Spielleiter weg, wartet die Partie auf ihn.
+
+## Ohne Internet spielen
+
+Das geht, wenn ihr beieinander seid und **einer die Android-App hat**. Die anderen brauchen nur ihre Kamera und den Browser,
+auch auf dem iPhone.
+
+1. In der Android-App ein Spiel öffnen und auf **Ohne Internet spielen** tippen, dann **Hotspot öffnen**. Android fragt
+   einmal nach der Erlaubnis „Geräte in der Nähe“ (bis Android 12: „Standort“).
+2. Die anderen scannen den Code **1. WLAN** und verbinden sich, danach den Code **2. Spiel**. Das Spiel öffnet sich im Browser.
+3. Namen eingeben, **Beitreten**, los.
+
+Seid ihr sowieso im gleichen WLAN, oder hast du deinen Hotspot selbst eingeschaltet, nimm **Schon im selben WLAN**.
+
+Gut zu wissen:
+
+- Manche Handys wollen ein WLAN ohne Internet wieder verlassen. Dann „trotzdem verbunden bleiben“ wählen, auf Android notfalls
+  die mobilen Daten kurz ausschalten.
+- Der Raum läuft auf dem Handy des Spielleiters. Legt er die App in den Hintergrund, wartet die Partie. Geht der Hotspot aus,
+  bietet die App an, ihn wieder zu öffnen, und das Spiel geht weiter.
+- Wie viele Geräte in einen Hotspot passen, bestimmt das Handy, oft sind es 8 bis 10. Für größere Runden ein normales WLAN nehmen.
+- Bei Mitspielern im Browser kommt die Seite vom Handy des Spielleiters. Browser geben ihr deshalb keinen Schüttelsensor, gewürfelt
+  wird per Knopf. Name, Spielarchiv und eigene Memes vom Spielen im Netz sind dort ebenfalls nicht da.
+- Bekannte Meme-Vorlagen aus dem Netz fehlen ohne Internet.
 
 ## Was die App kann
 
@@ -142,14 +166,17 @@ verteilen), die eigene Simulation ohne Blick in fremde Karten und in Extreme meh
   spielen, das Spiel starten oder Regeln ändern.
 - **Die Folge davon:** Der Spielleiter selbst könnte mit Entwicklerwerkzeugen alle Karten finden. Und ist sein Handy
   weg oder die App im Hintergrund, pausiert die Partie, bis er zurück ist; ein Neuladen übersteht sie.
+- **Ohne Internet** gilt derselbe Schutz. Der Vermittler auf dem Handy des Spielleiters sieht nur verschlüsselte Nachrichten. Die
+  Seite selbst kommt dort allerdings unverschlüsselt (http) durchs WLAN: Wer im selben Hotspot Angriffswerkzeuge einsetzt, könnte
+  sie unterwegs verändern. Mit den Entwicklerwerkzeugen des Browsers geht das nicht.
 - **Grenzen:** Beim ersten Beitritt vertrauen die Geräte dem, was sie im Raum zuerst sehen. Den Raum-Code also nur an
   die Mitspieler geben.
 - **Keine Werbung, keine Analyse, keine Konten.** Gespeichert wird nur lokal im Browser.
 
 ## Technik
 
-- **Reines HTML, CSS und JavaScript** (ES-Module), ohne Build-Schritt und ohne Framework. Einzige fremde
-  Bibliothek ist `vendor/mqtt.min.js`.
+- **Reines HTML, CSS und JavaScript** (ES-Module), ohne Build-Schritt und ohne Framework. Fremde
+  Bibliotheken liegen in `vendor/`: MQTT, dazu fürs Spielen ohne Internet QR-Codes und Verschlüsselung in JavaScript.
 - **Deterministische Spiel-Engine:** `src/engine.js` (Wizard) und `src/extreme.js` (Extreme) berechnen den
   Zustand aus Startwert, Regeln und Zügen. Sie laufen beim Spielleiter (`HostMatch` in
   `src/match.js`). Jeder Zug hat eine fortlaufende Nummer (Slot); die anderen Geräte bekommen je Zug nur die
@@ -162,8 +189,10 @@ verteilen), die eigene Simulation ohne Blick in fremde Karten und in Extreme meh
 - **Versionsstempel:** `tools/stamp.mjs` schreibt eine Import-Map mit `?v=` in `index.html`, damit nach einem
   Update alle Geräte frische Dateien laden. Haben Mitspieler eine ältere Fassung, zeigt der Warteraum einen
   Hinweis und der Start wartet, bis alle neu geladen haben.
-- **Android-App:** `android/` ist ein kleines Gradle-Projekt mit einer WebView, die die Online-Fassung lädt
-  (offline zeigt sie eine Hinweisseite). Der Signierschlüssel liegt nicht im Repository.
+- **Android-App:** `android/` ist ein kleines Gradle-Projekt mit einer WebView. Sie zeigt eine eigene Kopie der Seite und
+  vergleicht sie bei jedem Start mit der veröffentlichten (`files.txt` mit Prüfsummen). Fürs Spielen ohne Internet öffnet sie einen
+  Hotspot und startet einen kleinen Web- und Nachrichtenserver
+  ([Beschreibung](docs/superpowers/specs/2026-12-24-offline-design.md)). Der Signierschlüssel liegt nicht im Repository.
 
 ## Entwickeln
 
@@ -192,10 +221,16 @@ Werkzeuge in `tools/`:
 | `duel.mjs` | Doppel-Duell: ein Kandidat gegen lauter Experten auf denselben Kartenverteilungen |
 | `decide.mjs` | Entscheidungs-Duell: vergleicht einzelne Züge mit dem Experten (wenig Streuung) |
 | `browser.mjs` | zwei Handys im Browser mit lokalem Broker: Raum, Beitritt, Start, Bilder |
+| `lan.mjs` | startet den Server der Android-App am Computer (braucht Java): `node tools/lan.mjs`, dann von einem Handy im selben WLAN öffnen |
+| `lan-browser.mjs` | mehrere Handys im Browser ganz ohne Internet: Beitritt per QR-Code, Partie, Hotspot-Ausfall, Neustart der App |
 | `solo.mjs` | baut eine Fassung nur gegen Computer, ohne Netz (`node tools/solo.mjs <Zielordner>`) |
 
 **Ausliefern:** Tests grün, `node tools/stamp.mjs`, dann auf `main` pushen. GitHub Pages veröffentlicht den
-Stand von `main`; die Android-App lädt ihn beim nächsten Start.
+Stand von `main`; die Android-App lädt ihn beim nächsten Start. Eine neue `zauberstich.apk` braucht es nur, wenn sich etwas in
+`android/` ändert.
+
+**Android-App bauen** (Java 17 und Android-SDK): `gradle -p android assembleProbe` baut eine Test-App, die neben der echten
+installiert werden kann. `assembleRelease` baut die echte und braucht den Signierschlüssel.
 
 ## Projektaufbau
 
@@ -212,6 +247,8 @@ src/
   game.js             wählt je nach Spielart die passende Engine und Computer-Stufe
   room.js             Raum: Warteraum, Spielstart, Züge, Vertretung, Reaktionen
   net.js              MQTT-Verbindung zu mehreren Brokern, Verschlüsselung, Unterschriften
+  lanpool.js          Verbindung beim Spielen ohne Internet (statt der Broker)
+  softcrypto.js       Verschlüsselung, wo der Browser keine anbietet (Seite über http)
   match.js, view.js   Partie beim Spielleiter und die Sicht jedes Platzes
   games.js            Liste der Spiele auf dem Startbildschirm
   clean.js            prüft und entschärft, was von anderen Geräten kommt
@@ -224,7 +261,7 @@ src/
   ui/                 Oberfläche: Tisch, Blätter, Einstellungen, Kartenbilder (skins/)
 tests/                Tests mit node:test
 tools/                Werkzeuge (siehe oben)
-android/              Android-Projekt (WebView)
+android/              Android-Projekt (WebView, Hotspot, Server)
 docs/superpowers/     Spezifikation und Umsetzungspläne aller Ausbaustufen
 ```
 

@@ -145,6 +145,17 @@ Nichts davon speichert der Vermittler. Nachrichten können verloren gehen oder d
 - Keine eingebetteten Scripts und keine `on…`-Attribute: Die Sicherheitsregel der Seite (CSP in `index.html`) blockiert sie.
   Neue Adressen nach außen müssen dort stehen.
 
+## Ohne Internet
+
+Jedes Spiel läuft auch ohne Internet: Ein Android-Handy öffnet den Raum, die anderen laden die Seite von diesem Handy über
+`http://192.168…` (siehe `docs/superpowers/specs/2026-12-24-offline-design.md`). Dafür muss ein Spiel nichts tun, aber es gibt dort
+weniger. Prüfen mit `S=<Ordner> GAME=<Kennung> node tools/lan-browser.mjs`: Jede Anfrage ins Netz ist dort ein Fehler.
+
+- Nichts von fremden Adressen laden, auch keine Schriften. Was nur mit Netz geht, muss still wegfallen.
+- `crypto.subtle` fehlt. Prüfsummen mit `sha256Hex(bytes)` aus `src/net.js`. `crypto.getRandomValues` gibt es.
+- Bewegungssensor, Wake Lock, Service Worker und Zwischenablage fehlen. Würfeln über `askRoll` kann das schon.
+
 ## Ausliefern
 
-`node tools/stamp.mjs` nach jeder Änderung an `src/` oder `styles.css`. Testfassung ohne Netz: `node tools/solo.mjs <Ordner>`.
+`node tools/stamp.mjs` nach jeder Änderung an `src/` oder `styles.css`. Es schreibt auch `files.txt`; bei einem Merge-Konflikt
+darin oder in `index.html` einfach neu stempeln. Testfassung ohne Netz: `node tools/solo.mjs <Ordner>`.
