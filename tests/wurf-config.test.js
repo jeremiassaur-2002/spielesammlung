@@ -5,12 +5,12 @@ import { normalize, problems, chips } from '../src/wurf/config.js';
 import { formHTML, applyInput } from '../src/wurf/settings.js';
 
 test('So steht am Anfang alles', () => {
-  assert.deepEqual(normalize(null), { peaks: 3, jump: false, chance: false, dice: 'beides', timer: 0, standIn: 'mittel' });
+  assert.deepEqual(normalize(null), { peaks: 3, jump: false, chance: false, roll: 'beides', timer: 0 });
 });
 
 test('Fremder Inhalt wird auf bekannte Werte zurechtgestutzt', () => {
-  for (const junk of [5, 'x', [], { peaks: 99, jump: 'ja', chance: 1, dice: '<b>', timer: -5, standIn: 'allwissend', x: 1 }]) assert.deepEqual(normalize(junk), normalize(null));
-  const c = { peaks: 4, jump: true, chance: true, dice: 'schuetteln', timer: 40, standIn: 'schwer' };
+  for (const junk of [5, 'x', [], { peaks: 99, jump: 'ja', chance: 1, roll: '<b>', timer: -5, x: 1 }]) assert.deepEqual(normalize(junk), normalize(null));
+  const c = { peaks: 4, jump: true, chance: true, roll: 'schuetteln', timer: 40 };
   assert.deepEqual(normalize(c), c);
 });
 
@@ -22,12 +22,12 @@ test('Zwei bis sechs Spieler', () => {
 
 test('Der Warteraum nennt nur, was vom Normalen abweicht oder wichtig ist', () => {
   assert.deepEqual(chips({}), ['Drei Gipfel gewinnen', 'Schütteln oder Knopf']);
-  assert.deepEqual(chips({ peaks: 2, jump: true, chance: true, dice: 'knopf', timer: 20 }), ['Zwei Gipfel gewinnen', 'Würfeln per Knopf', 'Besetzte Stufen überspringen', 'Chance sichtbar', '20 s Zugzeit']);
+  assert.deepEqual(chips({ peaks: 2, jump: true, chance: true, roll: 'knopf', timer: 20 }), ['Zwei Gipfel gewinnen', 'Würfeln per Knopf', 'Besetzte Stufen überspringen', 'Chance sichtbar', '20 s Zugzeit']);
 });
 
 test('Das Formular schaltet jede Einstellung um', () => {
   let c = normalize({});
-  for (const [k, v, want] of [['peaks', '2', 2], ['dice', 'knopf', 'knopf'], ['timer', '60', 60], ['standIn', 'leicht', 'leicht']]) { c = applyInput(c, k, v); assert.equal(c[k], want); }
+  for (const [k, v, want] of [['peaks', '2', 2], ['timer', '60', 60]]) { c = applyInput(c, k, v); assert.equal(c[k], want); }
   for (const k of ['jump', 'chance']) { c = applyInput(c, 'rule', k); assert.equal(c[k], true); c = applyInput(c, 'rule', k); assert.equal(c[k], false); }
   assert.deepEqual(applyInput(c, 'rule', '__proto__'), c);
   assert.match(formHTML(normalize({})), /Besetzte Stufen überspringen: aus/);

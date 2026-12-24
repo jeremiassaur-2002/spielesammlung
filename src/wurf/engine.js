@@ -1,12 +1,13 @@
 // Noch ein Wurf: Spielregeln (rein, ohne Netz und Oberfläche).
 // Vier Würfel, zwei Paare, drei Kletterer, elf Wege von unten nach oben. Wer aufhört, schlägt ein Lager auf. Wer weiter
 // würfelt und kein Paar mehr nutzen kann, rutscht auf das letzte Lager zurück.
+import { RuleError } from '../partie.js';
+
 export const LANES = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 // Stufen je Weg, die oberste ist der Gipfel. Häufige Summen haben längere Wege.
 export const LEN = { 2: 3, 3: 4, 4: 6, 5: 8, 6: 10, 7: 12, 8: 10, 9: 8, 10: 6, 11: 4, 12: 3 };
 export const CLIMBERS = 3;
 
-export class RuleError extends Error {}
 const no = (msg) => { throw new RuleError(msg); };
 const copy = (s) => JSON.parse(JSON.stringify(s));
 const perLane = (v) => Object.fromEntries(LANES.map((l) => [l, v]));
@@ -15,7 +16,7 @@ const perLane = (v) => Object.fromEntries(LANES.map((l) => [l, v]));
 // step zählt jeden Wurf und jeden Zugwechsel: Ein Zug, der sich auf einen alten Stand bezieht, gilt nicht mehr.
 export function createGame({ players, cfg, first = 0 }) {
   return {
-    v: 1, seq: 1, step: 1, n: players.length, players, cfg,
+    step: 1, n: players.length, players, cfg,
     turn: first, phase: 'start', dice: null, options: [], sel: null, climbers: {}, rolls: 0,
     camps: players.map(() => perLane(0)), peaks: perLane(null), winners: null,
     stats: players.map(() => ({ turns: 0, busts: 0, best: 0 })),
@@ -95,7 +96,6 @@ export function applyAction(old, a, dice) {
     if (a.step !== old.step) no('Zu spät, es ist schon weitergegangen');
   }
   const s = copy(old);
-  s.seq++;
   const choose = () => {
     if (s.phase !== 'pick') no('Erst würfeln');
     const i = a.sel === undefined ? s.sel : a.sel;

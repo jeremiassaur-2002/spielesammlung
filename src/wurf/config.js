@@ -1,8 +1,8 @@
 // Noch ein Wurf: Einstellungen und ihre Prüfung (rein, ohne Oberfläche).
+import { normalizeRoll } from '../ui/dice.js';
+
 export const PEAKS = [2, 3, 4];
 export const TIMERS = [0, 20, 40, 60];
-export const STAND_INS = ['leicht', 'mittel', 'schwer'];
-export const DICE_WAYS = ['schuetteln', 'knopf', 'beides'];
 export const MIN = 2;
 export const MAX = 6;
 export const RULES = {
@@ -18,9 +18,8 @@ export function normalize(raw) {
     peaks: one(PEAKS, r.peaks, 3),
     jump: r.jump === true,
     chance: r.chance === true,
-    dice: one(DICE_WAYS, r.dice, 'beides'),
+    roll: normalizeRoll(r.roll),
     timer: one(TIMERS, r.timer, 0),
-    standIn: one(STAND_INS, r.standIn, 'mittel'),
   };
 }
 
@@ -32,7 +31,7 @@ export function problems(cfg, n) {
 
 export function chips(cfg) {
   const c = normalize(cfg);
-  const out = [WORDS[c.peaks] + ' Gipfel gewinnen', { schuetteln: 'Würfeln durch Schütteln', knopf: 'Würfeln per Knopf', beides: 'Schütteln oder Knopf' }[c.dice]];
+  const out = [WORDS[c.peaks] + ' Gipfel gewinnen', { schuetteln: 'Würfeln durch Schütteln', knopf: 'Würfeln per Knopf', beides: 'Schütteln oder Knopf' }[c.roll]];
   if (c.jump) out.push(RULES.jump.name);
   if (c.chance) out.push('Chance sichtbar');
   if (c.timer) out.push(c.timer + ' s Zugzeit');

@@ -1,7 +1,8 @@
 // Noch ein Wurf: die Spielregeln.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LANES, LEN, createGame, applyAction, optionsFor, shown, chanceOf, RuleError } from '../src/wurf/engine.js';
+import { LANES, LEN, createGame, applyAction, optionsFor, shown, chanceOf } from '../src/wurf/engine.js';
+import { RuleError } from '../src/partie.js';
 import { normalize } from '../src/wurf/config.js';
 
 const players = (n) => Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'P' + i, bot: false }));

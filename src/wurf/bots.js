@@ -1,6 +1,6 @@
 // Noch ein Wurf: Computergegner in drei Stufen. Geheimes gibt es hier nicht: Alle Stufen sehen dasselbe wie die Menschen
 // am Tisch und kennen den nächsten Wurf nicht.
-import { LANES, LEN, CLIMBERS, optionsFor, lanesOf, pairsOf, climb, peaksOf } from './engine.js';
+import { LANES, LEN, CLIMBERS, lanesOf, pairsOf, climb, peaksOf } from './engine.js';
 
 // Die Raum-Stufen anderer Spiele (Experte, Ultra, Allwissend) spielen hier wie Schwer.
 export const botKind = (lvl) => (lvl === 'leicht' ? 'leicht' : ['schwer', 'experte', 'ultra', 'allwissend'].includes(lvl) ? 'schwer' : 'mittel');
@@ -127,7 +127,7 @@ function schwer(s) {
     const v = stop(c, key);
     return depth > 0 && v < goal ? Math.max(v, go(c, key, depth)) : v;
   };
-  const list = optionsFor(s, s.dice).map((o) => {
+  const list = s.options.map((o) => {
     const c = after(s, o);
     const key = keyOf(c);
     const st = stop(c, key);
