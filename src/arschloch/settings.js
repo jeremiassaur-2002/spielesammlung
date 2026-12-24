@@ -31,7 +31,7 @@ export const settings = {
   problems: () => [],
   chips(raw, n = 4) {
     const c = normalize(raw);
-    return [c.deck ? `${c.deck} Karten` : 'Deck passend', ...(c.equal ? ['Gleich hoch erlaubt'] : []), ...(c.again ? ['Wieder einsteigen'] : []), ...(c.two && deckOf(c, n) !== 32 ? ['2 am höchsten'] : []),
+    return [c.deck ? `${c.deck} Karten` : 'Deck nach Spielerzahl', ...(c.equal ? ['Gleich hoch erlaubt'] : []), ...(c.again ? ['Wieder einsteigen'] : []), ...(c.two && deckOf(c, n) !== 32 ? ['2 am höchsten'] : []),
       ...(c.start === 'koenig' ? [TITLES.koenig + ' beginnt'] : []), c.rounds ? `${c.rounds} Runden` : 'Offenes Ende', ...(c.timer ? [`${c.timer} s Zugzeit`] : [])];
   },
   form(el, cfg, onChange) {
