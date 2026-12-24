@@ -91,6 +91,7 @@ export class Board {
     const tubes = v.tubes.map((t, i) => (pend && pend.col === i ? [...t, v.me] : t));
     const want = new Map(tubes.flatMap((t, c) => t.map((seat, r) => [`${c},${r}`, { seat, c, r }])));
     if ([...this.ball].some(([k, b]) => !want.has(k) || want.get(k).seat !== b.seat)) this.drain(v.round !== this.round);
+    const started = this.round !== undefined; // nach einem Neuladen liegt alles schon
     this.round = v.round;
     const add = [...want].filter(([k]) => !this.ball.has(k));
     for (const [k, { seat, c, r }] of add) {
@@ -98,7 +99,7 @@ export class Board {
       const el = this.balls.lastElementChild;
       this.ball.set(k, { el, seat });
       const live = pend ? pend.col === c : v.last && v.last.col === c && v.last.row === r;
-      if (add.length === 1 && live) this.fall(el.firstElementChild, r);
+      if (started && add.length === 1 && live) this.fall(el.firstElementChild, r);
     }
     // Gewonnen: die Reihe leuchtet, der Rest tritt zurück.
     const end = v.phase === 'end' && Date.now() >= this.hold;

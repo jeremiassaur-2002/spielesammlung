@@ -55,7 +55,7 @@ export function warnings(v, { lost = false } = {}) {
 export function rulesHTML(cfg) {
   const tips = { aus: '', drei: `Jede Runde hast du ${TIPS_PER_ROUND} Tipps.`, immer: 'Tipps kannst du dir so oft holen, wie du willst.' }[cfg.tips];
   return `<h3>So geht’s</h3>
-<p>Ihr werft abwechselnd eine Murmel in eine Röhre, sie rollt bis ganz nach unten. Wer zuerst vier Murmeln der eigenen Farbe in einer Reihe hat, gewinnt die Runde: waagerecht, senkrecht oder schräg.</p>
+<p>Ihr werft abwechselnd eine Murmel in eine Röhre, sie fällt bis ganz nach unten. Wer zuerst vier Murmeln der eigenen Farbe in einer Reihe hat, gewinnt die Runde: waagerecht, senkrecht oder schräg.</p>
 <h4>Werfen</h4><p>Tipp eine Röhre an. Du kannst den Finger auch liegen lassen und zur richtigen Röhre schieben, die Murmel fällt erst beim Loslassen.</p>
 ${tips ? `<h4>Tipps</h4><p>${tips} Der Computer markiert dir dann eine gute Röhre. Die andere Person sieht, dass du einen Tipp genommen hast, aber nicht welchen.</p>` : ''}
 <h4>Nächste Runde</h4><p>Den Anfang der ersten Runde lost die App aus, danach wechselt ihr euch ab. Sind alle Röhren voll, ist es unentschieden.</p>`;
