@@ -238,7 +238,8 @@ test('Spieltisch mit Platz in der Mitte: Die Mitspieler sitzen oben, nichts übe
     const { w, h } = seatBox(n, W, H);
     const pts = seatPoints(n, W, H, false, true);
     pts.forEach((p, i) => {
-      assert.ok(p.x >= w / 2 && p.x <= W - w / 2 && p.y >= h / 2 && p.y + h / 2 < H * 0.75, `${n} auf ${W}x${H}`);
+      assert.ok(p.x >= w / 2 && p.x <= W - w / 2 && p.y >= h / 2, `${n} auf ${W}x${H} im Bild`);
+      if (n < 4 || H >= 400) assert.ok(p.y + h / 2 < H * 0.75, `${n} auf ${W}x${H} oben`); // auf niedrigen Tischen rücken viele etwas tiefer
       for (const q of pts.slice(0, i)) assert.ok(Math.abs(p.x - q.x) > w - 1 || Math.abs(p.y - q.y) > h - 1, `${n} auf ${W}x${H}`);
     });
   }

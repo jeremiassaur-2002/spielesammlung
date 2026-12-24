@@ -87,7 +87,8 @@ const hand = new Hand(el, { onTap: (c) => {} });
 hand.update({ cards: ['h10', 'pA'], picked: ['pA'], playable: null });
 ```
 
-`el` braucht eine feste Höhe, der Rest passt sich an (2 bis 16 Plätze). Karten sind kurze Texte: `k` Kreuz, `p` Pik, `h`
+`el` braucht eine feste Höhe, der Rest passt sich an (2 bis 16 Plätze). Mit `top: true` sitzen bis zu fünf Mitspieler oben, unten
+bleibt Platz für Karten in der Tischmitte. Karten sind kurze Texte: `k` Kreuz, `p` Pik, `h`
 Herz, `r` Karo, dazu 2 bis 10, B, D, K, A; Joker `j1`, `j2`. `makeDeck(24 | 32 | 36 | 52, { jokers })`, `isCard` zum Prüfen fremder
 Züge, `sortHand`, `cardName`, `rankName`, `cardSVG`, `backSVG`. `deckFor(n)` ist die Voreinstellung: bis 4 Spieler klein,
 ab 5 groß. `Tisch` und `Hand` in `unmount()` mit `stop()` beenden. Schriften in der App: Alegreya Sans, Cinzel,
