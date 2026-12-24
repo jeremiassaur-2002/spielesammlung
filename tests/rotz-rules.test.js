@@ -249,16 +249,16 @@ test('Ganze Partien: Punkte stimmen immer mit dem Verlauf überein, keine Karte 
   for (let n = 3; n <= 6; n++) for (const cfg of [{}, { d: false, rounds: 4 }, { h: false, rounds: 2 }]) {
     const r = makeDice(makeRng(n * 7));
     const s = rules.create({ players: people(n, true), cfg: { ...cfg, pick: 'zufall' }, rnd: r });
-    let size = 0; let turns = 0;
+    let size = s.deck.length + s.hands.flat().length; let turns = 0;
     while (!rules.over(s)) {
       const w = rules.turn(s);
-      if (s.phase === 'alter') size = s.deck.length + s.hands.flat().length;
       if (w.length) { if (s.phase === 'zug') turns++; rules.act(s, w[0], rules.bot(rules.view(s, w[0]), ['leicht', 'mittel', 'schwer'][w[0] % 3], r), r); } else rules.act(s, -1, { t: 'weiter' }, r);
       const all = [...s.deck, ...s.disc, ...s.hands.flat()];
+      if (s.phase === 'alter') size = all.length;
       assert.equal(all.length, size); assert.equal(new Set(all).size, size);
       for (const k of s.kids) TRAITS.forEach((t, i) => assert.equal(k.v[i], k.hist.reduce((x, y) => x + (y[4] || cardOf(y[0]).t !== t ? 0 : y[1]), 0)));
     }
     assert.ok(turns >= n * 4 * normalize(cfg).rounds);
-    assert.ok(JSON.stringify(rules.view(s, 0)).length < 14000);
+    assert.ok(JSON.stringify(rules.view(s, 0)).length < 9000);
   }
 });
