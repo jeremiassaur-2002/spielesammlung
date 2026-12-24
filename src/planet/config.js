@@ -1,8 +1,9 @@
 // Planetensiedler: Einstellungen und ihre Prüfung (rein, ohne Oberfläche).
+import { normalizeRoll } from '../ui/dice.js';
+
 export const PLANETS = ['auto', 'normal', 'gross'];
 export const TARGETS = [6, 8, 10];
 export const TIMERS = [0, 60, 90, 150];
-export const STAND_INS = ['leicht', 'mittel', 'schwer'];
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
 export const GOAL_MODES = ['zufall', 'fest']; // Meilensteine: je Partie drei zufällige oder immer dieselben
@@ -16,7 +17,7 @@ export function normalize(raw) {
     world: WORLDS.includes(r.world) ? r.world : 'neu',
     goals: GOAL_MODES.includes(r.goals) ? r.goals : 'zufall',
     timer: TIMERS.includes(r.timer) ? r.timer : 0,
-    standIn: STAND_INS.includes(r.standIn) ? r.standIn : 'mittel',
+    roll: normalizeRoll(r.roll),
   };
 }
 

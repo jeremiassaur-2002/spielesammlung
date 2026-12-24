@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyAction, waiting } from '../src/planet/engine.js';
 import { viewFor } from '../src/planet/view.js';
-import { looksRight } from '../src/planet/session.js';
+import { looksRight } from '../src/planet/game.js';
 import { botAction, botAnswer, makeRand, SKILL } from '../src/planet/bots.js';
 import { graph } from '../src/planet/planet.js';
 import { sum, allPoints, GOALS } from '../src/planet/rules.js';

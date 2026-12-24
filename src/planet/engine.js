@@ -1,5 +1,6 @@
 // Planetensiedler: Spielregeln. Rein und deterministisch, der Zufall steckt im Zustand (s.rng).
 // Der volle Zustand liegt nur beim Spielleiter. Was ein Platz wissen darf, liefert viewFor (view.js).
+import { RuleError } from '../partie.js';
 import { makePlanet, graph } from './planet.js';
 import { normalize, problems, sizeFor } from './config.js';
 import {
@@ -7,12 +8,12 @@ import {
   rate, atShip, store, progress, allPoints, points,
 } from './rules.js';
 
-export class RuleError extends Error {}
+export { RuleError };
 const no = (text) => { throw new RuleError(text); };
 const MAX_OFFERS = 12; // je Zug
 
 // ---------- Zufall (sfc32, Zustand in s.rng) ----------
-// Der Spielleiter mischt vor jedem Zug frischen Zufall dazu (stir).
+// Der Spielleiter mischt vor jedem Zug frischen Zufall dazu (stir, siehe game.js).
 export function seedRng(seed) {
   const r = Array.isArray(seed) ? seed.map((x) => x >>> 0) : [seed >>> 0, 0x9e3779b9, 0x243f6a88, 1];
   while (r.length < 4) r.push(0);

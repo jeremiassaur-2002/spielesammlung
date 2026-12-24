@@ -10,7 +10,7 @@ const fails = (fn, re) => assert.throws(fn, (e) => e instanceof RuleError && (!r
 const noGoals = (s) => { s.goals = []; return s; };
 
 test('Einstellungen vertragen jeden Inhalt; ab 5 Spielern großer Planet', () => {
-  for (const x of [null, 5, 'a', [], { target: '10', timer: -1, planet: '__proto__', goals: {}, world: 1 }]) assert.deepEqual(normalize(x), { planet: 'auto', target: 10, world: 'neu', goals: 'zufall', timer: 0, standIn: 'mittel' });
+  for (const x of [null, 5, 'a', [], { target: '10', timer: -1, planet: '__proto__', goals: {}, world: 1 }]) assert.deepEqual(normalize(x), { planet: 'auto', target: 10, world: 'neu', goals: 'zufall', timer: 0, roll: 'beides' });
   assert.equal(sizeFor(normalize({}), 4), 'normal'); assert.equal(sizeFor(normalize({}), 5), 'gross'); assert.equal(sizeFor(normalize({ planet: 'normal' }), 6), 'normal');
   assert.equal(problems({}, 1).length, 1); assert.equal(problems({}, 7).length, 1); assert.equal(problems({}, 6).length, 0);
 });
