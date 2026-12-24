@@ -12,7 +12,7 @@ import { levelChipHTML, levelSheetHTML } from './levelview.js';
 import { isSolo, showApkLink } from './mode.js';
 import { PagePool } from '../pagepool.js';
 import { randomId } from '../net.js';
-import { Lan, openHTML, waitHTML, helpHTML, drawBox, watchLink } from './lan.js';
+import { Lan, LAN_ROUNDS, openHTML, waitHTML, helpHTML, drawBox, watchLink } from './lan.js';
 import { stayAwake } from './wach.js';
 import { moved, swapped, shuffled, versionMismatch } from '../seating.js';
 import { normalizeCfg, cfgChips, EDITIONS } from '../config.js';
@@ -267,7 +267,7 @@ async function enterRoom(code, game = null, offline = lan.guest) {
   const opts = { code, deviceId, name: store.get('name', 'Gast'), mqttLib: window.mqtt, joinTs, cfg: store.get('cfg', null), store, game, joining: !game && !(saved && saved.code === code) };
   if (testBroker) { opts.brokers = [testBroker]; opts.botDelay = [250, 500]; }
   if (SOLO) { opts.brokers = []; opts.solo = true; if (page) opts.makePool = (o) => new PagePool(page, o.scope, o); }
-  if (offline) opts.makePool = (o) => lan.makePool(o);
+  if (offline) { opts.makePool = (o) => lan.makePool(o); opts.rounds = LAN_ROUNDS; }
   // ?ts=0.1 (nur zum Testen): Zugzeit verkürzt
   const ts = Number(params.get('ts'));
   if (ts > 0 && ts < 1) { opts.timerScale = ts; opts.timerGraceMs = 300; table.timerScale = ts; }

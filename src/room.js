@@ -36,6 +36,7 @@ export class RoomClient {
     this.name = o.name;
     this.urls = o.brokers || DEFAULT_BROKERS;
     this.lib = o.mqttLib;
+    this.rounds = o.rounds; // wie langsam die Ableitung aus dem Raum-Code ist, sonst der Standard aus net.js
     this.botDelay = o.botDelay || [700, 1400];
     this.thinkMs = o.thinkMs ?? THINK_MS;
     this.hbMs = o.hbMs || 4000;
@@ -204,7 +205,7 @@ export class RoomClient {
   }
 
   async connect() {
-    const { topic, key } = await roomKeys(this.code);
+    const { topic, key } = await roomKeys(this.code, this.rounds);
     this.T = topic;
     this.key = key;
     const saved = this.store.get('ident');

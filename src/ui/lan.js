@@ -21,6 +21,10 @@ export function wifiText(ssid, pass) {
 }
 export const lanUrl = (st, code, i = 0) => `http://${st.ips[i % st.ips.length]}:${st.port}/#${code}`;
 
+// Online schützt die langsame Ableitung vor Fremden, die am öffentlichen Vermittler Codes durchprobieren. Hier hört nur mit,
+// wer im WLAN ist und den Code ohnehin sieht; ohne crypto.subtle würde sie auf älteren Handys mehrere Sekunden dauern.
+export const LAN_ROUNDS = 60000;
+
 export class Lan {
   // store: { get(k), set(k, v) } auf diesem Gerät
   constructor(w, store, onState) {
