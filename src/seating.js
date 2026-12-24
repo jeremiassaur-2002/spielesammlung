@@ -35,3 +35,11 @@ export function shuffled(ids, rnd = Math.random) {
 export function versionMismatch(entries, mine) {
   return entries.filter((e) => !e.bot && e.online && e.v && e.v !== mine).map((e) => e.name);
 }
+
+// Tauscht zwei Plätze, alle anderen bleiben sitzen.
+export function swapped(ids, a, b) {
+  const i = ids.indexOf(a); const j = ids.indexOf(b);
+  const out = ids.slice();
+  if (i >= 0 && j >= 0) [out[i], out[j]] = [out[j], out[i]];
+  return out;
+}

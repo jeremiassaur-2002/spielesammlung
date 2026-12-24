@@ -190,8 +190,8 @@ final class LanServer {
                 answer(out, "404 Not Found", null, null, headOnly, close);
             } else {
                 if (path.equals("/index.html")) body = page(body, host);
-                // Mit Versionsstempel (?v=) ändert sich eine Datei nie mehr.
-                answer(out, "200 OK", type(path) + "\r\nCache-Control: " + (q >= 0 ? "max-age=31536000, immutable" : "no-store"), body, headOnly, close);
+                // Mit Versionsstempel (?v=) ändert sich eine Datei nie mehr, nur die Namensdatei darf das.
+                answer(out, "200 OK", type(path) + "\r\nCache-Control: " + (q >= 0 && !path.equals("/src/namen.js") ? "max-age=31536000, immutable" : "no-store"), body, headOnly, close);
             }
             if (close) return;
         }

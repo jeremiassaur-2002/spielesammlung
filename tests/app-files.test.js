@@ -38,6 +38,13 @@ test('AppFiles: Aktualisieren, Neustart, Störungen, Neuinstallation', { skip: h
   assert.deepEqual(await run(base), ['zwei A2', 'Fehler Dateiliste unlesbar', 'zwei A2']);
   live = { 'files.txt': '<!doctype html>Anmeldung im Hotel-WLAN' };
   assert.deepEqual((await run(base))[2], 'zwei A2');
+  // Jeremias ändert nur die Namensdatei, ohne neuen Stempel.
+  const names = (n) => ({ ...site('fuenf', { 'index.html': 'start', 'src/namen.js': 'alt' }), 'src/namen.js': n });
+  live = names('Durak');
+  assert.deepEqual(await run(base, 'src/namen.js'), ['zwei -', 'true', 'fuenf Durak']);
+  live = names('Der Dumme');
+  assert.deepEqual(await run(base, 'src/namen.js'), ['fuenf Durak', 'true', 'fuenf Der Dumme']);
+  assert.deepEqual(await run(base, 'src/namen.js'), ['fuenf Der Dumme', 'false', 'fuenf Der Dumme']);
   assert.equal(readdirSync(data).length, 3, 'Reste sind aufgeräumt: ' + readdirSync(data));
 
   put(www, site('vier', { 'index.html': 'start', 'src/a.js': 'A4' }));

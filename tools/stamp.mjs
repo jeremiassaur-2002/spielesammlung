@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { nameOf } from '../src/names.js';
 
 const START = '<!--stamp-->';
 const END = '<!--/stamp-->';
@@ -24,9 +25,17 @@ export function stampHtml(html, files, v) {
 }
 
 // files.txt für die Android-App: erste Zeile die Version, dann je Datei Prüfsumme und Pfad. Daraus baut sie ihre eigene Kopie
-// und aktualisiert sie, sobald Netz da ist (AppFiles.java).
+// und aktualisiert sie, sobald Netz da ist (AppFiles.java). Die Namensdatei wird auch ohne neuen Stempel geändert, deshalb
+// steht bei ihr „frei“ statt einer Prüfsumme.
+const FREE = ['src/namen.js'];
 export function fileList(v, files) {
-  return 'v ' + v + '\n' + [...files].sort((a, b) => (a.path < b.path ? -1 : 1)).map((f) => createHash('sha256').update(f.data).digest('hex') + ' ' + f.path).join('\n') + '\n';
+  return 'v ' + v + '\n' + [...files].sort((a, b) => (a.path < b.path ? -1 : 1)).map((f) => (FREE.includes(f.path) ? 'frei' : createHash('sha256').update(f.data).digest('hex')) + ' ' + f.path).join('\n') + '\n';
+}
+
+// Titel der Seite aus der Namensdatei (src/namen.js).
+export function nameHtml(html, app) {
+  const e = app.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  return html.replace(/<title>[^<]*<\/title>/, () => `<title>${e}</title>`).replace(/(name="apple-mobile-web-app-title" content=)"[^"]*"/, (_, k) => `${k}"${e}"`);
 }
 
 function listJs(dir, ext = '.js') {
@@ -47,7 +56,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   for (const f of [...files, ...css, 'styles.css']) h.update(f + '\0' + readFileSync(join(root, f)));
   const v = h.digest('hex').slice(0, 10);
   const file = join(root, 'index.html');
-  writeFileSync(file, stampHtml(readFileSync(file, 'utf8'), files, v));
+  const app = nameOf('app');
+  const manifest = join(root, 'manifest.webmanifest');
+  const m = JSON.parse(readFileSync(manifest, 'utf8'));
+  if (m.name !== app) writeFileSync(manifest, readFileSync(manifest, 'utf8').replace(/("(?:short_)?name": )"[^"]*"/g, (_, k) => k + JSON.stringify(app)));
+  writeFileSync(file, stampHtml(nameHtml(readFileSync(file, 'utf8'), app), files, v));
   const all = ['index.html', 'styles.css', 'manifest.webmanifest'];
   for (const d of ['src', 'vendor', 'icons', 'fonts']) if (existsSync(join(root, d))) all.push(...listJs(join(root, d), '').map((p) => relative(root, p).split('\\').join('/')));
   const bad = all.filter((p) => !/^[A-Za-z0-9_-][A-Za-z0-9._-]*(\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$/.test(p));

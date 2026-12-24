@@ -1,7 +1,97 @@
 # Schnittstelle für die Spiele der Sammlung
 
-Raum, Warteraum, Verbindung und Startbildschirm sind für alle Spiele gleich. Jedes Spiel außer Wizard liegt in
-`src/<id>/` und ist in `src/games.js` eingetragen (Name, Spielerzahl, Computer ja/nein, Modul, CSS, `ready`).
+Raum, Warteraum, Verbindung, Startbildschirm, Namen und Sitzplätze sind für alle Spiele gleich. Jedes Spiel außer dem
+ersten liegt in `src/<Kennung>/` (`main.js`, `<Kennung>.css`) und hat eine Zeile in `src/games.js`. Bilder und Farben der
+Kachel stehen in `src/ui/homeart.js`.
+
+## Ein neues Spiel in Kürze
+
+1. Die Zeile in `src/games.js` gibt es schon. Spielerzahl, Hinweis und Stufen dort prüfen, am Ende `ready: true`.
+2. Regeln als reine Datei `src/<Kennung>/rules.js` schreiben (Abschnitt „Partie“) und testen.
+3. In `main.js` mit `openPartie` verbinden, zeichnen, fertig. Nicht selbst senden, prüfen, speichern oder vertreten.
+4. `node tools/stamp.mjs`, `npm test`. Ansehen mit `S=<Ordner> GAME=<Kennung> node tools/browser.mjs`.
+
+## Namen
+
+Alle Namen stehen in `src/namen.js`, Jeremias ändert sie dort selbst. Im Code nie fest hineinschreiben:
+`import { nameOf } from '../names.js'`, dann `nameOf('durak')`. Ein Test sucht nach festen Namen. Der Name kann
+beliebiger Text sein, also beim Einsetzen in HTML maskieren. Die Kennung ändert sich nie.
+
+## Spielerzahl und Sitzplätze
+
+`min` und `max` zählen die Leute im Raum. Spielen nur wenige gleichzeitig (zu zweit, Skat), steht das in `seats`:
+`min: 2, max: 16, seats: 2`. Dann sind **alle** in `ctx.roster`, die ersten `seats` Plätze fangen an, die übrigen schauen
+zu. Das Spiel entscheidet, wer danach drankommt. So läuft auch der Spielleiter mit, wenn er gerade zuschaut.
+
+`ctx.roster` steht in Sitzordnung im Uhrzeigersinn. Der Spielleiter ändert sie im Warteraum für jedes Spiel, das Spiel
+muss dafür nichts tun. Der nächste Platz sitzt links von einem selbst, man selbst sitzt unten.
+
+## Partie: gemeinsame Spielleitung (`src/partie.js`)
+
+Der volle Stand liegt nur beim Spielleiter, jedes Handy bekommt nur seine Sicht. Prüfen von Absender und veralteten Zügen,
+erneutes Senden, Neuladen, Zuschauer, Computer, Vertretung für Abwesende und Zugzeit sind fertig.
+
+```js
+import { openPartie, RuleError } from '../partie.js';
+const rules = {
+  create({ players, cfg, rnd }) { return s; }, // Stand: nur JSON. players: { id, name, bot, lvl }
+  act(s, seat, a, rnd) {},   // ändert s oder wirft new RuleError('Text für den Spieler'). a ist fremder Inhalt: alles prüfen!
+  view(s, seat) { return v; }, // was dieser Platz sehen darf (seat null: Zuschauer). Nie Karten der anderen!
+  turn(s) { return [seat]; },  // Plätze, die jetzt etwas tun müssen
+  over(s) { return false; },
+  bot(v, lvl, rnd) { return a; }, // Computer, sieht nur v. Darf async sein. lvl: leicht, mittel, schwer
+  // freiwillig:
+  safe(v) { return a; },      // Zug, der immer geht, falls bot einmal danebenliegt
+  auto(s) { return { ms: 2500, a: { t: 'weiter' } }; }, // passiert von selbst, act bekommt dann seat −1
+  free(a) { return a.t === 'glaubIchNicht'; }, // Zug, der auch außer der Reihe und zu veraltetem Stand gilt
+  situation(s) { return [s.runde, s.turn]; },  // nur wenn sich das ändert, verfallen wartende Züge (Standard: immer)
+  react(s, seat, lvl, rnd) { return { ms: 1200, a }; }, // Computer außer der Reihe, sonst null
+  think(s, seat, rnd) { return 900; }, // Bedenkzeit des Computers in ms
+  clock(s) { return 0; },     // Zugzeit in Sekunden, danach zieht ein Computer
+};
+const p = openPartie(ctx, rules, {
+  onView(v, m) {},  // zeichnen. m.me eigener Platz, m.away[platz] 'offline' | 'computer' | null, m.left Rest der Zugzeit in ms
+  onStatus(x) {},   // x.err: Zug abgelehnt (Text zeigen), x.lost: Spielleiter nicht erreichbar
+});
+p.act({ t: 'leg', card: 'h10' }); // Zug wünschen; p.busy, solange die Antwort fehlt
+p.stop();                         // in unmount()
+```
+
+Ein Zug ist immer ein Objekt mit Text `t`. `act(-1, …)` kommt nur aus `auto`; kommt derselbe Zug von einem Platz ab 0, ablehnen.
+Zufall nur über `rnd` in `create` und `act`: `rnd.dice(n)`, `rnd.die()`, `rnd.int(n)`, `rnd.shuffle(a)`, `rnd.pick(a)`,
+`rnd.chance(p)`. In Tests `makeDice(makeRng(1))`. Beispiel mit nachgebautem Netz: `tests/partie.test.js`.
+
+## Würfeln (`src/ui/dice.js`)
+
+Das Handy löst nur aus, gewürfelt wird in `act` mit `rnd`.
+
+```js
+import { normalizeRoll, rollForm, askRoll, throwDice, dieSVG } from '../ui/dice.js';
+normalize(roh) { return { roll: normalizeRoll(roh && roh.roll) }; }      // Einstellung, Standard 'beides'
+form(el, cfg, onChange) { rollForm(el, cfg.roll, (roll) => { cfg = { ...cfg, roll }; onChange(cfg); }); }
+const ask = askRoll(el, { mode: cfg.roll, label: 'Würfeln', hint: 'Schüttle dein Handy', onRoll: () => p.act({ t: 'wurf' }) });
+ask.stop();                          // wenn man nicht mehr dran ist
+await throwDice(el, [3, 5]);         // rollt und bleibt auf dem Ergebnis liegen; --die: Größe
+```
+
+`askRoll` kümmert sich um die Erlaubnis auf dem iPhone und zeigt den Knopf immer dort, wo es keinen Sensor gibt. Farben über
+`--roll-bg`, `--roll-ink`. `askRoll` nur einmal je Wurf aufrufen, nicht bei jedem Zeichnen neu.
+
+## Spieltisch und Karten (`src/ui/tisch.js`, `src/ui/karten.js`, `src/deck.js`)
+
+```js
+const tisch = new Tisch(el, { theme: { rim, felt, line, plate, ink, onPlate, onInk }, back: backParts({ bg: '#c8241c' }) });
+tisch.update({ me, seats: [{ name, lines: ['7 Karten'], cards: 7, on: true, dim: false, head: headSVG(name, i, { hat }) }], center: '<…>' });
+tisch.spot(platz);                   // { x, y } für fliegende Karten
+const hand = new Hand(el, { onTap: (c) => {} });
+hand.update({ cards: ['h10', 'pA'], picked: ['pA'], playable: null });
+```
+
+`el` braucht eine feste Höhe, der Rest passt sich an (2 bis 16 Plätze). Karten sind kurze Texte: `k` Kreuz, `p` Pik, `h`
+Herz, `r` Karo, dazu 2 bis 10, B, D, K, A; Joker `j1`, `j2`. `makeDeck(24 | 32 | 36 | 52, { jokers })`, `isCard` zum Prüfen fremder
+Züge, `sortHand`, `cardName`, `rankName`, `cardSVG`, `backSVG`. `deckFor(n)` ist die Voreinstellung: bis 4 Spieler klein,
+ab 5 groß. `Tisch` und `Hand` in `unmount()` mit `stop()` beenden. Schriften in der App: Alegreya Sans, Cinzel,
+Caveat, Lilita One; weitere als woff2 in den Ordner des Spiels legen, nicht aus dem Netz laden.
 
 ## Modul
 
@@ -31,6 +121,8 @@ export default {
 | `room` | siehe unten |
 
 ## Raum
+
+Spiele mit `openPartie` brauchen das nicht, nur Echtzeitspiele.
 
 | Aufruf | Bedeutung |
 | --- | --- |

@@ -56,7 +56,7 @@ def www = layout.buildDirectory.dir('www')
 def copySite = tasks.register('copySite', Sync) {
     from(site) {
         include 'files.txt'
-        include new File(site, 'files.txt').readLines().drop(1).collect { it.substring(65) }
+        include new File(site, 'files.txt').readLines().drop(1).collect { it.substring(it.indexOf(' ') + 1) }
     }
     into www.map { it.dir('www') }
 }

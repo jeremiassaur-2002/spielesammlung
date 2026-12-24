@@ -52,7 +52,7 @@ export function returnOptions(chips, led, winCard) {
 
 export function createGame({ seed, players, options = {} }) {
   const n = players.length;
-  if (n < 3 || n > 5) throw new RuleError('Wizard Extreme braucht 3 bis 5 Spieler');
+  if (n < 3 || n > 5) throw new RuleError('Extreme braucht 3 bis 5 Spieler');
   const opts = normalizeCfg({ ...options, game: 'extreme' }, n);
   const sd = splitSeed(seed);
   const s = {

@@ -1,6 +1,7 @@
 // Spiel-Einstellungen des Spielleiters (rein, ohne Netz). Engine und Oberfläche nutzen dieselbe Normalisierung.
 import { EDITION_SPECIALS, HOUSE, SPECIAL_NAMES } from './cards.js';
 import { LEVEL_NAMES, normalizeStandIn } from './levels.js';
+import { nameOf } from './names.js';
 
 export const EDITIONS = {
   klassik: { name: 'Klassik', short: 'Klassik' },
@@ -65,7 +66,7 @@ export function normalizeCfg(raw, n) {
 export function cfgProblems(cfg, n) {
   const out = [];
   if (cfg.game === 'extreme') {
-    if (n < 3 || n > 5) out.push('Wizard Extreme geht nur mit 3 bis 5 Personen.');
+    if (n < 3 || n > 5) out.push(nameOf('wizard') + ' Extreme geht nur mit 3 bis 5 Personen.');
     return out;
   }
   if (n < 3 || n > 6) out.push('Es braucht 3 bis 6 Spieler.');
@@ -75,7 +76,7 @@ export function cfgProblems(cfg, n) {
 
 export function cfgChips(cfg) {
   if (cfg.game === 'extreme') {
-    const out = ['Wizard Extreme', cfg.xLong ? 'Lange Partie' : 'Normale Länge', `Schwarzer Magier: ${cfg.xBase}`];
+    const out = [nameOf('wizard') + ' Extreme', cfg.xLong ? 'Lange Partie' : 'Normale Länge', `Schwarzer Magier: ${cfg.xBase}`];
     if (cfg.timer.sec) out.push(cfg.timer.mode === 'auto' ? `${cfg.timer.sec} s Zugzeit, dann Computer` : `${cfg.timer.sec} s Zugzeit, +${cfg.timer.pen} Strafpunkte je Überschreitung`);
     out.push(`Vertretung: ${LEVEL_NAMES[cfg.standIn]}`);
     const tt = trainerChip(cfg);
@@ -87,7 +88,7 @@ export function cfgChips(cfg) {
   const out = [cfg.edition === 'klassik' ? 'Klassik ohne Sonderkarten' : `${EDITIONS[cfg.edition].name}: ${k} Sonderkarten`];
   if (cfg.variant === 'hellsehen') out.push('Hellsehen');
   if (cfg.variant === 'einfarbig') out.push('Einfarbig');
-  if (cfg.variant === 'maximus') out.push('Wizard Maximus');
+  if (cfg.variant === 'maximus') out.push(nameOf('wizard') + ' Maximus');
   if (cfg.bid === 'pm1') out.push(`±1-Regel ab Runde ${cfg.pm1From}`);
   if (cfg.bid === 'free') out.push('Ansagen ohne ±1-Regel');
   if (cfg.bid === 'hidden') out.push('Verdeckte Ansage');

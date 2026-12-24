@@ -17,7 +17,8 @@ import java.util.regex.Pattern;
 
 /**
  * Eigene Kopie der Spielseite, damit die App ohne Internet läuft. Anfangs die mitgelieferte; ist Netz da, holt sie die neueste
- * von der Spielseite. Eine neue Kopie gilt erst, wenn jede Datei da ist und zu ihrer Prüfsumme in files.txt passt.
+ * von der Spielseite. Eine neue Kopie gilt erst, wenn jede Datei da ist und zu ihrer Prüfsumme in files.txt passt. Dateien, bei
+ * denen dort „frei“ steht (die Namensdatei), dürfen sich auch ohne neue Liste ändern und werden jedes Mal verglichen.
  */
 final class AppFiles {
     interface Net {
@@ -25,9 +26,10 @@ final class AppFiles {
     }
 
     static final String LIST = "files.txt";
+    private static final String FREE = "frei";
     private static final int MAX_FILES = 3000;
     private static final long MAX_BYTES = 80_000_000L;
-    private static final Pattern LINE = Pattern.compile("([0-9a-f]{64}) ([A-Za-z0-9_-][A-Za-z0-9._-]*(?:/[A-Za-z0-9_-][A-Za-z0-9._-]*)*)");
+    private static final Pattern LINE = Pattern.compile("([0-9a-f]{64}|frei) ([A-Za-z0-9_-][A-Za-z0-9._-]*(?:/[A-Za-z0-9_-][A-Za-z0-9._-]*)*)");
 
     static final class Copy implements LanServer.Files {
         final String version;
@@ -50,6 +52,13 @@ final class AppFiles {
             if (!sums.containsKey("index.html")) throw new IOException("Dateiliste unvollständig");
         }
 
+        /** Woran man diese Kopie erkennt: die Liste und der Inhalt der freien Dateien. */
+        String mark() throws IOException {
+            StringBuilder s = new StringBuilder(list);
+            for (Map.Entry<String, String> e : sums.entrySet()) if (e.getValue().equals(FREE)) s.append(sum(source.read(e.getKey())));
+            return sum(s.toString().getBytes(StandardCharsets.UTF_8));
+        }
+
         /** Nur, was in der Liste steht. */
         @Override
         public byte[] read(String path) throws IOException {
@@ -66,7 +75,7 @@ final class AppFiles {
         if (list == null) throw new IOException("Mitgelieferte Seite fehlt");
         Copy own = new Copy(new String(list, StandardCharsets.UTF_8), bundled);
         current = own;
-        String stamp = sum(list);
+        String stamp = own.mark();
         // Neu installiert: Die mitgelieferte Seite ist neuer als eine früher geladene.
         if (stamp.equals(text(new File(dir, "bundle")))) {
             String name = text(new File(dir, "current"));
@@ -83,7 +92,7 @@ final class AppFiles {
             write(new File(dir, "bundle"), stamp.getBytes(StandardCharsets.UTF_8));
         }
         File[] old = dir.listFiles();
-        if (old != null) for (File f : old) if (f.isDirectory() && !f.getName().equals(sum(current.list.getBytes(StandardCharsets.UTF_8)))) delete(f);
+        if (old != null) for (File f : old) if (f.isDirectory() && !f.getName().equals(current.mark())) delete(f);
     }
 
     Copy current() {
@@ -93,22 +102,25 @@ final class AppFiles {
     /** Holt die neueste Fassung. true: Es gab eine neue, sie gilt ab jetzt. */
     synchronized boolean update(Net net) throws IOException {
         byte[] raw = net.get(LIST);
-        String list = new String(raw, StandardCharsets.UTF_8);
         Copy was = current;
-        if (list.equals(was.list)) return false;
-        Copy next = new Copy(list, null);
-        String name = sum(raw);
+        Map<String, byte[]> free = new LinkedHashMap<>();
+        Copy next = new Copy(new String(raw, StandardCharsets.UTF_8), free::get);
+        for (Map.Entry<String, String> e : next.sums.entrySet()) if (e.getValue().equals(FREE)) free.put(e.getKey(), net.get(e.getKey()));
+        String name = next.mark();
+        if (name.equals(was.mark())) return false;
         File tmp = new File(dir, "neu");
         delete(tmp);
         long all = 0;
         for (Map.Entry<String, String> e : next.sums.entrySet()) {
             String path = e.getKey();
-            byte[] data = e.getValue().equals(was.sums.get(path)) ? was.read(path) : null;
-            if (data == null || !sum(data).equals(e.getValue())) data = net.get(path);
+            byte[] data = free.get(path);
+            boolean checked = data == null;
+            if (checked && e.getValue().equals(was.sums.get(path))) data = was.read(path);
+            if (data == null || (checked && !sum(data).equals(e.getValue()))) data = net.get(path);
             all += data.length;
             if (all > MAX_BYTES) throw new IOException("zu groß");
             // Mitten in einer Veröffentlichung können alte und neue Dateien gemischt kommen: dann beim nächsten Mal.
-            if (!sum(data).equals(e.getValue())) throw new IOException("Prüfsumme passt nicht: " + path);
+            if (checked && !sum(data).equals(e.getValue())) throw new IOException("Prüfsumme passt nicht: " + path);
             write(new File(tmp, path), data);
         }
         write(new File(tmp, LIST), raw);
