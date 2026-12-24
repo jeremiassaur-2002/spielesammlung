@@ -1,8 +1,10 @@
 // App-Steuerung: Start, Warteraum, Blätter (Menü, Regeln, Punkteblock), Verbindung.
 import { RoomClient } from '../room.js';
 import { ENGINE_VERSION } from '../engine.js';
-import { GAMES, gameOf, loadGame } from '../games.js';
-import { homeHTML } from './home.js';
+import { GAMES, HOME_ORDER, gameOf, loadGame, playersText } from '../games.js';
+import { mountHome, tileColor } from './home.js';
+import { nameOf } from '../names.js';
+import { Tisch } from './tisch.js';
 import { cardInfo, cardName, SUIT_NAMES } from '../cards.js';
 import { chipsHTML } from './xview.js';
 import { publicLevelName } from '../levels.js';
@@ -10,7 +12,7 @@ import { levelChipHTML, levelSheetHTML } from './levelview.js';
 import { isSolo, showApkLink } from './mode.js';
 import { PagePool } from '../pagepool.js';
 import { randomId } from '../net.js';
-import { moved, shuffled, versionMismatch } from '../seating.js';
+import { moved, swapped, shuffled, versionMismatch } from '../seating.js';
 import { normalizeCfg, cfgChips, EDITIONS } from '../config.js';
 import { makeEntry, addEntry, tricksOf } from '../archive.js';
 import { computeStats, statsHTML } from '../stats.js';
@@ -269,7 +271,7 @@ function archiveGame() {
 }
 
 const fmtDate = (ts) => { const d = new Date(ts); const p = (x) => String(x).padStart(2, '0'); return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()}, ${p(d.getHours())}:${p(d.getMinutes())}`; };
-const cfgTitle = (c) => { const n = normalizeCfg(c); if (n.game === 'extreme') return 'Wizard Extreme'; return EDITIONS[n.edition].name + (n.variant !== 'normal' ? ', ' + { hellsehen: 'Hellsehen', einfarbig: 'Einfarbig', maximus: 'Wizard Maximus' }[n.variant] : ''); };
+const cfgTitle = (c) => { const n = normalizeCfg(c); if (n.game === 'extreme') return nameOf('wizard') + ' Extreme'; return EDITIONS[n.edition].name + (n.variant !== 'normal' ? ', ' + { hellsehen: 'Hellsehen', einfarbig: 'Einfarbig', maximus: nameOf('wizard') + ' Maximus' }[n.variant] : ''); };
 
 function openArchive() {
   const list = archiveList();
@@ -501,7 +503,10 @@ function renderLobby() {
   $('#lobbyPlayers').querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => room.removeBot(b.dataset.rm)));
   $('#lobbyPlayers').querySelectorAll('[data-lvl]').forEach((b) => b.addEventListener('click', () => openLevel(b.dataset.lvl)));
   $('#lobbyPlayers').querySelectorAll('[data-mv]').forEach((b) => b.addEventListener('click', () => room.setSeatOrder(moved(ids, b.dataset.id, Number(b.dataset.mv)))));
-  $('#seatTools').hidden = !admin || lob.length < 2;
+  $('#seatTools').hidden = lob.filter((e) => e.online).length < 2;
+  $('#shuffleBtn').hidden = !admin;
+  $('#seatBtn').textContent = admin ? 'Plätze ändern' : 'Wer sitzt wo?';
+  if (seatView) seatView();
   // Bei Spielen ohne Computer zählen nur Menschen.
   const count = lob.filter((e) => e.online && (game.bots || !e.bot)).length;
   const stale = versionMismatch(lob, ENGINE_VERSION);
@@ -514,7 +519,7 @@ function renderLobby() {
   else if (room.match && room.match.mySeat === null) note = 'In diesem Raum läuft schon ein Spiel ohne dich.';
   else if (room.match) note = 'Die Partie wird geladen. Dafür muss der Spielleiter da sein.';
   else if (!game.ready) note = game.name + ' kommt bald.';
-  else if (admin) note = room.alone && !game.bots ? 'Allein spielen drei simulierte Mitspieler mit.' : count < min ? (SOLO && !page ? 'Nimm noch Computer dazu.' : need + (game.bots ? 'Lade Freunde ein oder nimm Computer dazu.' : 'Lade Freunde ein.')) : count > game.max ? `Höchstens ${game.max} Spieler: Die ersten ${game.max} spielen mit.` : 'Alle da? Dann los.';
+  else if (admin) note = room.alone && !game.bots ? 'Allein spielen drei simulierte Mitspieler mit.' : count < min ? (SOLO && !page ? 'Nimm noch Computer dazu.' : need + (game.bots ? 'Lade Freunde ein oder nimm Computer dazu.' : 'Lade Freunde ein.')) : count > game.max ? `Höchstens ${game.max} Spieler: Die ersten ${game.max} spielen mit.` : game.seats && count > game.seats ? `Es spielen immer ${game.seats}: ${seatNames(lob, game)} fangen an, die anderen schauen zu. Ändern kannst du das unter „Plätze ändern“.` : 'Alle da? Dann los.';
   else note = leader ? 'Warte, bis ' + leader.name + ' das Spiel startet.' : 'Verbinde …';
   $('#lobbyNote').textContent = note;
   const canBot = admin && game.bots && lob.length < game.max;
@@ -534,6 +539,46 @@ $('#shuffleBtn').addEventListener('click', () => {
   const lob = room.lobby;
   const on = lob.filter((e) => e.online).map((e) => e.id);
   room.setSeatOrder(shuffled(on, rnd).concat(lob.filter((e) => !e.online).map((e) => e.id)));
+});
+const seatNames = (lob, g) => { const n = lob.filter((e) => e.online && (g.bots || !e.bot)).slice(0, g.seats).map((e) => e.name); return n.slice(0, -1).join(', ') + ' und ' + n[n.length - 1]; };
+
+// Sitzplätze: Tisch von oben. Der Spielleiter tippt zwei an, dann tauschen sie. Alle anderen sehen nur zu.
+let seatView = null;
+$('#seatBtn').addEventListener('click', () => {
+  if (!room) return;
+  openSheet(`<h3>Wer sitzt wo?</h3><p id="seatHint"></p><div id="seatTable" class="seat-table"></div><div class="choice" id="seatActs"><button type="button" id="seatMix">Plätze auslosen</button><button type="button" data-close>Fertig</button></div>`, (sh) => {
+    let picked = null;
+    const list = () => room.lobby.filter((e) => e.online);
+    const tisch = new Tisch(sh.querySelector('#seatTable'), {
+      onSeat: (i) => {
+        const l = list();
+        if (!room.isAdmin || !l[i]) return;
+        const id = l[i].id;
+        if (picked === null || !l.some((e) => e.id === picked)) picked = id;
+        else {
+          const a = picked; picked = null;
+          if (a !== id) room.setSeatOrder(swapped(room.lobby.map((e) => e.id), a, id));
+        }
+        draw();
+      },
+    });
+    const draw = () => {
+      if (!sh.querySelector('#seatTable')) { tisch.stop(); seatView = null; return; }
+      const l = list(); const g = gameOf(room.gameId); const admin = room.isAdmin;
+      const me = l.findIndex((e) => e.id === deviceId);
+      const from = l.find((e) => e.id === picked);
+      sh.querySelector('#seatHint').textContent = admin ? 'Tippe zwei an, dann tauschen sie die Plätze. Gespielt wird im Uhrzeigersinn.' : 'Gespielt wird im Uhrzeigersinn. Umsetzen kann nur der Spielleiter.';
+      sh.querySelector('#seatMix').hidden = !admin;
+      tisch.update({
+        me: me < 0 ? null : me, showMe: true,
+        seats: l.map((e, i) => ({ name: e.name + (e.id === deviceId ? ' (du)' : ''), on: e.id === picked, dim: !!g.seats && i >= g.seats, lines: g.seats && i >= g.seats ? ['schaut zu'] : ['Platz ' + (i + 1)] })),
+        center: `<p>${from ? esc(from.name) + ' tauscht mit …' : 'Im Uhrzeigersinn'}</p>`,
+      });
+    };
+    seatView = draw;
+    sh.querySelector('#seatMix').addEventListener('click', () => $('#shuffleBtn').click());
+    draw();
+  });
 });
 $('#reloadLobbyBtn').addEventListener('click', () => location.reload());
 $('#addBotBtn').addEventListener('click', () => openLevel(null));
@@ -572,7 +617,7 @@ function openGameCfg(id) {
 // Spiel wechseln, der Raum bleibt.
 function openSwitch() {
   if (!room || !room.isAdmin) return;
-  openSheet(`<h3>Spiel wählen</h3><div class="cfg"><div class="opts">${Object.values(GAMES).map((g) => `<button type="button" class="${g.id === room.gameId ? 'on' : ''}" data-game="${g.id}" ${g.ready ? '' : 'disabled'}><b>${esc(g.name)}</b><small>${g.ready ? `${g.min} bis ${g.max} Spieler${g.bots ? ', auch Computer' : ''}` : 'kommt bald'}</small></button>`).join('')}</div></div><div class="choice"><button type="button" class="wide" data-close>Abbrechen</button></div>`, (sh) => {
+  openSheet(`<h3>Spiel wählen</h3><div class="cfg"><div class="opts">${HOME_ORDER.map((id) => GAMES[id]).sort((a, b) => b.ready - a.ready).map((g) => `<button type="button" class="${g.id === room.gameId ? 'on' : ''}" data-game="${g.id}" ${g.ready ? '' : 'disabled'}><b>${esc(g.name)}</b><small>${g.ready ? `${playersText(g)}${g.bots ? ', auch Computer' : ''}` : 'kommt bald'}</small></button>`).join('')}</div></div><div class="choice"><button type="button" class="wide" data-close>Abbrechen</button></div>`, (sh) => {
     sh.querySelectorAll('[data-game]').forEach((b) => b.addEventListener('click', () => { if (room) room.setGame(b.dataset.game); closeSheet(); }));
   });
 }
@@ -785,14 +830,16 @@ window.zstBack = () => {
   return false;
 };
 
-// ---------- Startbildschirm: vier Bereiche ----------
+// ---------- Startbildschirm ----------
 let pickedGame = 'wizard';
-function goHome() { closeSheet(); show('home'); }
+function goHome() { closeSheet(); show('home'); home.draw(); }
 function openStart(id) {
   const g = gameOf(id);
   pickedGame = g.id;
   const wizard = g.id === 'wizard';
-  $('#start').className = 'screen active s-' + g.id;
+  $('#start').style.background = wizard ? '' : tileColor(g.id)[0];
+  $('#start').style.color = wizard ? '' : tileColor(g.id)[1];
+  $('#start').className = 'screen active' + (wizard ? '' : ' plain') + (tileColor(g.id)[1] === '#fff' ? '' : ' light');
   $('#startTitle').textContent = g.name;
   $('#startTag').textContent = wizard && SOLO ? 'Sag voraus, wie viele Stiche du machst. Diese Fassung läuft ohne Server: Du spielst gegen Computer.' : wizard ? 'Sag voraus, wie viele Stiche du machst. Online mit Freunden, jeder am eigenen Handy.' : g.hint + '. Online mit Freunden, jeder am eigenen Handy.';
   $('#heroFan').hidden = !wizard;
@@ -801,8 +848,7 @@ function openStart(id) {
   startMsg(g.ready ? '' : g.name + ' wird gerade gebaut.');
   show('start');
 }
-$('#home').innerHTML = homeHTML({ solo: SOLO });
-$('#home').querySelectorAll('[data-game]').forEach((b) => b.addEventListener('click', () => openStart(b.dataset.game)));
+const home = mountHome($('#home'), { solo: SOLO, onPick: openStart });
 $('#homeBackBtn').addEventListener('click', goHome);
 
 // ---------- Start: wieder einsteigen oder Einladung ----------

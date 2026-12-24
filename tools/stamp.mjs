@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { nameOf } from '../src/names.js';
 
 const START = '<!--stamp-->';
 const END = '<!--/stamp-->';
@@ -21,6 +22,12 @@ export function stampHtml(html, files, v) {
   out = out.replace(/styles\.css\?v=[\w-]+/g, 'styles.css?v=' + v);
   out = out.replace(/src\/ui\/app\.js\?v=[\w-]+/g, 'src/ui/app.js?v=' + v);
   return out;
+}
+
+// Titel der Seite aus der Namensdatei (src/namen.js).
+export function nameHtml(html, app) {
+  const e = app.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  return html.replace(/<title>[^<]*<\/title>/, () => `<title>${e}</title>`).replace(/(name="apple-mobile-web-app-title" content=)"[^"]*"/, (_, k) => `${k}"${e}"`);
 }
 
 function listJs(dir, ext = '.js') {
@@ -41,6 +48,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   for (const f of [...files, ...css, 'styles.css']) h.update(f + '\0' + readFileSync(join(root, f)));
   const v = h.digest('hex').slice(0, 10);
   const file = join(root, 'index.html');
-  writeFileSync(file, stampHtml(readFileSync(file, 'utf8'), files, v));
+  const app = nameOf('app');
+  const manifest = join(root, 'manifest.webmanifest');
+  const m = JSON.parse(readFileSync(manifest, 'utf8'));
+  if (m.name !== app) writeFileSync(manifest, readFileSync(manifest, 'utf8').replace(/("(?:short_)?name": )"[^"]*"/g, (_, k) => k + JSON.stringify(app)));
+  writeFileSync(file, stampHtml(nameHtml(readFileSync(file, 'utf8'), app), files, v));
   console.log('Version', v, '–', files.length, 'Module');
 }
