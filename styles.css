@@ -274,7 +274,7 @@ p.tiptext { font-size: 16px; line-height: 1.5; }
 .deck .farb svg { width: 18px; height: 18px; }
 .deck .tcap { position: absolute; left: 0; top: calc(var(--dw) * 2.15 + 4px); white-space: nowrap; font-size: 12.5px; font-weight: 700; padding: 1px 8px; border-radius: 99px; background: rgba(0,0,0,.45); color: var(--cream); }
 
-.seats { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+#seats { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
 .seat {
   position: absolute; transform: translate(-50%, -50%); pointer-events: auto;
   background: rgba(8, 22, 14, .5); border: 1px solid rgba(201,164,76,.28); border-radius: 14px;
