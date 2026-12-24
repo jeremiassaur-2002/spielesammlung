@@ -111,14 +111,14 @@ export class Table {
     this.end = m.left === null || m.left === undefined ? null : at + m.left;
     if (evs.length) this.seen = evs[evs.length - 1].i;
     if (old && v.ev.length && v.ev[v.ev.length - 1].i < this.seen) this.seen = v.ev[v.ev.length - 1].i;
-    for (const e of evs) { if (e.e === 'start') this.log = []; const t = eventText(e, v); if (t) this.log.push([e.seat, t]); }
+    for (const e of evs) { if (e.e === 'start') this.log = []; const t = eventText(e, v); if (t) this.log.push([e.seat === undefined ? (e.got && v.me !== null && sum(e.got[v.me]) ? v.me : -1) : e.seat, t]); }
     if (this.log.length > 90) this.log.splice(0, this.log.length - 90);
     if (!v.dice) { this.dboxEl.innerHTML = ''; this.dice = null; } else if (!rolled && this.dice !== v.dice.join()) this.putDice(v.dice);
     if (this.sheet && this.sheet.live) { const { live } = this.sheet; if (live() === false) this.close(); }
     this.autoMode(old);
     this.render();
     const mine = (x) => x && x.me !== null && (x.phase === 'drop' ? !!x.drop[x.me] : x.phase !== 'over' && x.turn === x.me);
-    if (mine(v) && !(mine(old) && old.phase === v.phase && v.phase !== 'drop') && (v.phase !== 'main' && v.phase !== 'storm')) { sfx.turn(); if (old && navigator.vibrate) { try { navigator.vibrate(25); } catch { /* egal */ } } }
+    if (mine(v) && !(mine(old) && old.phase === v.phase && v.phase !== 'drop') && (v.phase !== 'main' && v.phase !== 'storm')) { if (old) sfx.turn(); if (old && navigator.vibrate) { try { navigator.vibrate(25); } catch { /* egal */ } } }
     if (v.phase === 'drop' && v.me !== null && v.drop[v.me] && !(this.sheet && this.sheet.id === 'drop')) this.dropSheet();
     if (v.phase === 'over') { if (!this.over) { this.over = true; this.close(); this.later(old ? 1500 : 0, () => { if (this.v.phase === 'over') this.renderEnd(); }); } else if (!this.endEl.hidden) this.renderEnd(); } else { this.over = false; this.endEl.hidden = true; }
   }
@@ -455,7 +455,7 @@ export class Table {
     this.mapEl.appendChild(d); if (goal) sfx.win(); else sfx.card();
     this.later(2300, () => d.remove());
   }
-  found(k) { this.open('found', `<div class="found">${art.cardSVG(k)}<h3>${CARD_TEXT[k][0]}</h3><p>${CARD_TEXT[k][1]}</p></div>${k !== 'fossil' ? '<p class="small">Du kannst die Karte ausspielen, sobald du in diesem Zug noch keine andere gespielt hast.</p>' : ''}<button type="button" class="pb hot" data-ui="close">Gut</button>`); }
+  found(k) { this.open('found', `<div class="found">${art.cardSVG(k)}<h3>${CARD_TEXT[k][0]}</h3><p>${CARD_TEXT[k][1]}</p></div>${k !== 'fossil' ? `<p class="small">${this.v.played ? 'In diesem Zug hast du schon eine Karte gespielt, die nächste geht ab deinem nächsten Zug.' : 'Du darfst sie gleich ausspielen, aber nur eine Karte je Zug.'}</p>` : ''}<button type="button" class="pb hot" data-ui="close">Gut</button>`); }
   tick() {
     if (!this.v) return;
     const s = this.end === null || this.end === undefined ? null : Math.max(0, Math.ceil((this.end - performance.now()) / 1000));
@@ -482,7 +482,7 @@ export class Table {
     this.open('menu', `<h3>Menü</h3><div class="mn">${m('rules', 'Regeln')}${m('log', 'Verlauf')}${m('sound', 'Ton: ' + (soundOn() ? 'an' : 'aus'))}${host ? m('stop', 'Partie beenden') : ''}${m('leave', 'Raum verlassen')}</div>${CLOSE}`);
   }
   logSheet() {
-    this.open('log', `<h3>Verlauf</h3><ol class="log">${this.log.slice(-60).reverse().map(([i, t]) => `<li><i class="pdot" style="background:${art.SEATS[i] || 'transparent'}"></i>${esc(t)}</li>`).join('')}</ol>${this.histogram()}${CLOSE}`);
+    this.open('log', `<h3>Verlauf</h3><ol class="log">${this.log.slice(-60).reverse().map(([i, t]) => `<li><i class="pdot" style="${i < 0 ? 'visibility:hidden' : `background:${art.SEATS[i]}`}"></i>${esc(t)}</li>`).join('')}</ol>${this.histogram()}${CLOSE}`);
   }
   histogram() {
     const r = this.v.rolls; const max = Math.max(...r, 1); const all = r.reduce((a, b) => a + b, 0);

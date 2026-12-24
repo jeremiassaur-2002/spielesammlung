@@ -62,7 +62,7 @@ export function makeRules({ host = null, napping = () => false } = {}) {
       if (s.phase === 'drop') return 700 + rnd.int(400);
       // Nach dem Würfeln Zeit zum Zuschauen, sonst zügig.
       const last = s.ev.length ? s.ev[s.ev.length - 1].e : '';
-      return (['yield', 'roll', 'storm', 'steal', 'goal', 'dome', 'station'].includes(last) ? 1700 : 750) + rnd.int(400);
+      return (['yield', 'roll', 'storm', 'steal', 'goal', 'dome', 'station'].includes(last) ? 1400 : 650) + rnd.int(350);
     },
   };
 }

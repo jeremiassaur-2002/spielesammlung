@@ -81,7 +81,7 @@
 .g-planet .did { font-size: 19px; font-weight: 800; line-height: 1.15; text-wrap: balance; } .g-planet .todo { font-size: 16px; line-height: 1.25; text-wrap: balance; }
 .g-planet .dock { position: absolute; z-index: 3; left: 8px; right: 8px; bottom: 6px; padding: 12px; border-radius: 16px; background: #fff; color: var(--ink); box-shadow: 0 -2px 0 3px rgba(29,23,67,.55); animation: planet-up .18s ease-out; }
 .g-planet .dock .small { margin-top: 4px; }
-.g-planet .dock ul { list-style: none; margin: 8px 0 0; padding: 0; } .g-planet .dock li { display: flex; align-items: center; gap: 4px; min-height: 44px; border-top: 1px solid #e2ddf5; } .g-planet .dock li span { flex: 1; } .g-planet .dock li b { max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 4px; }
+.g-planet .dock ul { list-style: none; margin: 8px 0 0; padding: 0; } .g-planet .dock li { display: flex; align-items: center; gap: 4px; min-height: 50px; border-top: 1px solid #e2ddf5; } .g-planet .dock li > span { flex: 1; } .g-planet .dock li b { max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 4px; }
 .g-planet .dock li.no { color: #6c648f; }
 .g-planet .of { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .g-planet .opts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
@@ -120,7 +120,7 @@
 .g-planet .rl { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 8px 0; border-top: 1px solid #e2ddf5; } .g-planet .rl > span:last-child { grid-column: 1 / -1; }
 .g-planet .pickr { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 4px 0 6px; }
 .g-planet .pc { border-radius: 12px; overflow: hidden; display: grid; } .g-planet .pc.on { box-shadow: 0 0 0 3px var(--ink); }
-.g-planet .pc button { border: 0; background: none; display: grid; justify-items: center; gap: 2px; padding: 8px 0 5px; min-height: 78px; align-content: center; } .g-planet .pc strong { font-size: 20px; line-height: 1.1; min-height: 22px; } .g-planet .pc small { font-size: 14px; font-weight: 700; } .g-planet .pc button:disabled { opacity: .5; }
+.g-planet .pc button { border: 0; background: none; display: grid; justify-items: center; gap: 2px; padding: 8px 0 5px; min-height: 78px; align-content: center; } .g-planet .pc strong { font-size: 20px; line-height: 1.1; min-height: 22px; } .g-planet .pc small { font-size: 14px; font-weight: 700; } .g-planet .pc:not(.on) button:disabled { opacity: .5; }
 .g-planet .pc .less { min-height: 40px; padding: 0; font-size: 24px; line-height: 1; font-weight: 800; background: rgba(29,23,67,.13); } .g-planet .pc .less:disabled { opacity: .3; }
 .g-planet .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .g-planet .tabs button { min-height: 48px; border: 2px solid #d3cdec; border-radius: 12px; background: #fff; font-weight: 700; line-height: 1.15; } .g-planet .tabs .on { border-color: var(--ink); background: var(--ink); color: #fff; }
 .g-planet .times { display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; text-align: center; font-weight: 700; } .g-planet .times button { min-height: 46px; border: 2px solid var(--ink); border-radius: 12px; background: #fff; font-size: 22px; font-weight: 800; } .g-planet .times button:disabled { opacity: .35; }
@@ -150,6 +150,7 @@
   .g-planet .ptl { padding: 5px 0 3px; } .g-planet .low { padding: 0 12px 4px; } .g-planet .say { min-height: 44px; } .g-planet .pt { --die: 36px; }
   .g-planet .pt .pb, .g-planet .roll .roll-btn { min-height: 48px; }
 }
+@media (max-width: 375px) { .g-planet .dock .opts { gap: 6px; } .g-planet .dock .opts button { flex: 1 1 auto; padding: 4px 6px; font-size: 15px; } }
 @media (max-width: 350px) { .g-planet .nr { gap: 4px; } .g-planet .pl { padding: 5px 5px; } }
 /* Quer und am Computer: Planet links, alles andere rechts */
 @media (min-width: 760px) and (min-aspect-ratio: 1/1) {
