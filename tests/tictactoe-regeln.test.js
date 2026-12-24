@@ -192,6 +192,13 @@ test('Stifte: jeder seine Farbe, eine vergebene nimmt kein anderer, Zuschauer ke
   assert.ok(rules.free({ t: 'stift' }) && !rules.free({ t: 'setz' }) && !rules.free({ t: 'tipp' }));
 });
 
+test('Ein Computer gibt seine Farbe ab, wenn ein Mensch sie will', () => {
+  const s = start({}, 2, [1]);
+  rules.act(s, 0, { t: 'stift', c: 1 }, rnd());
+  assert.deepEqual(s.pens, [1, 0]);
+  assert.ok(looksRight(rules.view(s, 0)));
+});
+
 test('Ein Farbwechsel lässt den wartenden Zug des anderen gelten, ein neuer Zug nicht', () => {
   const s = start();
   const a = JSON.stringify(rules.situation(s));
@@ -217,7 +224,7 @@ test('Eine Sicht aus dem Netz wird geprüft, bevor sie gezeichnet wird', () => {
     bad({ cells: [] }); bad({ cells: good.cells.map(() => '<img>') }); bad({ cells: null }); bad({ turn: 2 }); bad({ winner: 'x' });
     bad({ pens: [0, 99] }); bad({ pens: [0, 0] }); bad({ score: ['<b>', 0] }); bad({ score: [1] }); bad({ line: [99] }); bad({ line: 'abc' });
     bad({ phase: '<b>' }); bad({ last: { seat: 5, i: 0 } }); bad({ hint: { seat: 0, i: 200, why: 'gut' } }); bad({ hint: { seat: 0, i: 1, why: '<b>' } });
-    bad({ round: 'x' }); bad({ tips: ['x', 1] }); bad({ target: 12 }); bad({ cfg: null }); bad({ cfg: { fassung: 'x' } }); bad({ fields: [1] });
+    bad({ round: 'x' }); bad({ tips: ['x', 1] }); bad({ target: 12 }); bad({ cfg: null }); bad({ cfg: { fassung: 'x' } }); bad({ fields: [1] }); bad({ bots: ['<b>', 0] });
   }
   for (const x of [null, 1, 'x', []]) assert.equal(looksRight(x), false);
 });

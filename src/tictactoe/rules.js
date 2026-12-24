@@ -7,7 +7,7 @@ import { botMove, tipFor } from './bots.js';
 export { legalCells };
 export const TIPS_PER_ROUND = 3;
 export const WHYS = ['sieg', 'feld', 'sperren', 'gut'];
-export const PENS = [['#1f4fa3', 'Blau'], ['#c22f2f', 'Rot'], ['#1d8a4e', 'Grün'], ['#7a3aa0', 'Lila'], ['#e07b12', 'Orange'], ['#d6438a', 'Pink'], ['#0f8f9c', 'Türkis'], ['#22304a', 'Schwarz']];
+export const PENS = [['#1f4fa3', 'Blau'], ['#c22f2f', 'Rot'], ['#1d8a4e', 'Grün'], ['#7a3aa0', 'Lila'], ['#cc6806', 'Orange'], ['#d6438a', 'Pink'], ['#0f8f9c', 'Türkis'], ['#22304a', 'Schwarz']];
 
 // ---------- Einstellungen ----------
 export const OPTIONS = { fassung: ['klassisch', 'gross'], tipps: ['aus', 'drei', 'immer'], voll: ['remis', 'mehr'] };
@@ -50,7 +50,8 @@ const ACTS = {
   },
   stift(s, seat, { c }) {
     need(Number.isInteger(c) && c >= 0 && c < PENS.length, 'Diese Farbe gibt es nicht');
-    need(s.pens[1 - seat] !== c, 'Die Farbe hat schon der andere');
+    need(s.pens[1 - seat] !== c || s.bots[1 - seat], 'Die Farbe hat schon der andere');
+    if (s.pens[1 - seat] === c) s.pens[1 - seat] = s.pens[seat]; // Ein Computer tauscht gern
     s.pens[seat] = c;
   },
   weiter(s) {
@@ -74,7 +75,7 @@ export function looksRight(v) {
   return ['play', 'end'].includes(v.phase) && count(v.round) && count(v.count) && count(v.draws)
     && list(v.cells, n, (c) => c === null || who(c)) && (big ? list(v.fields, 9, (f) => f === null || f === 'voll' || who(f)) : v.fields === null)
     && (v.target === null || (big && inside(v.target, 9))) && (v.phase === 'play' ? who(v.turn) : v.turn === null) && (v.winner === null || who(v.winner))
-    && pair(v.score, count) && pair(v.pens, (c) => inside(c, PENS.length)) && v.pens[0] !== v.pens[1] && (v.tips === null || pair(v.tips, count))
+    && pair(v.score, count) && pair(v.bots, (b) => typeof b === 'boolean') && pair(v.pens, (c) => inside(c, PENS.length)) && v.pens[0] !== v.pens[1] && (v.tips === null || pair(v.tips, count))
     && Array.isArray(v.line) && [0, 3].includes(v.line.length) && v.line.every((i) => inside(i, 9))
     && (v.last === null || (!!v.last && who(v.last.seat) && inside(v.last.i, n)))
     && (v.hint === null || (!!v.hint && who(v.hint.seat) && (v.hint.i === undefined || (inside(v.hint.i, n) && WHYS.includes(v.hint.why)))));
@@ -84,7 +85,7 @@ export const rules = {
   create({ players, cfg, rnd }) {
     const c = normalize(cfg);
     const first = rnd.int(2);
-    return { cfg: c, solo: players.slice(0, 2).every((p) => p.bot), round: 1, first, turn: first, score: [0, 0], draws: 0, pens: [0, 1], ...fresh(c) };
+    return { cfg: c, bots: [0, 1].map((i) => !!players[i].bot), round: 1, first, turn: first, score: [0, 0], draws: 0, pens: [0, 1], ...fresh(c) };
   },
   act(s, seat, a, rnd) {
     need(Object.hasOwn(ACTS, a.t), 'Ungültiger Zug');
@@ -98,7 +99,7 @@ export const rules = {
   over: () => false,
   bot: async (v, lvl, rnd, ctl) => ({ t: 'setz', i: await botMove(v, v.turn, lvl, rnd, ctl) }),
   safe: (v) => ({ t: 'setz', i: legalCells(v)[0] }),
-  auto: (s) => (s.phase === 'end' && s.solo ? { ms: 4000, a: { t: 'weiter' } } : null),
+  auto: (s) => (s.phase === 'end' && s.bots[0] && s.bots[1] ? { ms: 4000, a: { t: 'weiter' } } : null),
   free: (a) => a.t === 'stift',
   situation: (s) => [s.round, s.phase, s.count],
   think: (s, seat, rnd) => 650 + rnd.int(650),

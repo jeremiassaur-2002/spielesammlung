@@ -162,9 +162,9 @@ export async function bigSearch(s, seat, rnd, { sims, ms = 1300, stop = () => fa
   const q = search(s, seat, rnd);
   if (q.sure) return q.best();
   const end = Date.now() + ms;
-  for (let k = 0; k < sims && Date.now() < end; k += 150) {
-    q.run(Math.min(150, sims - k));
-    if (sims > 150) await new Promise((r) => { setTimeout(r, 0); });
+  for (let k = 0; k < sims && Date.now() < end; k += 400) {
+    q.run(Math.min(400, sims - k));
+    if (sims > 400) await new Promise((r) => { setTimeout(r, 0); });
     if (stop()) break;
   }
   return q.best();
@@ -183,7 +183,7 @@ function bigEasy(s, seat, rnd) {
 export async function botMove(v, seat, lvl, rnd, { stop } = {}) {
   if (!isBig(v)) return classicMove(v.cells, seat, lvl, rnd);
   if (lvl === 'leicht') return bigEasy(v, seat, rnd);
-  return bigSearch(v, seat, rnd, { sims: lvl === 'schwer' ? 6000 : 60, stop });
+  return bigSearch(v, seat, rnd, { sims: lvl === 'schwer' ? 16000 : 60, stop });
 }
 
 // Ein guter Zug und warum: sieg (gewinnt), feld (holt ein kleines Feld), sperren, gut.
@@ -197,7 +197,7 @@ export function tipFor(s, seat, rnd) {
     return { i, why: win.length ? 'sieg' : must.length ? 'sperren' : 'gut' };
   }
   const q = search(s, seat, rnd);
-  if (!q.sure) q.run(1200);
+  if (!q.sure) q.run(4000);
   const i = q.best();
   const g = new Fast(s, seat);
   const f = Math.floor(i / 9); const bit = 1 << (i % 9);
