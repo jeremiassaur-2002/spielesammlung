@@ -13,7 +13,7 @@ const game = (id, group, hint, min, max, o = {}) => ({ id, name: nameOf(id), gro
 const LIST = [
   game('wizard', 'karten', 'Stiche ansagen und genau treffen', 3, 6, { levels: BOT_LEVELS, ready: true, module: null, css: null }),
   game('uno', 'karten', 'Klassisch, Flip, Extreme und No Mercy', 2, 16, { levels: [...L3, 'allwissend'], ready: false }),
-  game('planet', 'plan', 'Tunnel und Kuppeln bauen, Rohstoffe tauschen', 2, 6, { ready: false }),
+  game('planet', 'plan', 'Tunnel und Kuppeln bauen, Rohstoffe tauschen', 2, 6, { ready: true }),
   game('buden', 'plan', 'Buden kaufen, Lichterketten aufhängen, Eintritt kassieren', 2, 6, { ready: false }),
   game('laender', 'plan', 'Gebiete besetzen und die Nachbarn angreifen', 2, 6, { ready: false }),
   game('poker', 'karten', 'Setzen, bluffen, aussteigen', 2, 8, { ready: false }),
