@@ -9,6 +9,17 @@ export const DEFAULT_BROKERS = [
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
+// Rechenwerk für die Verschlüsselung: das des Browsers; auf Seiten über http (Spielen ohne Internet) gibt es das nicht,
+// dann der Ersatz in JavaScript, der nur dort geladen wird.
+let subtleApi = null;
+export function useSubtle(s) { subtleApi = s; }
+async function subtle() {
+  if (!subtleApi) subtleApi = globalThis.crypto.subtle || (await import('./softcrypto.js')).subtle;
+  return subtleApi;
+}
+
+export async function sha256Hex(u8) { return hex(await (await subtle()).digest('SHA-256', u8)); }
+
 export function hex(buf) {
   return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
 }
@@ -41,16 +52,16 @@ function fromB64(str) {
 // Topic und Schlüssel werden aus dem Raum-Code abgeleitet: Fremde am Broker sehen nur Datensalat. Der Code ist kurz,
 // deshalb ist die Ableitung absichtlich langsam (PBKDF2), damit sich Codes nicht schnell durchprobieren lassen.
 export async function roomKeys(code, iterations = 600000) {
-  const base = await crypto.subtle.importKey('raw', enc.encode(code.trim().toUpperCase()), 'PBKDF2', false, ['deriveBits']);
-  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('spielesammlung/raum/v2'), iterations }, base, 512));
-  const key = await crypto.subtle.importKey('raw', bits.slice(0, 32), { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+  const base = await (await subtle()).importKey('raw', enc.encode(code.trim().toUpperCase()), 'PBKDF2', false, ['deriveBits']);
+  const bits = new Uint8Array(await (await subtle()).deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('spielesammlung/raum/v2'), iterations }, base, 512));
+  const key = await (await subtle()).importKey('raw', bits.slice(0, 32), { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
   return { topic: 'zst2/' + hex(bits.slice(32, 44)), key };
 }
 
 export async function seal(key, obj) {
   const iv = new Uint8Array(12);
   crypto.getRandomValues(iv);
-  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(obj))));
+  const ct = new Uint8Array(await (await subtle()).encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(obj))));
   const out = new Uint8Array(12 + ct.length);
   out.set(iv);
   out.set(ct, 12);
@@ -61,7 +72,7 @@ export async function unseal(key, text) {
   try {
     const b = fromB64(text);
     if (b.length < 13) return null;
-    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, key, b.slice(12));
+    const pt = await (await subtle()).decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, key, b.slice(12));
     return JSON.parse(dec.decode(pt));
   } catch {
     return null;
@@ -83,23 +94,23 @@ export async function loadIdentity(saved) {
     try {
       return {
         ...saved,
-        priv: await crypto.subtle.importKey('jwk', saved.jwk, EC, false, ['deriveBits']),
-        sig: await crypto.subtle.importKey('jwk', saved.sigJwk, SIG, false, ['sign']),
+        priv: await (await subtle()).importKey('jwk', saved.jwk, EC, false, ['deriveBits']),
+        sig: await (await subtle()).importKey('jwk', saved.sigJwk, SIG, false, ['sign']),
       };
     } catch { /* neu anlegen */ }
   }
-  const a = await crypto.subtle.generateKey(EC, true, ['deriveBits']);
-  const b = await crypto.subtle.generateKey(SIG, true, ['sign', 'verify']);
-  const raw = async (k) => toB64(new Uint8Array(await crypto.subtle.exportKey('raw', k)));
+  const a = await (await subtle()).generateKey(EC, true, ['deriveBits']);
+  const b = await (await subtle()).generateKey(SIG, true, ['sign', 'verify']);
+  const raw = async (k) => toB64(new Uint8Array(await (await subtle()).exportKey('raw', k)));
   return {
     pub: (await raw(a.publicKey)) + '.' + (await raw(b.publicKey)),
-    jwk: await crypto.subtle.exportKey('jwk', a.privateKey), sigJwk: await crypto.subtle.exportKey('jwk', b.privateKey),
+    jwk: await (await subtle()).exportKey('jwk', a.privateKey), sigJwk: await (await subtle()).exportKey('jwk', b.privateKey),
     priv: a.privateKey, sig: b.privateKey,
   };
 }
 
 export async function sign(ident, text) {
-  return toB64(new Uint8Array(await crypto.subtle.sign(SIGN, ident.sig, enc.encode(text))));
+  return toB64(new Uint8Array(await (await subtle()).sign(SIGN, ident.sig, enc.encode(text))));
 }
 
 const verifiers = new Map();
@@ -107,23 +118,23 @@ export async function verify(pub, text, sig) {
   try {
     if (!verifiers.has(pub)) {
       if (verifiers.size > 200) verifiers.clear();
-      verifiers.set(pub, crypto.subtle.importKey('raw', fromB64(pub.split('.')[1]), SIG, false, ['verify']));
+      verifiers.set(pub, (await subtle()).importKey('raw', fromB64(pub.split('.')[1]), SIG, false, ['verify']));
     }
-    return await crypto.subtle.verify(SIGN, await verifiers.get(pub), fromB64(sig), enc.encode(text));
+    return await (await subtle()).verify(SIGN, await verifiers.get(pub), fromB64(sig), enc.encode(text));
   } catch {
     return false;
   }
 }
 
 export async function pairKey(priv, pub) {
-  const other = await crypto.subtle.importKey('raw', fromB64(pub.split('.')[0]), EC, false, []);
-  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: other }, priv, 256));
+  const other = await (await subtle()).importKey('raw', fromB64(pub.split('.')[0]), EC, false, []);
+  const bits = new Uint8Array(await (await subtle()).deriveBits({ name: 'ECDH', public: other }, priv, 256));
   const label = enc.encode('zauberstich/pair/v1/');
   const mix = new Uint8Array(label.length + bits.length);
   mix.set(label);
   mix.set(bits, label.length);
-  const k = await crypto.subtle.digest('SHA-256', mix);
-  return crypto.subtle.importKey('raw', k, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+  const k = await (await subtle()).digest('SHA-256', mix);
+  return (await subtle()).importKey('raw', k, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
 }
 
 // Geheimer Startwert einer Partie: 256 Bit, damit niemand ihn aus den eigenen Karten durchprobieren kann.
