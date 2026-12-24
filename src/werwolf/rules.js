@@ -272,7 +272,7 @@ export function rulesFor(hostId, now = () => Date.now()) {
   const secret = (s, me) => {
     const r = s.role[me]; const up = s.alive[me]; const x = { r };
     if (r === 'wolf') { x.m = s.role.map((_, i) => i).filter((i) => i !== me && s.role[i] === 'wolf'); if (up && s.phase === 'nacht') { x.o = x.m.filter((i) => s.alive[i]).map((i) => [i, s.pick[i], s.done[i] ? 1 : 0]); x.u = quarrel(s); } }
-    if (r === 'seherin') x.seen = s.seen;
+    if (r === 'seherin') { x.seen = s.seen; x.neu = s.night && s.night.blick >= 0 ? 1 : 0; }
     if (r === 'heiler') x.last = s.last;
     if (r === 'hexe') { x.trank = s.trank; if (up && s.phase === 'hexe') { x.opfer = s.night.opfer; x.h = s.heal; } }
     if (s.couple && s.couple.includes(me)) x.lieb = s.couple.find((i) => i !== me);

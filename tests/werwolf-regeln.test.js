@@ -201,7 +201,7 @@ test('Noch eine Partie: neue Rollen, gleiche Leute, nur der Spielleiter', () => 
 
 // ---------- Geheimnisse ----------
 const PUBLIC_DIFF = ['me', 'x', 'votes'];
-const ERLAUBT = { wolf: ['m', 'o', 'u'], seherin: ['seen'], heiler: ['last'], hexe: ['trank', 'opfer', 'h'], amor: ['paar'], jaeger: [], dorf: [] };
+const ERLAUBT = { wolf: ['m', 'o', 'u'], seherin: ['seen', 'neu'], heiler: ['last'], hexe: ['trank', 'opfer', 'h'], amor: ['paar'], jaeger: [], dorf: [] };
 function secretsOk(R, s) {
   const base = R.view(s, null); const len = new Set();
   assert.deepEqual(secretOf(base), {});

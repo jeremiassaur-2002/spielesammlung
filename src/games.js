@@ -22,7 +22,7 @@ const LIST = [
   game('schummler', 'karten', 'Verdeckt ablegen und dabei lügen', 3, 8, { ready: false }),
   game('doppelkopf', 'karten', 'Finde heraus, wer dein Partner ist', 4, 16, { seats: 4, ready: false }),
   game('arschloch', 'karten', 'Karten loswerden und König werden', 3, 8, { ready: false }),
-  game('werwolf', 'alle', 'Wer im Dorf ist ein Wolf?', 5, 16, { ready: false }),
+  game('werwolf', 'alle', 'Wer im Dorf ist ein Wolf?', 5, 16, { bots: false, levels: [], ready: true }),
   game('meme', 'alle', 'Der beste Spruch zum Bild gewinnt', 3, 15, { bots: false, pauses: false, levels: [], ready: false }),
   game('rotz', 'alle', 'Zieh das nervigste Kind groß', 3, 6, { ready: false }),
   game('schach', 'zwei', 'Setz den König matt', 2, 16, { seats: 2, ready: false }),
