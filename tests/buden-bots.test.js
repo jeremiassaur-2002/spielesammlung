@@ -39,6 +39,6 @@ test('Das Nötigste geht in jeder Lage', () => {
 });
 
 test('Schulden: Computer verpfänden Einzelne, bevor sie eine vollständige Sorte zerlegen', () => {
-  const s = game(3); deals(s, 1, 28, 30, 31); s.lvl[31] = 1; deals(s, 0, 1, 2, 4, 13); s.lvl[1] = 2; s.cash[0] = 100; goTo(s, 31);
+  const s = game(3); deals(s, 1, 28, 30, 31); s.lvl[31] = 1; deals(s, 0, 19, 20, 22, 13); s.lvl[19] = 2; s.cash[0] = 100; goTo(s, 31);
   assert.deepEqual(botAction(viewFor(s, 0), 'schwer', dice()), { t: 'pawn', f: 13 });
 });
