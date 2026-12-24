@@ -23,8 +23,8 @@ const bid = (n, v, z) => ({ t: 'biete', n, v, ...(z ? { z } : {}) });
 const doubt = (s) => ({ t: 'zweifel', k: s.bids.length });
 
 test('Einstellungen: Standard, fremder Inhalt und Kurzform', () => {
-  assert.deepEqual(normalize(), { roll: 'beides', dice: 5, loss: 'eins', exact: 'zweifler', doubt: 'naechster', show: false, tips: false, time: 0 });
-  assert.deepEqual(normalize({ roll: 7, dice: 99, loss: '<b>', exact: null, doubt: {}, show: 'ja', tips: 1, time: -3 }), normalize());
+  assert.deepEqual(normalize(), { roll: 'beides', dice: 5, loss: 'eins', doubt: 'naechster', show: false, tips: false, time: 0 });
+  assert.deepEqual(normalize({ roll: 7, dice: 99, loss: '<b>', doubt: {}, show: 'ja', tips: 1, time: -3 }), normalize());
   assert.equal(normalize({ loss: 'daneben', show: true, time: 30 }).loss, 'daneben');
   assert.deepEqual(problems(normalize(), 1).length, 1);
   assert.deepEqual(problems(normalize(), 4), []);
@@ -100,11 +100,12 @@ test('Verlust „so viele wie daneben“ geht nie unter null', () => {
   assert.deepEqual(u.res.loss, [0, 2]);
 });
 
-test('Genau getroffen: nur der Zweifler oder alle außer dem Bieter', () => {
-  const dice = [[4, 1, 5], [4, 2, 3], [6, 6, 5]];
+test('Genau getroffen: Alle außer dem Bieter verlieren einen Würfel, und der Bieter beginnt', () => {
   for (const loss of ['eins', 'daneben']) {
-    const a = table(dice, { loss }); act(a, 0, bid(3, 4)); act(a, 1, doubt(a)); assert.deepEqual(a.res.loss, [0, 1, 0]);
-    const b = table(dice, { loss, exact: 'alle' }); act(b, 0, bid(3, 4)); act(b, 1, doubt(b)); assert.deepEqual(b.res.loss, [0, 1, 1]);
+    const s = table([[4, 1, 5], [4, 2, 3], [6, 6, 5], []], { loss });
+    act(s, 0, bid(3, 4)); act(s, 1, doubt(s));
+    assert.deepEqual(s.res.loss, [0, 1, 1, 0]); assert.equal(s.res.right, 0);
+    act(s, -1, { t: 'weiter' }); assert.equal(s.starter, 0);
   }
 });
 

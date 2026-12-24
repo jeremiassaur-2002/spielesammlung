@@ -3,7 +3,6 @@ import { normalizeRoll, ROLL_NAMES } from '../ui/dice.js';
 
 export const DICE = [3, 4, 5, 6]; // Würfel für jeden
 export const LOSS = ['eins', 'daneben'];
-export const EXACT = ['zweifler', 'alle'];
 export const DOUBT = ['naechster', 'jeder'];
 export const TIMES = [0, 30, 60, 90];
 
@@ -14,7 +13,6 @@ export function normalize(raw) {
     roll: normalizeRoll(c.roll),
     dice: one(DICE, c.dice) ?? 5,
     loss: one(LOSS, c.loss) ?? 'eins',
-    exact: one(EXACT, c.exact) ?? 'zweifler',
     doubt: one(DOUBT, c.doubt) ?? 'naechster',
     show: c.show === true,
     tips: c.tips === true,
@@ -26,7 +24,6 @@ export function chips(c) {
   return [
     `${c.dice} Würfel für jeden`,
     c.loss === 'eins' ? 'Falsch kostet einen Würfel' : 'Falsch kostet so viele wie daneben',
-    ...(c.exact === 'alle' ? ['Genau getroffen: alle anderen verlieren einen'] : []),
     ...(c.doubt === 'jeder' ? ['Jeder darf zweifeln'] : []),
     ...(c.show ? ['Zeigen und neu würfeln'] : []),
     ...(c.tips ? ['Tipps an'] : []),

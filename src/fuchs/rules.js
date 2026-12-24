@@ -44,8 +44,8 @@ function resolve(s, doubter) {
   const loss = s.p.map(() => 0);
   const many = s.cfg.loss === 'daneben' ? Math.abs(diff) : 1;
   if (diff < 0) loss[b.seat] = many;
-  else if (diff > 0 || s.cfg.exact === 'zweifler') loss[doubter] = Math.max(1, many);
-  else s.p.forEach((_, i) => { if (alive(s, i) && i !== b.seat) loss[i] = 1; });
+  else if (diff > 0) loss[doubter] = many;
+  else s.p.forEach((_, i) => { if (alive(s, i) && i !== b.seat) loss[i] = 1; }); // genau getroffen
   s.need = s.p.map((p, i) => i).filter((i) => alive(s, i) && !s.p[i].bot);
   s.p.forEach((p, i) => {
     loss[i] = Math.min(loss[i], p.n);
