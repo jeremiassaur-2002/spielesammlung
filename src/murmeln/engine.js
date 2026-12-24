@@ -102,6 +102,7 @@ export function looksRight(v) {
     && Array.isArray(v.tubes) && v.tubes.length === COLS && v.tubes.every((t) => Array.isArray(t) && t.length <= ROWS && t.every((x) => x === 0 || x === 1))
     && Array.isArray(v.line) && v.line.every(cell)
     && (v.last === null || (!!v.last && cell([v.last.col, v.last.row]) && seatOr(v.last.seat)))
+    && (v.away === undefined || pair(v.away, (x) => [null, 'offline', 'computer'].includes(x)))
     && (v.hints === null || pair(v.hints, int))
     && (v.hint === null || (!!v.hint && seatOr(v.hint.seat) && (v.hint.col === undefined || (inside(v.hint.col, COLS) && WHYS.includes(v.hint.why)))));
 }
