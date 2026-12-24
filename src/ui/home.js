@@ -11,8 +11,8 @@ export function rowsFor(n, W, H) {
   for (let r = 1; r <= n; r++) {
     const c = Math.ceil(n / r);
     const w = W / c; const h = H / r;
-    // Eine Kachel braucht unten rund 38 px Schrift; breiter als hoch bringt dem Bild nichts.
-    const score = Math.min(w, (h - 38) * 1.35) - (w < 78 ? 1000 : 0);
+    // So groß wird das Bild; unter 104 px Breite müssten lange Namen sehr klein werden.
+    const score = Math.min(w - 8, (h - (h < 100 ? 24 : 40)) * 1.2) - (w < 78 ? 1000 : w < 104 ? 30 : 0);
     if (!best || score > best.score) best = { score, r, c };
   }
   const base = Math.floor(n / best.r); const more = n - base * best.r;
@@ -29,8 +29,8 @@ function tile(id, w, h, solo, big = false) {
   const g = GAMES[id];
   const [bg, fg, box, art] = ART[id];
   const note = !g.ready ? 'Kommt bald' : solo && !g.bots ? 'Mit Testspielern' : playersText(g);
-  return `<button type="button" class="tile${g.ready ? '' : ' soon'}" data-game="${id}" style="background:${bg};color:${fg};--fs:${fitFont(g.name, w, big ? 21 : h < 100 ? 14.5 : 18)}px">
-    <svg viewBox="${box}" aria-hidden="true">${art}</svg><b>${esc(g.name)}</b><small>${w < 104 ? note.replace(' bis ', '–').replace(' Spieler', '') + (g.ready ? ' Spieler' : '') : note}</small></button>`;
+  return `<button type="button" class="tile${g.ready ? '' : ' soon'}" data-game="${id}"${h < 100 ? ` aria-label="${esc(g.name)}, ${note}"` : ''} style="background:${bg};color:${fg};--fs:${fitFont(g.name, w, big ? 21 : h < 70 ? 14.5 : h < 100 ? 16 : 18)}px">
+    <svg viewBox="${box}" aria-hidden="true">${art}</svg><b>${esc(g.name)}</b>${h < 100 ? '' : `<small>${w < 104 ? note.replace(' bis ', '–').replace(' Spieler', '') + (g.ready ? ' Spieler' : '') : note}</small>`}</button>`;
 }
 
 export function homeHTML({ solo = false, W = 390, H = 812 } = {}) {
