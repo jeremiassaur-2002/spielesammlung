@@ -163,7 +163,8 @@ export const rulesFor = (host) => ({
     return {
       me: has ? seat : null, host: s.host, cfg: s.cfg, phase: s.phase, round: s.round, turn: s.turn,
       p: s.p.map((p, i) => ({ name: p.name, bot: p.bot, n: p.n, wins: p.wins, shown: s.shown[i] })),
-      my: has ? s.dice[seat] : [], rolled: s.rolled, total: totalOf(s.p), bids: s.bids,
+      my: has ? s.dice[seat] : [], rolled: s.rolled, total: open ? sum(s.dice.map((d, i) => d.length + s.shown[i].length)) : totalOf(s.p), // beim Aufdecken noch die Zahl vor dem Verlust
+      bids: s.bids,
       dice: open ? s.dice : null, res: s.res, ready: s.ready, need: s.need, places: s.phase === 'ende' ? places(s) : null,
     };
   },

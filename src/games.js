@@ -30,7 +30,7 @@ const LIST = [
   game('schiffe', 'zwei', 'Finde die Flotte des anderen', 2, 16, { seats: 2, ready: false }),
   game('wurf', 'wuerfel', 'Weiterklettern oder lieber sichern', 2, 6, { ready: false }),
   game('maexchen', 'wuerfel', 'Würfeln, verdeckt ansagen, anzweifeln', 2, 8, { ready: false }),
-  game('fuchs', 'wuerfel', 'Höher bieten oder anzweifeln', 2, 8, { ready: false }),
+  game('fuchs', 'wuerfel', 'Höher bieten oder anzweifeln', 2, 8, { ready: true }),
   game('tictactoe', 'zwei', 'Drei in einer Reihe', 2, 16, { seats: 2, ready: false }),
   game('murmeln', 'zwei', 'Vier in einer Reihe', 2, 16, { seats: 2, ready: false }),
   game('kugel', 'zwei', 'Kugeln vom Brett schieben', 2, 16, { seats: 2, ready: false }),

@@ -177,6 +177,7 @@ test('Sicht: Fremde Würfel stehen erst nach dem Aufdecken darin', () => {
   }
   act(s, 1, doubt(s));
   assert.deepEqual(rules.view(s, null).dice[2], [6, 6, 6, 6]);
+  assert.equal(rules.view(s, null).total, 12, 'Würfelzahl verrät nicht schon das Ergebnis');
 });
 
 test('Sicht: kaputter Inhalt wird nicht gezeichnet', () => {
