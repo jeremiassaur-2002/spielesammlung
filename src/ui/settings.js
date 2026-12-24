@@ -2,6 +2,7 @@
 import { EDITIONS, TIMER_STEPS, normalizeCfg, numRoundsFor } from '../config.js';
 import { EDITION_SPECIALS, HOUSE, SPECIAL_NAMES } from '../cards.js';
 import { LEVELS, LEVEL_NAMES } from '../levels.js';
+import { nameOf } from '../names.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -29,7 +30,7 @@ export function cfgFormHTML(c, ctx = {}) {
   const sp = (e) => EDITION_SPECIALS[e].length;
   const hasWolke = EDITION_SPECIALS[c.edition].includes('WOL');
   let h = '<h3>Regeln einstellen</h3><div class="cfg">';
-  h += `<section><h4>Spiel</h4><div class="seg two">${opt('game', 'wizard', c.game, 'Wizard', '3–6 Personen')}${opt('game', 'extreme', c.game, 'Wizard Extreme', '3–5 Personen, mit Chips')}</div></section>`;
+  h += `<section><h4>Spiel</h4><div class="seg two">${opt('game', 'wizard', c.game, nameOf('wizard'), '3–6 Personen')}${opt('game', 'extreme', c.game, nameOf('wizard') + ' Extreme', '3–5 Personen, mit Chips')}</div></section>`;
   if (c.game === 'extreme') return h + xFormHTML(c) + timerHTML(c) + standInHTML(c) + trainerHTML(c, ctx.humans) + CLOSE;
   h += `<section><h4>Ausgabe</h4><div class="seg four">${['klassik', 'j20', 'j25', 'j30'].map((e) => opt('edition', e, c.edition, EDITIONS[e].name, e === 'klassik' ? 'ohne Sonderkarten' : sp(e) + ' Sonderkarten')).join('')}</div></section>`;
   h += '<section><h4>Ansagen</h4><div class="opts">';
@@ -44,7 +45,7 @@ export function cfgFormHTML(c, ctx = {}) {
     h += opt('variant', 'normal', c.variant, 'Normal');
     h += opt('variant', 'hellsehen', c.variant, 'Hellsehen', 'In Runde 1 siehst du die Karten der anderen, aber nicht deine eigene.');
     h += opt('variant', 'einfarbig', c.variant, 'Einfarbig', 'Nur 3–4 Personen. Jeder spielt eine eigene Farbe mit Zauberer und Narr, ohne Trumpf, 12 Runden ab 4 Karten.');
-    h += opt('variant', 'maximus', c.variant, 'Wizard Maximus', '5 Runden, jede mit allen 60 Karten. Trumpf: Blau, Rot, Grün, Gelb, dann keiner.');
+    h += opt('variant', 'maximus', c.variant, nameOf('wizard') + ' Maximus', '5 Runden, jede mit allen 60 Karten. Trumpf: Blau, Rot, Grün, Gelb, dann keiner.');
     h += '</div></section>';
   }
   if (hasWolke) h += `<section><h4>Wolke</h4><div class="seg two">${opt('wolke', 'trick', c.wolke, 'Sofort nach dem Stich')}${opt('wolke', 'end', c.wolke, 'Am Rundenende')}</div></section>`;
@@ -136,7 +137,7 @@ const BID_TEXT = {
 // Regeltext als HTML. cardEl liefert eine Kartengrafik (aus table.js), damit hier kein DOM-Code nötig ist.
 function xRulesHTML(c) {
   const t = c.timer;
-  return `<div class="rules"><h3>Wizard Extreme</h3><p class="hint">3–5 Personen, ${c.xLong ? 'lange Partie' : 'normale Länge'}, Schwarzer Magier ${c.xBase}</p>
+  return `<div class="rules"><h3>${esc(nameOf('wizard'))} Extreme</h3><p class="hint">3–5 Personen, ${c.xLong ? 'lange Partie' : 'normale Länge'}, Schwarzer Magier ${c.xBase}</p>
     <p>Ziel: am Ende die wenigsten Strafpunkte. Du sagst vorher, wie viele Stiche du machst und in welcher Farbe.</p>
     <h4>Karten und Runden</h4><ul><li>Fünf Farben: Gelb, Blau, Lila, Grün und Rot. Rot ist immer Trumpf.</li>
     <li>Zu dritt Werte 1–9, zu viert 1–12, zu fünft 1–15. Jeder bekommt 15 Karten, alle Karten werden gegeben.</li>
@@ -158,7 +159,7 @@ export function rulesHTML(cfg, cardEl) {
   if (c.game === 'extreme') return xRulesHTML(c);
   const specials = EDITION_SPECIALS[c.edition];
   const rounds = [3, 4, 5, 6].map((n) => `${n} Spielern ${numRoundsFor(c, n)}`);
-  let h = `<div class="rules"><h3>So wird gespielt</h3><p class="hint">${esc(EDITIONS[c.edition].name)}${c.variant !== 'normal' ? ', Variante ' + { hellsehen: 'Hellsehen', einfarbig: 'Einfarbig', maximus: 'Wizard Maximus' }[c.variant] : ''}</p>
+  let h = `<div class="rules"><h3>So wird gespielt</h3><p class="hint">${esc(EDITIONS[c.edition].name)}${c.variant !== 'normal' ? ', Variante ' + { hellsehen: 'Hellsehen', einfarbig: 'Einfarbig', maximus: nameOf('wizard') + ' Maximus' }[c.variant] : ''}</p>
     <p>Ziel: In jeder Runde genau so viele Stiche machen, wie du vorher ansagst.</p><h4>Ablauf einer Runde</h4><ul>`;
   if (c.variant === 'maximus') {
     h += '<li>Es gibt 5 Runden. In jeder Runde werden alle 60 Karten verteilt.</li><li>Trumpf ist fest: Runde 1 Blau, Runde 2 Rot, Runde 3 Grün, Runde 4 Gelb, Runde 5 kein Trumpf.</li>';

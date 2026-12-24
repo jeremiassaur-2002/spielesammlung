@@ -16,7 +16,7 @@ export const CARD_HINT = {
   porzellan: 'zu 20 Jahre',
   silber: 'zu 25 Jahre',
   perlmutt: 'zu 30 Jahre',
-  obsidian: 'zu Wizard Extreme',
+  obsidian: 'zu Extreme',
   figuren: 'Wappentiere, Scherenschnitt',
   edel: 'Goldprägung auf Bütten',
 };

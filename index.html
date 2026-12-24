@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-aMj7k0nfXLxax4qn+qeJ2gt3tGNrwMOlzx+J3kbK89o='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://i.imgflip.com; media-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' https://api.imgflip.com wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884 wss://public.cloud.shiftr.io ws://127.0.0.1:* ws://localhost:*; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-l5vmuZvwuZHIBaFxV7WsOL6w4U91MsYkuFSQ06/waic='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://i.imgflip.com; media-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' https://api.imgflip.com wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884 wss://public.cloud.shiftr.io ws://127.0.0.1:* ws://localhost:*; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Zauberstich</title>
@@ -15,10 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Caveat:wght@600&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=a6cbe92fcd">
+<link rel="stylesheet" href="styles.css?v=2f7120854f">
 </head>
 <body>
 
@@ -28,7 +25,7 @@
   <div class="start-wrap">
     <button type="button" class="linkbtn backbtn" id="homeBackBtn">Alle Spiele</button>
     <div class="hero-fan" id="heroFan" aria-hidden="true"></div>
-    <h1 class="title" id="startTitle">Wizard</h1>
+    <h1 class="title" id="startTitle"></h1>
     <p class="tagline" id="startTag">Sag voraus, wie viele Stiche du machst. Online mit Freunden, jeder am eigenen Handy.</p>
     <form id="startForm" class="start-form" autocomplete="off">
       <label for="nameInput">Dein Name</label>
@@ -53,7 +50,7 @@
     <p class="lobby-game" id="lobbyGame"></p>
     <p class="conn" id="lobbyConn"></p>
     <ul class="players" id="lobbyPlayers"></ul>
-    <div class="seat-tools" id="seatTools" hidden><span>Sitzordnung im Uhrzeigersinn, so wie ihr am Tisch sitzt.</span><button type="button" class="btn ghost small" id="shuffleBtn">Zufällig</button></div>
+    <div class="seat-tools" id="seatTools" hidden><button type="button" class="btn ghost small" id="seatBtn">Plätze ändern</button><button type="button" class="btn ghost small" id="shuffleBtn">Auslosen</button></div>
     <div class="version-warn" id="versionWarn" role="alert" hidden><p>Nicht alle haben dieselbe Version: <b id="versionNames"></b>. Bitte die App neu laden.</p><button type="button" class="btn small" id="reloadLobbyBtn">Neu laden</button></div>
     <p class="lobby-note" id="lobbyNote"></p>
     <div class="lobby-actions">
@@ -94,79 +91,87 @@
 
 <!--stamp--><script type="importmap">{
  "imports": {
-  "./src/ai/allwissend.js": "./src/ai/allwissend.js?v=a6cbe92fcd",
-  "./src/ai/experte.js": "./src/ai/experte.js?v=a6cbe92fcd",
-  "./src/ai/know.js": "./src/ai/know.js?v=a6cbe92fcd",
-  "./src/ai/leicht.js": "./src/ai/leicht.js?v=a6cbe92fcd",
-  "./src/ai/schwer.js": "./src/ai/schwer.js?v=a6cbe92fcd",
-  "./src/ai/sim.js": "./src/ai/sim.js?v=a6cbe92fcd",
-  "./src/ai/think.js": "./src/ai/think.js?v=a6cbe92fcd",
-  "./src/ai/ultra.js": "./src/ai/ultra.js?v=a6cbe92fcd",
-  "./src/ai/worker.js": "./src/ai/worker.js?v=a6cbe92fcd",
-  "./src/ai/xallwissend.js": "./src/ai/xallwissend.js?v=a6cbe92fcd",
-  "./src/ai/xexperte.js": "./src/ai/xexperte.js?v=a6cbe92fcd",
-  "./src/ai/xknow.js": "./src/ai/xknow.js?v=a6cbe92fcd",
-  "./src/ai/xleicht.js": "./src/ai/xleicht.js?v=a6cbe92fcd",
-  "./src/ai/xschwer.js": "./src/ai/xschwer.js?v=a6cbe92fcd",
-  "./src/ai/xsim.js": "./src/ai/xsim.js?v=a6cbe92fcd",
-  "./src/ai/xultra.js": "./src/ai/xultra.js?v=a6cbe92fcd",
-  "./src/archive.js": "./src/archive.js?v=a6cbe92fcd",
-  "./src/bot.js": "./src/bot.js?v=a6cbe92fcd",
-  "./src/cards.js": "./src/cards.js?v=a6cbe92fcd",
-  "./src/clean.js": "./src/clean.js?v=a6cbe92fcd",
-  "./src/config.js": "./src/config.js?v=a6cbe92fcd",
-  "./src/engine.js": "./src/engine.js?v=a6cbe92fcd",
-  "./src/extreme.js": "./src/extreme.js?v=a6cbe92fcd",
-  "./src/game.js": "./src/game.js?v=a6cbe92fcd",
-  "./src/games.js": "./src/games.js?v=a6cbe92fcd",
-  "./src/levels.js": "./src/levels.js?v=a6cbe92fcd",
-  "./src/match.js": "./src/match.js?v=a6cbe92fcd",
-  "./src/murmeln/art.js": "./src/murmeln/art.js?v=a6cbe92fcd",
-  "./src/murmeln/bots.js": "./src/murmeln/bots.js?v=a6cbe92fcd",
-  "./src/murmeln/config.js": "./src/murmeln/config.js?v=a6cbe92fcd",
-  "./src/murmeln/engine.js": "./src/murmeln/engine.js?v=a6cbe92fcd",
-  "./src/murmeln/main.js": "./src/murmeln/main.js?v=a6cbe92fcd",
-  "./src/murmeln/session.js": "./src/murmeln/session.js?v=a6cbe92fcd",
-  "./src/murmeln/settings.js": "./src/murmeln/settings.js?v=a6cbe92fcd",
-  "./src/murmeln/text.js": "./src/murmeln/text.js?v=a6cbe92fcd",
-  "./src/murmeln/ui.js": "./src/murmeln/ui.js?v=a6cbe92fcd",
-  "./src/net.js": "./src/net.js?v=a6cbe92fcd",
-  "./src/pagepool.js": "./src/pagepool.js?v=a6cbe92fcd",
-  "./src/ranking.js": "./src/ranking.js?v=a6cbe92fcd",
-  "./src/rng.js": "./src/rng.js?v=a6cbe92fcd",
-  "./src/room.js": "./src/room.js?v=a6cbe92fcd",
-  "./src/say.js": "./src/say.js?v=a6cbe92fcd",
-  "./src/seating.js": "./src/seating.js?v=a6cbe92fcd",
-  "./src/stats.js": "./src/stats.js?v=a6cbe92fcd",
-  "./src/tips.js": "./src/tips.js?v=a6cbe92fcd",
-  "./src/ui/app.js": "./src/ui/app.js?v=a6cbe92fcd",
-  "./src/ui/cardart.js": "./src/ui/cardart.js?v=a6cbe92fcd",
-  "./src/ui/effects.js": "./src/ui/effects.js?v=a6cbe92fcd",
-  "./src/ui/home.js": "./src/ui/home.js?v=a6cbe92fcd",
-  "./src/ui/houseview.js": "./src/ui/houseview.js?v=a6cbe92fcd",
-  "./src/ui/levelview.js": "./src/ui/levelview.js?v=a6cbe92fcd",
-  "./src/ui/look.js": "./src/ui/look.js?v=a6cbe92fcd",
-  "./src/ui/mode.js": "./src/ui/mode.js?v=a6cbe92fcd",
-  "./src/ui/sayview.js": "./src/ui/sayview.js?v=a6cbe92fcd",
-  "./src/ui/seatview.js": "./src/ui/seatview.js?v=a6cbe92fcd",
-  "./src/ui/settings.js": "./src/ui/settings.js?v=a6cbe92fcd",
-  "./src/ui/skins/common.js": "./src/ui/skins/common.js?v=a6cbe92fcd",
-  "./src/ui/skins/edel.js": "./src/ui/skins/edel.js?v=a6cbe92fcd",
-  "./src/ui/skins/figuren.js": "./src/ui/skins/figuren.js?v=a6cbe92fcd",
-  "./src/ui/skins/klassik.js": "./src/ui/skins/klassik.js?v=a6cbe92fcd",
-  "./src/ui/skins/obsidian.js": "./src/ui/skins/obsidian.js?v=a6cbe92fcd",
-  "./src/ui/skins/perlmutt.js": "./src/ui/skins/perlmutt.js?v=a6cbe92fcd",
-  "./src/ui/skins/porzellan.js": "./src/ui/skins/porzellan.js?v=a6cbe92fcd",
-  "./src/ui/skins/silber.js": "./src/ui/skins/silber.js?v=a6cbe92fcd",
-  "./src/ui/sound.js": "./src/ui/sound.js?v=a6cbe92fcd",
-  "./src/ui/table.js": "./src/ui/table.js?v=a6cbe92fcd",
-  "./src/ui/tip.js": "./src/ui/tip.js?v=a6cbe92fcd",
-  "./src/ui/xview.js": "./src/ui/xview.js?v=a6cbe92fcd",
-  "./src/view.js": "./src/view.js?v=a6cbe92fcd",
-  "./src/xbot.js": "./src/xbot.js?v=a6cbe92fcd"
+  "./src/ai/allwissend.js": "./src/ai/allwissend.js?v=2f7120854f",
+  "./src/ai/experte.js": "./src/ai/experte.js?v=2f7120854f",
+  "./src/ai/know.js": "./src/ai/know.js?v=2f7120854f",
+  "./src/ai/leicht.js": "./src/ai/leicht.js?v=2f7120854f",
+  "./src/ai/schwer.js": "./src/ai/schwer.js?v=2f7120854f",
+  "./src/ai/sim.js": "./src/ai/sim.js?v=2f7120854f",
+  "./src/ai/think.js": "./src/ai/think.js?v=2f7120854f",
+  "./src/ai/ultra.js": "./src/ai/ultra.js?v=2f7120854f",
+  "./src/ai/worker.js": "./src/ai/worker.js?v=2f7120854f",
+  "./src/ai/xallwissend.js": "./src/ai/xallwissend.js?v=2f7120854f",
+  "./src/ai/xexperte.js": "./src/ai/xexperte.js?v=2f7120854f",
+  "./src/ai/xknow.js": "./src/ai/xknow.js?v=2f7120854f",
+  "./src/ai/xleicht.js": "./src/ai/xleicht.js?v=2f7120854f",
+  "./src/ai/xschwer.js": "./src/ai/xschwer.js?v=2f7120854f",
+  "./src/ai/xsim.js": "./src/ai/xsim.js?v=2f7120854f",
+  "./src/ai/xultra.js": "./src/ai/xultra.js?v=2f7120854f",
+  "./src/archive.js": "./src/archive.js?v=2f7120854f",
+  "./src/bot.js": "./src/bot.js?v=2f7120854f",
+  "./src/cards.js": "./src/cards.js?v=2f7120854f",
+  "./src/clean.js": "./src/clean.js?v=2f7120854f",
+  "./src/config.js": "./src/config.js?v=2f7120854f",
+  "./src/deck.js": "./src/deck.js?v=2f7120854f",
+  "./src/engine.js": "./src/engine.js?v=2f7120854f",
+  "./src/extreme.js": "./src/extreme.js?v=2f7120854f",
+  "./src/game.js": "./src/game.js?v=2f7120854f",
+  "./src/games.js": "./src/games.js?v=2f7120854f",
+  "./src/levels.js": "./src/levels.js?v=2f7120854f",
+  "./src/match.js": "./src/match.js?v=2f7120854f",
+  "./src/murmeln/art.js": "./src/murmeln/art.js?v=2f7120854f",
+  "./src/murmeln/bots.js": "./src/murmeln/bots.js?v=2f7120854f",
+  "./src/murmeln/config.js": "./src/murmeln/config.js?v=2f7120854f",
+  "./src/murmeln/engine.js": "./src/murmeln/engine.js?v=2f7120854f",
+  "./src/murmeln/main.js": "./src/murmeln/main.js?v=2f7120854f",
+  "./src/murmeln/session.js": "./src/murmeln/session.js?v=2f7120854f",
+  "./src/murmeln/settings.js": "./src/murmeln/settings.js?v=2f7120854f",
+  "./src/murmeln/text.js": "./src/murmeln/text.js?v=2f7120854f",
+  "./src/murmeln/ui.js": "./src/murmeln/ui.js?v=2f7120854f",
+  "./src/namen.js": "./src/namen.js?v=2f7120854f",
+  "./src/names.js": "./src/names.js?v=2f7120854f",
+  "./src/net.js": "./src/net.js?v=2f7120854f",
+  "./src/pagepool.js": "./src/pagepool.js?v=2f7120854f",
+  "./src/partie.js": "./src/partie.js?v=2f7120854f",
+  "./src/ranking.js": "./src/ranking.js?v=2f7120854f",
+  "./src/rng.js": "./src/rng.js?v=2f7120854f",
+  "./src/room.js": "./src/room.js?v=2f7120854f",
+  "./src/say.js": "./src/say.js?v=2f7120854f",
+  "./src/seating.js": "./src/seating.js?v=2f7120854f",
+  "./src/stats.js": "./src/stats.js?v=2f7120854f",
+  "./src/tips.js": "./src/tips.js?v=2f7120854f",
+  "./src/ui/app.js": "./src/ui/app.js?v=2f7120854f",
+  "./src/ui/cardart.js": "./src/ui/cardart.js?v=2f7120854f",
+  "./src/ui/dice.js": "./src/ui/dice.js?v=2f7120854f",
+  "./src/ui/effects.js": "./src/ui/effects.js?v=2f7120854f",
+  "./src/ui/home.js": "./src/ui/home.js?v=2f7120854f",
+  "./src/ui/homeart.js": "./src/ui/homeart.js?v=2f7120854f",
+  "./src/ui/houseview.js": "./src/ui/houseview.js?v=2f7120854f",
+  "./src/ui/karten.js": "./src/ui/karten.js?v=2f7120854f",
+  "./src/ui/levelview.js": "./src/ui/levelview.js?v=2f7120854f",
+  "./src/ui/look.js": "./src/ui/look.js?v=2f7120854f",
+  "./src/ui/mode.js": "./src/ui/mode.js?v=2f7120854f",
+  "./src/ui/sayview.js": "./src/ui/sayview.js?v=2f7120854f",
+  "./src/ui/seatview.js": "./src/ui/seatview.js?v=2f7120854f",
+  "./src/ui/settings.js": "./src/ui/settings.js?v=2f7120854f",
+  "./src/ui/skins/common.js": "./src/ui/skins/common.js?v=2f7120854f",
+  "./src/ui/skins/edel.js": "./src/ui/skins/edel.js?v=2f7120854f",
+  "./src/ui/skins/figuren.js": "./src/ui/skins/figuren.js?v=2f7120854f",
+  "./src/ui/skins/klassik.js": "./src/ui/skins/klassik.js?v=2f7120854f",
+  "./src/ui/skins/obsidian.js": "./src/ui/skins/obsidian.js?v=2f7120854f",
+  "./src/ui/skins/perlmutt.js": "./src/ui/skins/perlmutt.js?v=2f7120854f",
+  "./src/ui/skins/porzellan.js": "./src/ui/skins/porzellan.js?v=2f7120854f",
+  "./src/ui/skins/silber.js": "./src/ui/skins/silber.js?v=2f7120854f",
+  "./src/ui/sound.js": "./src/ui/sound.js?v=2f7120854f",
+  "./src/ui/table.js": "./src/ui/table.js?v=2f7120854f",
+  "./src/ui/tip.js": "./src/ui/tip.js?v=2f7120854f",
+  "./src/ui/tisch.js": "./src/ui/tisch.js?v=2f7120854f",
+  "./src/ui/xview.js": "./src/ui/xview.js?v=2f7120854f",
+  "./src/view.js": "./src/view.js?v=2f7120854f",
+  "./src/xbot.js": "./src/xbot.js?v=2f7120854f"
  }
 }</script><!--/stamp-->
 <script src="vendor/mqtt.min.js"></script>
-<script type="module" src="src/ui/app.js?v=a6cbe92fcd"></script>
+<script type="module" src="src/ui/app.js?v=2f7120854f"></script>
 </body>
 </html>
