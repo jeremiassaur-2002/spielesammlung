@@ -7,8 +7,9 @@ const WIZARD = { id: 'wizard', name: 'Wizard', hint: 'Stiche ansagen und genau t
 const KURVE = { id: 'kurve', name: 'Achtung, die Kurve!', hint: 'Lenken, Lücken finden, übrig bleiben', min: 2, max: 6, bots: false, levels: [], ready: false, module: './kurve/main.js', css: './kurve/kurve.css' };
 const MEME = { id: 'meme', name: 'Meme-Runde', hint: 'Der beste Spruch zum Bild gewinnt', min: 3, max: 15, bots: false, levels: [], ready: false, module: './meme/main.js', css: './meme/meme.css' };
 const UNO = { id: 'uno', name: 'Uno', hint: 'Klassisch, Flip, Extreme und No Mercy', min: 2, max: 16, bots: true, pauses: true, levels: ['leicht', 'mittel', 'schwer', 'allwissend'], ready: false, module: './uno/main.js', css: './uno/uno.css' };
+const MURMELN = { id: 'murmeln', name: 'Vier Murmeln', hint: 'Zu zweit: Wer hat zuerst vier in einer Reihe?', min: 2, max: 2, bots: true, pauses: true, levels: ['leicht', 'mittel', 'schwer'], ready: true, module: './murmeln/main.js', css: './murmeln/murmeln.css' };
 
-export const GAMES = { wizard: WIZARD, kurve: KURVE, meme: MEME, uno: UNO };
+export const GAMES = { wizard: WIZARD, kurve: KURVE, meme: MEME, uno: UNO, murmeln: MURMELN };
 // Reihenfolge auf dem Startbildschirm: links oben, rechts oben, links unten, rechts unten.
 export const HOME_ORDER = ['wizard', 'kurve', 'meme', 'uno'];
 
