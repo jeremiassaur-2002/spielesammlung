@@ -48,8 +48,21 @@ export const floeSVG = (size) => `<path class="edge" d="${outline(size, 13)}"/><
 }).join('')}`;
 // Risse zwischen dem äußeren Ring und dem Rest. k von 0 bis 1: wie weit sie schon sind.
 export function cracks(size, k) {
-  const d = outline(size - 1, 0, -11);
-  return `<path class="crack" d="${d}" style="stroke-width:${r1(1.5 + 3 * k)};stroke-dasharray:${r1(10 + 60 * k)} ${r1(26 - 22 * k)}"/>`;
+  const R = (size - 0.5) * T; const n = size * 5; let main = ''; let side = '';
+  const jag = (i) => ((i * 37 + 11) % 13) / 13 - 0.5; // immer dieselben Zacken
+  for (let e = 0; e < 6; e++) {
+    const p = [0, 1].map((j) => { const a = (Math.PI / 3) * (e + j); return [Math.cos(a) * R, Math.sin(a) * R]; });
+    // Je weiter, desto länger reißt jede Seite auf, von einer Stelle nach beiden Richtungen.
+    const mid = Math.round(n * (0.3 + 0.4 * (jag(e) + 0.5))); const reach = Math.ceil(n * (0.18 + 0.82 * k));
+    const from = Math.max(0, mid - reach); const to = Math.min(n, mid + reach);
+    for (let i = from; i <= to; i++) {
+      const t = i / n; const f = i === 0 || i === n ? 1 : 1 + (jag(i + e * 7) * 15) / R;
+      const x = r1((p[0][0] + (p[1][0] - p[0][0]) * t) * f); const y = r1((p[0][1] + (p[1][1] - p[0][1]) * t) * f);
+      main += `${i === from ? 'M' : 'L'}${x} ${y}`;
+      if (i % 3 === e % 3 && i > from && i < to) { const g = i % 2 ? 1.12 : 0.9; side += `M${x} ${y}L${r1(x * g + jag(i) * 12)} ${r1(y * g - jag(i) * 12)}`; }
+    }
+  }
+  return `<path class="crack" d="${main}" style="stroke-width:${r1(2 + 3 * k)}"/><path class="crack" d="${side}" style="stroke-width:${r1(1 + 1.5 * k)}"/>`;
 }
 // Ein Eisbrocken für jedes Feld, das abbricht
 export const chunk = (c, flip, i) => {
@@ -66,10 +79,10 @@ export const band = (group, flip, cls) => {
   const a = p[0]; const b = p[p.length - 1];
   return `<path class="${cls} b2" d="M${a.x} ${a.y}L${b.x + 0.01} ${b.y}"/><path class="${cls}" d="M${a.x} ${a.y}L${b.x + 0.01} ${b.y}"/>`;
 };
-// Pfeil neben der vordersten Kugel, deg zeigt in die Richtung auf dem Bildschirm
+// Pfeil neben der vordersten Kugel, mit Kerbe: Ein gleichseitiges Dreieck zeigt nach drei Seiten zugleich. deg zeigt in die Richtung auf dem Bildschirm
 export const arrow = (c, flip, dir, on) => {
-  const { x, y } = at(c, flip); const deg = ((dir * 60) + (flip ? 180 : 0)) % 360; const a = (deg * Math.PI) / 180; const d = on ? 25 : 27;
-  return `<g transform="translate(${r1(x + Math.cos(a) * d)} ${r1(y + Math.sin(a) * d)}) rotate(${deg})"><path class="ar${on ? ' on' : ''}" d="${on ? 'M-10-13 11 0-10 13Z' : 'M-6-9 8 0-6 9Z'}"/></g>`;
+  const { x, y } = at(c, flip); const deg = ((dir * 60) + (flip ? 180 : 0)) % 360; const a = (deg * Math.PI) / 180; const d = on ? 36 : 32;
+  return `<g transform="translate(${r1(x + Math.cos(a) * d)} ${r1(y + Math.sin(a) * d)}) rotate(${deg})"><path class="ar${on ? ' on' : ''}" d="${on ? 'M-13-13 13 0-13 13-6 0Z' : 'M-8-9 11 0-8 9-4 0Z'}"/></g>`;
 };
 export const spray = (x, y) => `<g class="drops" style="transform:translate(${r1(x)}px,${r1(y)}px)"><ellipse rx="24" ry="8"/>${[[-24, -14], [-12, -24], [2, -28], [15, -22], [26, -12]].map(([dx, dy], i) => `<circle r="${3.5 - (i % 2)}" style="--dx:${dx}px;--dy:${dy}px"/>`).join('')}</g>`;
 

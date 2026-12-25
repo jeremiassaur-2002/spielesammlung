@@ -56,7 +56,7 @@
 .g-kugel .ice { fill: var(--ice); stroke: var(--ice); stroke-width: 6; stroke-linejoin: round; }
 .g-kugel .pit { fill: var(--pit); }
 .g-kugel .lip { fill: none; stroke: var(--lip); stroke-width: 2.5; }
-.g-kugel .crack { fill: none; stroke: var(--crack); stroke-linejoin: round; }
+.g-kugel .crack { fill: none; stroke: var(--crack); stroke-linejoin: miter; stroke-linecap: round; }
 .g-kugel .chunks g { transition: transform 1s cubic-bezier(.2,.6,.4,1), opacity .5s .5s; }
 .g-kugel .bn, .g-kugel .tr { fill: none; stroke: var(--pick); stroke-width: 45; stroke-linecap: round; }
 .g-kugel .bn.b2 { stroke: var(--pick-line); stroke-width: 49; }

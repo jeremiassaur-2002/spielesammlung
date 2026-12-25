@@ -53,7 +53,7 @@ export function headline(v, sel = null) {
 // Zeile unter dem Namen des Spiels. hot: Der Rand bricht bald.
 export function subline(v) {
   const left = untilBreak(v);
-  if (left !== null && left <= WARN) return { text: left === 1 ? 'Nach dem nächsten Zug bricht der Rand' : `Noch ${left} Züge, dann bricht der Rand`, hot: true };
+  if (left !== null && left <= WARN) return { text: left === 1 ? 'Rand bricht beim nächsten Zug' : `Rand bricht in ${left} Zügen`, hot: true };
   return { text: `Runde ${v.round}, ${num(GOALS[v.cfg.ziel])} im Wasser gewinnen`, hot: false };
 }
 
