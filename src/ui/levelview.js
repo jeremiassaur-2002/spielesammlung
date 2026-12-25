@@ -1,5 +1,5 @@
 // Computer-Stufen in der Oberfläche: Anzeige im Warteraum und Auswahlblatt.
-import { BOT_LEVELS, publicLevelName, LEVEL_NAMES, LEVEL_HINTS, normalizeLevel } from '../levels.js';
+import { BOT_LEVELS, publicLevelName, LEVEL_NAMES, levelHint, normalizeLevel } from '../levels.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -11,9 +11,9 @@ export function levelChipHTML(lvl, id) {
     : `<span class="lvl">${name}</span>`;
 }
 
-export function levelSheetHTML(title, cur, levels = BOT_LEVELS) {
+export function levelSheetHTML(title, cur, levels = BOT_LEVELS, gameId = 'wizard') {
   const c = levels.includes(cur) ? cur : levels[0];
-  const opts = levels.map((l) => `<button type="button" class="${l === c ? 'on' : ''}" data-pick="${l}" aria-pressed="${l === c}"><b>${LEVEL_NAMES[l]}</b><small>${LEVEL_HINTS[l]}</small></button>`).join('');
+  const opts = levels.map((l) => `<button type="button" class="${l === c ? 'on' : ''}" data-pick="${l}" aria-pressed="${l === c}"><b>${LEVEL_NAMES[l]}</b><small>${levelHint(gameId, l)}</small></button>`).join('');
   return `<h3>${esc(title)}</h3><div class="cfg"><div class="opts">${opts}</div></div>`
     + '<div class="choice"><button type="button" class="wide" data-close>Abbrechen</button></div>';
 }
