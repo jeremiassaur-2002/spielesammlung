@@ -1,6 +1,6 @@
 // Der Tisch: zeichnet den Stand vom Spielleiter und meldet Wünsche an ihn.
 import { AREAS, N, NEXT, ZONES, LANES } from './plan.js';
-import { areasOf, progress } from './auftrag.js';
+import { areasOf, weakOf, zoneDone, progress } from './auftrag.js';
 import { whyNot, reach, canMove, areasOfSeat, countOf, flagsOf, income, zonesOf, foggy, byHand, START_MAX, HELP, SWAP, HOLD, mustHold } from './engine.js';
 import { Welt, Mini } from './welt.js';
 import { INK, side, flagSVG } from './farben.js';
@@ -270,7 +270,7 @@ export class Table {
     const { v } = this; let h = ''; let alarm = false;
     if (this.lost) h = 'Der Spielleiter ist gerade nicht da. Das Spiel wartet so lange.';
     else if (v.me !== null && v.away[v.me]) h = 'Ein Computer spielt gerade für dich. <button type="button" class="le-l" data-ui="back">Selbst weiterspielen</button>';
-    else if (v.claim && v.phase !== 'ende') { alarm = true; h = v.claim.seat === v.me ? `Auftrag geschafft! Halte ihn, bis du wieder dran bist.` : `${esc(nameAt(v, v.claim.seat))} gewinnt beim nächsten Zug mit „${esc(taskName(v.claim.task))}“. Erobert ein Gebiet mit Ausrufezeichen!`; } else if (v.me === null) h = 'Du schaust zu.';
+    else if (v.claim && v.phase !== 'ende') { alarm = true; h = v.claim.seat === v.me ? `Auftrag geschafft! Halte ihn, bis du wieder dran bist.` : `${esc(nameAt(v, v.claim.seat))} gewinnt beim nächsten Zug mit „${esc(taskName(v.claim.task))}“. ${weakOf(v.claim.task, v.own, v.claim.seat, v.n).one ? 'Erobert ein Gebiet' : 'Erobert mehrere Gebiete'} mit Ausrufezeichen!`; } else if (v.me === null) h = 'Du schaust zu.';
     else if (v.out.includes(v.me) && v.phase !== 'ende') h = 'Du bist raus und schaust jetzt zu.';
     this.set('warn', h); this.warnEl.hidden = !h; this.warnEl.classList.toggle('hot', alarm);
   }
@@ -290,7 +290,7 @@ export class Table {
     if (f && (f.rolling || !job || (f.seat === v.me && sel === f.from && aim === f.to))) { sel = f.from; aim = f.to; arrow = { from: f.from, to: f.to }; } else if (v.phase === 'abwehr') { sel = v.fight.from; aim = v.fight.to; arrow = { from: sel, to: aim }; } else if (v.phase === 'zieh' && v.take) { sel = v.take.from; aim = v.take.to; if (job) arrow = { from: sel, to: aim }; } else if (sel !== null && aim !== null) arrow = { from: sel, to: aim };
     if (arrow) { arrow.hot = v.own[arrow.from] !== v.own[arrow.to]; arrow.far = !NEXT[arrow.from].includes(arrow.to); }
     if (v.me !== null && v.task[v.me] && !v.out.includes(v.me)) mark = areasOf(v.task[v.me], at.own, v.me);
-    if (v.claim && v.claim.seat !== v.me && v.phase !== 'ende') alarm = areasOf(v.claim.task, at.own, v.claim.seat).filter((a) => at.own[a] === v.claim.seat);
+    if (v.claim && v.claim.seat !== v.me && v.phase !== 'ende') alarm = weakOf(v.claim.task, at.own, v.claim.seat, v.n).areas;
     // Beim Nachziehen und Verschieben zählen die Fahnen gleich mit.
     let fl = at.fl;
     if (this.n !== null && !this.hold && (job === 'zieh' || (sel !== null && aim !== null))) { fl = fl.slice(); fl[sel] -= this.n; fl[aim] += this.n; }
@@ -554,7 +554,7 @@ export class Table {
     if (!t) { this.open(rulesHTML(v) + CLOSE); return; }
     const list = areasOf(t, v.own, me);
     const row = (own) => list.filter((a) => (v.own[a] === me) === own).map((a) => esc(areaName(a))).join(', ');
-    const zones = t === 'reise' ? `<p>Schon dabei: ${ZONES.filter((z) => !z.areas.some((a) => list.includes(a))).map((z) => esc(z.name)).join(', ') || 'noch keine Zone'}.</p>` : `${row(true) ? `<p><b>Hast du:</b> ${row(true)}</p>` : ''}<p><b>Zählt auch:</b> ${row(false) || 'nichts mehr'}</p>`;
+    const zones = t === 'reise' ? `<p>Schon dabei: ${ZONES.filter((z) => zoneDone(v.own, me, z)).map((z) => esc(z.name)).join(', ') || 'noch keine Zone'}.</p>` : `${row(true) ? `<p><b>Hast du:</b> ${row(true)}</p>` : ''}<p><b>Zählt auch:</b> ${row(false) || 'nichts mehr'}</p>`;
     const kap = t === 'kapitaen' ? `<p>Linien: ${LANES.map(([a, b]) => `${esc(areaName(a))} und ${esc(areaName(b))}`).join(', ')}.</p>` : '';
     this.open(`<h3>${esc(taskName(t))}</h3><p>${esc(taskText(t, v.n))} Bisher ${taskState(v, me)}.</p>${kap || zones}<p>${mustHold(v) ? `Gilt der Auftrag noch, wenn du das nächste Mal dran bist, hast du gewonnen. Ab Runde ${HOLD[v.cfg.sieg] + 1} zählt er sofort.` : 'Schaffst du ihn in deinem Zug, hast du gewonnen.'} Auf der Karte haben die Gebiete ein rundes weißes Zeichen.</p>${CLOSE}`);
   }

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { makeDice, RuleError } from '../src/partie.js';
 import { makeRng } from '../src/rng.js';
 import { AREAS, N, NEXT, ZONES, LANES, BORDERS, idOf, near } from '../src/laender/plan.js';
-import { TASKS, TASK_IDS, tasksFor, needOf, missing, progress, done, areasOf, chain, CAPE, EAST } from '../src/laender/auftrag.js';
+import { TASKS, TASK_IDS, tasksFor, needOf, missing, progress, done, areasOf, weakOf, chain, CAPE, EAST } from '../src/laender/auftrag.js';
 import { create, act, turn, view, compare, income, zonesOf, reach, whyNot, countOf, flagsOf, NONE, CARDS, HAND, HELP, HOLD, START_MAX } from '../src/laender/engine.js';
 import { normalize, problems, chips } from '../src/laender/config.js';
 import { applyInput } from '../src/laender/settings.js';
@@ -174,6 +174,19 @@ test('Aufträge: Zählung, Kette und Markierung stimmen überein', () => {
   const full = Array(N).fill(0); for (const t of TASK_IDS) for (let n = 2; n <= 6; n++) { assert.ok(done(full, 0, t, n)); if (TASKS[t].need) assert.ok(needOf(t, n) <= progress(full, 0, t, n).of); }
   const c = chain(full, 0); assert.equal(c.path[0], CAPE); assert.ok(EAST.includes(c.path.at(-1))); c.path.slice(1).forEach((a, i) => assert.ok(BORDERS.some(([x, y]) => (x === a && y === c.path[i]) || (y === a && x === c.path[i])), 'nur über Land'));
   assert.ok(!tasksFor(6).includes('landweg') && tasksFor(4).includes('landweg'));
+});
+
+test('Ausrufezeichen: Wer so ein Gebiet erobert, hält den Auftrag wirklich auf', () => {
+  const r = rng(21); let single = 0; let several = 0;
+  for (let k = 0; k < 4000; k++) {
+    const n = 2 + (k % 5); const own = Array.from({ length: N }, () => (r.chance(0.35 + (k % 7) / 12) ? 0 : 1));
+    for (const t of TASK_IDS) {
+      if (!done(own, 0, t, n)) continue;
+      const w = weakOf(t, own, 0, n); assert.ok(w.areas.length && w.areas.every((a) => own[a] === 0)); const without = (list) => own.map((o, a) => (list.includes(a) ? 1 : o));
+      if (w.one) { single++; for (const a of w.areas) assert.ok(!done(without([a]), 0, t, n), t); for (const a of own.keys()) if (own[a] === 0 && !w.areas.includes(a)) assert.ok(done(without([a]), 0, t, n), t); } else { several++; if (t !== 'landweg') assert.ok(!done(without(w.areas), 0, t, n), t); }
+    }
+  }
+  assert.ok(single > 50 && several > 50, `${single} ${several}`);
 });
 
 // Platz 0 fehlt nur noch der Euphrat für „Große Ströme“.

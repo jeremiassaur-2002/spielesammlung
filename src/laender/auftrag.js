@@ -89,6 +89,17 @@ export const done = (own, seat, id, players) => missing(own, seat, id, players) 
 export function areasOf(id, own, seat) {
   if (id === 'landweg') return chain(own, seat).path;
   if (id === 'kapitaen') return ENDS.slice();
-  if (id === 'reise') return ZONES.filter((z) => have(own, seat, z.areas) < PAIR).flatMap((z) => z.areas);
+  // Weltreise: Zonen, in denen nur noch ein Gebiet fehlt, sonst alle offenen.
+  if (id === 'reise') { const open = ZONES.filter((z) => !zoneDone(own, seat, z)); const next = open.filter((z) => have(own, seat, z.areas) === PAIR - 1); return (next.length ? next : open).flatMap((z) => z.areas); }
   return TASKS[id].areas;
+}
+export const zoneDone = (own, seat, z) => have(own, seat, z.areas) >= PAIR;
+// Jemand hat seinen Auftrag geschafft: Welche seiner Gebiete muss man ihm nehmen? one: Jedes davon genügt allein.
+export function weakOf(id, own, seat, players) {
+  const mine = own.flatMap((o, a) => (o === seat ? [a] : []));
+  const less = (list) => own.map((o, a) => (list.includes(a) ? -2 : o));
+  const hit = mine.filter((a) => !done(less([a]), seat, id, players));
+  if (hit.length) return { one: true, areas: hit };
+  const counts = id === 'reise' ? ZONES.filter((z) => zoneDone(own, seat, z)).flatMap((z) => z.areas) : id === 'kapitaen' ? LANES.filter(([a, b]) => own[a] === seat && own[b] === seat).flat() : areasOf(id, own, seat);
+  return { one: false, areas: [...new Set(counts)].filter((a) => own[a] === seat) };
 }
