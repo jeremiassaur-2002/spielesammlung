@@ -2,7 +2,8 @@
 // was er am echten Tisch auch sehen dürfte.
 import { RuleError } from '../partie.js';
 import { normalize } from './config.js';
-import { ARTEN, DECK, erlaubt, sieger, summe } from './spiel.js';
+import { ARTEN, DECK, erlaubt, sieger, sortiert, summe } from './spiel.js';
+import { decide } from './bots.js';
 import { REIZ, abrechnen, nullWert, ramsch, verteilen } from './wertung.js';
 
 const fail = (t) => { throw new RuleError(t); };
@@ -182,5 +183,14 @@ export const rules = {
   },
   free: (a) => ['bereit', 'kontra', 're'].includes(a.t),
   situation: (s) => [s.game, s.phase, s.k],
+  // Die Bedenkzeit hängt nie von den Karten ab, sonst verrät sie etwas.
+  think: (s, seat, rnd) => (s.phase === 'skat' || s.phase === 'druecken' ? 1300 : s.phase === 'reizen' ? 800 : 650) + rnd.int(600),
+  bot: (v, lvl, rnd, o) => decide(v, lvl, rnd, o),
+  safe(v) {
+    if (v.phase === 'reizen') return { t: 'passe' };
+    if (v.phase === 'skat') return { t: 'nimm' };
+    if (v.phase === 'druecken') return { t: 'spiel', art: 'grand', weg: sortiert(v.mine).slice(-2) };
+    return { t: 'karte', c: sortiert(v.legal, v.sp.art).at(-1) };
+  },
   clock: (s) => (s.turn >= 0 ? (s.phase === 'druecken' || s.phase === 'skat' ? s.cfg.timer * 2 : s.cfg.timer) : 0),
 };
