@@ -1,0 +1,1 @@
+Jahrmarktschrift: verkleinerte Fassung der Schrift „Rye“ (Copyright 2011 by Sorkin Type Co), nur lateinische Zeichen, Schnitt 400. SIL Open Font License 1.1, Volltext in `LIZENZ-jahrmarktschrift.txt`. Weil „Rye“ ein reservierter Schriftname ist, trägt die geänderte Fassung einen eigenen Namen.
