@@ -1,9 +1,15 @@
-# Zauberstich
+# Zauberstich, die Spielesammlung
 
-Ein Stichspiel nach den Regeln von **Wizard**, gespielt online mit Freunden, jeder am eigenen Handy.
-Vor jeder Runde sagst du an, wie viele Stiche du machst. Triffst du genau, gibt es Punkte, sonst Abzug.
+Spiele für Freunde, jeder am eigenen Handy: ohne Konto, ohne Werbung und ohne eigenen Server. Fehlen Leute, spielt in den
+meisten Spielen der Computer mit.
 
-**Spielen:** <https://jeremiassaur-2002.github.io/wizard/>
+**Spielen:** <https://jeremiassaur-2002.github.io/spielesammlung/>
+
+Alle 27 Spiele laufen online, gegen Computer und auch [ohne Internet](#ohne-internet-spielen), wenn ihr beieinander seid.
+
+> **Die Adresse ist neu.** Bis zum 25. Dezember 2026 endete sie auf `/wizard/`. Alte Links, QR-Codes und Symbole auf dem
+> Home-Bildschirm funktionieren nicht mehr. Wer die Android-App hat, installiert [zauberstich.apk](zauberstich.apk) einmal
+> neu über die alte. Name, Archiv und Statistik bleiben dabei erhalten.
 
 <p align="center">
   <img src="docs/bilder/start.jpg" width="220" alt="Startseite">
@@ -13,22 +19,78 @@ Vor jeder Runde sagst du an, wie viele Stiche du machst. Triffst du genau, gibt 
 
 ## Inhalt
 
+- [Die Spielesammlung](#die-spielesammlung)
 - [So kommst du ins Spiel](#so-kommst-du-ins-spiel)
 - [Eine Partie starten](#eine-partie-starten)
-- [Was die App kann](#was-die-app-kann)
-- [Regeln und Einstellungen](#regeln-und-einstellungen)
-- [Computer-Spieler](#computer-spieler)
+- [Ohne Internet spielen](#ohne-internet-spielen)
+- [Wizard: was es kann](#wizard-was-es-kann)
+- [Wizard: Regeln und Einstellungen](#wizard-regeln-und-einstellungen)
+- [Wizard: Computer-Spieler](#wizard-computer-spieler)
 - [Fair Play und Datenschutz](#fair-play-und-datenschutz)
 - [Technik](#technik)
 - [Entwickeln](#entwickeln)
 - [Projektaufbau](#projektaufbau)
 - [Hinweis zu Wizard](#hinweis-zu-wizard)
 
+## Die Spielesammlung
+
+<p align="center">
+  <img src="docs/bilder/sammlung.jpg" width="150" alt="Startbildschirm mit 27 Spielen">
+  <img src="docs/bilder/planet.jpg" width="150" alt="Planetensiedler">
+  <img src="docs/bilder/buden.jpg" width="150" alt="Budenbesitzer">
+  <img src="docs/bilder/wurf.jpg" width="150" alt="Noch ein Wurf">
+  <img src="docs/bilder/kugel.jpg" width="150" alt="Kugelschieber">
+  <img src="docs/bilder/poker.jpg" width="150" alt="Poker">
+</p>
+
+Auf dem Startbildschirm liegen alle Spiele auf einen Blick. Nach links gewischt sind sie nach Gruppen sortiert.
+
+| Spiel | Worum es geht | Spieler | Computer |
+|---|---|---|---|
+| **Karten** | | | |
+| Wizard | Stiche ansagen und genau treffen | 3 bis 6 | sechs Stufen |
+| Uno | Klassisch, Flip, Extreme, No Mercy und weitere Versionen | 2 bis 16 | vier Stufen |
+| Zehnter Stock | zehn Aufgaben, mit jeder ein Stockwerk höher | 2 bis 6 | ja |
+| Poker | setzen, bluffen, aussteigen | 2 bis 8 | ja |
+| Skat | reizen, drücken, stechen | 3 | ja |
+| Doppelkopf | herausfinden, wer dein Partner ist | 4 | ja |
+| Durak | angreifen, schlagen, nicht der Dumme sein | 2 bis 6 | ja |
+| Schummler | verdeckt ablegen und dabei lügen | 3 bis 8 | ja |
+| Arschloch | Karten loswerden und König werden | 3 bis 8 | ja |
+| **Große Spielpläne** | | | |
+| Planetensiedler | Tunnel und Kuppeln bauen, Rohstoffe tauschen | 2 bis 6 | ja |
+| Budenbesitzer | Buden kaufen, Lichterketten aufhängen, Eintritt kassieren | 2 bis 6 | ja |
+| Ländereroberer | Gebiete auf der Weltkarte besetzen, geheime Aufträge erfüllen | 2 bis 6 | ja |
+| **Würfel** | | | |
+| Noch ein Wurf | weiterklettern oder lieber sichern | 2 bis 6 | ja |
+| Wurmklau | Teller mit Würmern sichern oder klauen | 2 bis 7 | ja |
+| Mäxchen | würfeln, verdeckt ansagen, anzweifeln | 2 bis 8 | ja |
+| Flunkerfuchs | höher bieten oder anzweifeln | 2 bis 8 | ja |
+| **Zu zweit** | | | |
+| Schach | den König matt setzen, mit oder ohne Uhr | 2 | ja |
+| Mühle | drei in einer Reihe, dann fliegt ein Stein | 2 | ja |
+| Schiffe versenken | die Flotte des anderen finden | 2 | ja |
+| Vier Murmeln | vier in einer Reihe | 2 | ja |
+| Tic Tac Toe | klassisch oder in der großen Fassung | 2 | ja |
+| Kugelschieber | Pinguine gegen Walrosse auf dem Eis | 2 | ja |
+| **Für die große Runde** | | | |
+| Werwolf | Wer im Dorf ist ein Wolf? | 5 bis 16 | nein |
+| Meme-Runde | der beste Spruch zum Bild gewinnt | 3 bis 15 | nein |
+| Rotzlöffel | das nervigste Kind großziehen | 3 bis 6 | ja |
+| Galgenmännchen | Wörter raten, bevor das Männchen hängt | 2 bis 16 | ja |
+| Achtung, die Kurve! | lenken, Lücken finden, übrig bleiben | 2 bis 6 | nein |
+
+Wo nichts anderes steht, gibt es die Computer in drei Stufen: Leicht, Mittel und Schwer. In den Spielen für zwei und bei Skat
+und Doppelkopf dürfen bis zu 16 in den Raum, die übrigen schauen zu.
+
+Alle Namen stehen in einer einzigen Datei, `src/namen.js`. Wer dort einen Namen ändert, ändert ihn überall. Viele Spiele haben eine
+eigene Beschreibung mit Regeln und Quellen in `src/<Kennung>/README.md`.
+
 ## So kommst du ins Spiel
 
 | Gerät | So geht's |
 |---|---|
-| **Android** | [zauberstich.apk](zauberstich.apk) laden und öffnen. Beim ersten Mal fragt Android, ob Apps aus dieser Quelle installiert werden dürfen; das einmal erlauben. Die App lädt immer die neueste Fassung aus dem Netz, du musst sie also nie neu installieren. |
+| **Android** | [zauberstich.apk](zauberstich.apk) laden und öffnen. Beim ersten Mal fragt Android, ob Apps aus dieser Quelle installiert werden dürfen; das einmal erlauben. Die App bringt alle Spiele mit und holt sich neue Fassungen von selbst, sobald Netz da ist. Wer sie vor dem Spielen ohne Internet installiert hat, muss sie dafür **einmal** neu laden. |
 | **iPhone / iPad** | Den Link oben in Safari öffnen, auf **Teilen** tippen, dann **Zum Home-Bildschirm**. Danach startet Zauberstich wie eine App, ohne Adressleiste. |
 | **Computer** | Einfach den Link im Browser öffnen. |
 
@@ -37,18 +99,44 @@ Spielarchiv, Statistik).
 
 ## Eine Partie starten
 
-1. Namen eingeben, **Raum erstellen**. Du bist jetzt Spielleiter.
-2. Den fünfstelligen **Code** an die anderen schicken (oder über **Einladen** teilen). Sie geben ihn ein und
-   tippen **Beitreten**.
+1. Spiel antippen, Namen eingeben, **Raum erstellen**. Du bist jetzt Spielleiter.
+2. Den fünfstelligen **Code** an die anderen schicken. Sie geben ihn ein und tippen **Beitreten**. Oder auf **Einladen**
+   tippen: Wer bei dir ist, scannt den QR-Code, allen anderen schickst du den Link.
 3. Fehlen Leute, nimm **Computer** dazu und wähle ihre Stufe.
-4. Unter **Regeln einstellen** wählst du Spielart, Ausgabe und Regeln. Die Sitzordnung lässt sich ändern.
-5. **Start**. Gespielt wird zu dritt bis zu sechst (Wizard Extreme: drei bis fünf).
+4. Unter **Regeln einstellen** stellst du das Spiel ein, zum Beispiel Varianten und Zugzeit. Die Sitzordnung lässt sich ändern.
+5. **Start**. Wie viele mitspielen können, steht in der Tabelle oben (Wizard Extreme: drei bis fünf).
 
 Verliert jemand die Verbindung, können die anderen mit einem Tipp den Computer für ihn spielen lassen (die
 **Vertretung**); mit Zugzeit übernimmt der Computer nach Ablauf von selbst. Kommt er zurück, holt sein Handy den
 Stand nach und er spielt weiter. Ist der Spielleiter weg, wartet die Partie auf ihn.
 
-## Was die App kann
+## Ohne Internet spielen
+
+Das geht, wenn ihr beieinander seid und **einer die Android-App hat**. Die anderen brauchen nur ihre Kamera und den Browser,
+auch auf dem iPhone.
+
+1. In der Android-App ein Spiel öffnen und auf **Ohne Internet spielen** tippen, dann **Hotspot öffnen**. Android fragt
+   einmal nach der Erlaubnis „Geräte in der Nähe“ (bis Android 12: „Standort“).
+2. Die anderen scannen den Code **1. WLAN** und verbinden sich, danach den Code **2. Spiel**. Das Spiel öffnet sich im Browser.
+3. Namen eingeben, **Beitreten**, los.
+
+**Im selben WLAN, ohne Hotspot:** Tippe auf **Schon im selben WLAN**, oder in jedem Raum der Android-App auf **Einladen** und
+**Im selben WLAN**. Die anderen scannen einen einzigen QR-Code und bekommen das Spiel direkt von deinem Handy. Ist das Internet
+da, gilt zugleich der Raum-Code: Wer nicht bei euch ist, kommt mit ihm in denselben Raum. In Gast-WLANs dürfen sich Handys oft
+nicht sehen, dann hilft nur der Hotspot.
+
+Gut zu wissen:
+
+- Manche Handys wollen ein WLAN ohne Internet wieder verlassen. Dann „trotzdem verbunden bleiben“ wählen, auf Android notfalls
+  die mobilen Daten kurz ausschalten.
+- Der Raum läuft auf dem Handy des Spielleiters. Legt er die App in den Hintergrund, wartet die Partie. Geht der Hotspot aus,
+  bietet die App an, ihn wieder zu öffnen, und das Spiel geht weiter.
+- Wie viele Geräte in einen Hotspot passen, bestimmt das Handy, oft sind es 8 bis 10. Für größere Runden ein normales WLAN nehmen.
+- Bei Mitspielern im Browser kommt die Seite vom Handy des Spielleiters. Browser geben ihr deshalb keinen Schüttelsensor, gewürfelt
+  wird per Knopf. Name, Spielarchiv und eigene Memes vom Spielen im Netz sind dort ebenfalls nicht da.
+- Bekannte Meme-Vorlagen aus dem Netz fehlen ohne Internet.
+
+## Wizard: was es kann
 
 - **Echter Spieltisch:** Karten fächern sich auf, Stiche wandern zum Gewinner, Punkteblock wie auf Papier.
 - **Alle Ausgaben:** Klassik, 20 Jahre, 25 Jahre, 30 Jahre, jeweils mit ihren Sonderkarten.
@@ -69,7 +157,7 @@ Stand nach und er spielt weiter. Ist der Spielleiter weg, wartet die Partie auf 
 - **Aussehen:** Holztisch oder „Magisch bei Kerzenlicht“, dazu sieben Kartendesigns (Klassik, Porzellan,
   Silber, Perlmutt, Obsidian, Figuren, Edel). Alle Bilder sind eigene Zeichnungen.
 
-## Regeln und Einstellungen
+## Wizard: Regeln und Einstellungen
 
 Die Grundregeln stehen in der App unter **Regeln ansehen**. Der Spielleiter kann einstellen:
 
@@ -92,7 +180,7 @@ je nach Ausgabe. Halte im Spiel eine Karte gedrückt, dann erklärt die App ihre
 **Wertung Extreme:** übrige Farbchips 2, schwarze Chips 3, weiße Chips 4 Strafpunkte; wer am Ende die wenigsten
 hat, gewinnt.
 
-## Computer-Spieler
+## Wizard: Computer-Spieler
 
 Alle Stufen außer Allwissend spielen **fair**: Sie kennen nur, was ein Mensch an ihrem Platz auch weiß, also die eigene Hand,
 die gespielten Karten, die Ansagen bzw. Chips und wer welche Farbe nicht bedienen konnte. Ein Test tauscht
@@ -142,14 +230,17 @@ verteilen), die eigene Simulation ohne Blick in fremde Karten und in Extreme meh
   spielen, das Spiel starten oder Regeln ändern.
 - **Die Folge davon:** Der Spielleiter selbst könnte mit Entwicklerwerkzeugen alle Karten finden. Und ist sein Handy
   weg oder die App im Hintergrund, pausiert die Partie, bis er zurück ist; ein Neuladen übersteht sie.
+- **Ohne Internet** gilt derselbe Schutz. Der Vermittler auf dem Handy des Spielleiters sieht nur verschlüsselte Nachrichten. Die
+  Seite selbst kommt dort allerdings unverschlüsselt (http) durchs WLAN: Wer im selben Hotspot Angriffswerkzeuge einsetzt, könnte
+  sie unterwegs verändern. Mit den Entwicklerwerkzeugen des Browsers geht das nicht.
 - **Grenzen:** Beim ersten Beitritt vertrauen die Geräte dem, was sie im Raum zuerst sehen. Den Raum-Code also nur an
   die Mitspieler geben.
 - **Keine Werbung, keine Analyse, keine Konten.** Gespeichert wird nur lokal im Browser.
 
 ## Technik
 
-- **Reines HTML, CSS und JavaScript** (ES-Module), ohne Build-Schritt und ohne Framework. Einzige fremde
-  Bibliothek ist `vendor/mqtt.min.js`.
+- **Reines HTML, CSS und JavaScript** (ES-Module), ohne Build-Schritt und ohne Framework. Fremde
+  Bibliotheken liegen in `vendor/`: MQTT, dazu fürs Spielen ohne Internet QR-Codes und Verschlüsselung in JavaScript.
 - **Deterministische Spiel-Engine:** `src/engine.js` (Wizard) und `src/extreme.js` (Extreme) berechnen den
   Zustand aus Startwert, Regeln und Zügen. Sie laufen beim Spielleiter (`HostMatch` in
   `src/match.js`). Jeder Zug hat eine fortlaufende Nummer (Slot); die anderen Geräte bekommen je Zug nur die
@@ -162,8 +253,10 @@ verteilen), die eigene Simulation ohne Blick in fremde Karten und in Extreme meh
 - **Versionsstempel:** `tools/stamp.mjs` schreibt eine Import-Map mit `?v=` in `index.html`, damit nach einem
   Update alle Geräte frische Dateien laden. Haben Mitspieler eine ältere Fassung, zeigt der Warteraum einen
   Hinweis und der Start wartet, bis alle neu geladen haben.
-- **Android-App:** `android/` ist ein kleines Gradle-Projekt mit einer WebView, die die Online-Fassung lädt
-  (offline zeigt sie eine Hinweisseite). Der Signierschlüssel liegt nicht im Repository.
+- **Android-App:** `android/` ist ein kleines Gradle-Projekt mit einer WebView. Sie zeigt eine eigene Kopie der Seite und
+  vergleicht sie bei jedem Start mit der veröffentlichten (`files.txt` mit Prüfsummen). Fürs Spielen ohne Internet öffnet sie einen
+  Hotspot und startet einen kleinen Web- und Nachrichtenserver
+  ([Beschreibung](docs/superpowers/specs/2026-12-24-offline-design.md)). Der Signierschlüssel liegt nicht im Repository.
 
 ## Entwickeln
 
@@ -192,10 +285,16 @@ Werkzeuge in `tools/`:
 | `duel.mjs` | Doppel-Duell: ein Kandidat gegen lauter Experten auf denselben Kartenverteilungen |
 | `decide.mjs` | Entscheidungs-Duell: vergleicht einzelne Züge mit dem Experten (wenig Streuung) |
 | `browser.mjs` | zwei Handys im Browser mit lokalem Broker: Raum, Beitritt, Start, Bilder |
+| `lan.mjs` | startet den Server der Android-App am Computer (braucht Java): `node tools/lan.mjs`, dann von einem Handy im selben WLAN öffnen |
+| `lan-browser.mjs` | mehrere Handys im Browser ganz ohne Internet: Beitritt per QR-Code, Partie, Hotspot-Ausfall, Neustart der App; mit `WAY=wlan` im selben WLAN, einer per QR-Code und einer per Raum-Code |
 | `solo.mjs` | baut eine Fassung nur gegen Computer, ohne Netz (`node tools/solo.mjs <Zielordner>`) |
 
 **Ausliefern:** Tests grün, `node tools/stamp.mjs`, dann auf `main` pushen. GitHub Pages veröffentlicht den
-Stand von `main`; die Android-App lädt ihn beim nächsten Start.
+Stand von `main`; die Android-App lädt ihn beim nächsten Start. Eine neue `zauberstich.apk` braucht es nur, wenn sich etwas in
+`android/` ändert.
+
+**Android-App bauen** (Java 17 und Android-SDK): `gradle -p android assembleProbe` baut eine Test-App, die neben der echten
+installiert werden kann. `assembleRelease` baut die echte und braucht den Signierschlüssel.
 
 ## Projektaufbau
 
@@ -212,6 +311,8 @@ src/
   game.js             wählt je nach Spielart die passende Engine und Computer-Stufe
   room.js             Raum: Warteraum, Spielstart, Züge, Vertretung, Reaktionen
   net.js              MQTT-Verbindung zu mehreren Brokern, Verschlüsselung, Unterschriften
+  lanpool.js          Verbindung beim Spielen ohne Internet (statt der Broker)
+  softcrypto.js       Verschlüsselung, wo der Browser keine anbietet (Seite über http)
   match.js, view.js   Partie beim Spielleiter und die Sicht jedes Platzes
   games.js            Liste der Spiele auf dem Startbildschirm
   clean.js            prüft und entschärft, was von anderen Geräten kommt
@@ -224,7 +325,7 @@ src/
   ui/                 Oberfläche: Tisch, Blätter, Einstellungen, Kartenbilder (skins/)
 tests/                Tests mit node:test
 tools/                Werkzeuge (siehe oben)
-android/              Android-Projekt (WebView)
+android/              Android-Projekt (WebView, Hotspot, Server)
 docs/superpowers/     Spezifikation und Umsetzungspläne aller Ausbaustufen
 ```
 
@@ -232,4 +333,5 @@ docs/superpowers/     Spezifikation und Umsetzungspläne aller Ausbaustufen
 
 Wizard ist ein Spiel von Ken Fisher, erschienen bei AMIGO. Zauberstich ist ein privates Fanprojekt ohne
 Verbindung zu AMIGO und verwendet keine Original-Grafiken, Logos oder Texte der Spielschachtel. Die
-Hauskarten sind eigene Erfindungen.
+Hauskarten sind eigene Erfindungen. Auch die übrigen Spiele verwenden eigene Zeichnungen und Texte (die Meme-Runde dazu freie Bilder) und haben keine
+Verbindung zu den Verlagen ihrer Vorbilder.

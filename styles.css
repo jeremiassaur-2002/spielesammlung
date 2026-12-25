@@ -677,3 +677,30 @@ table.rank tr.me td { background: #fff3cf; }
 .awards li { display: grid; grid-template-columns: 30px 1fr; align-items: start; gap: 6px; font-size: 14px; line-height: 1.35; color: #3a2a12; }
 .awards .ai { font-size: 22px; line-height: 1; }
 .awards small { display: block; color: #6b5d48; font-size: 12.5px; }
+
+/* ---------- Ohne Internet spielen (ui/lan.js) ---------- */
+.sheet .lan-pick .btn.ghost, .lan-box .btn.ghost { background: #fffaf0; color: #2a1d08; border-color: #b89a52; }
+.sheet .lan-pick .hint { margin: 6px 2px 4px; }
+.sheet > .linkbtn, .lan-box .linkbtn { color: #6b4a10; width: 100%; }
+.sheet .lan-err { color: #9c241c; font-weight: 700; }
+.sheet .lan-list { margin: 0 0 10px; padding-left: 22px; font-size: 15px; line-height: 1.45; color: #4a3f33; }
+.lan-list li + li { margin-top: 6px; }
+.sheet a.btn { display: grid; place-items: center; text-decoration: none; }
+.lan-box { width: 100%; max-width: 420px; margin: 0 auto; }
+.lan-box[hidden] { display: none; }
+#lanBox { padding: 12px 14px; border-radius: 14px; background: var(--paper); color: var(--ink); box-shadow: 0 6px 16px rgba(0,0,0,.3); }
+.lan-box p { margin: 8px 0 0; font-size: 15px; line-height: 1.4; color: #4a3f33; text-align: center; }
+.lan-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.lan-tabs button { min-height: 44px; border-radius: 10px; border: 1px solid #b89a52; background: transparent; color: #4a3f33; font: inherit; font-weight: 700; cursor: pointer; }
+.lan-tabs button[aria-pressed="true"] { background: #2e1c10; border-color: #2e1c10; color: #fff; }
+.lan-tabs button:focus-visible { outline: 3px solid #7a5a1c; outline-offset: 1px; }
+.lan-qr { width: min(100%, 250px, 38vh); aspect-ratio: 1; margin: 10px auto 0; background: #fff; border-radius: 8px; overflow: hidden; }
+.lan-qr svg { display: block; width: 100%; height: 100%; }
+.lan-box .lan-data { user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; color: #2a1d08; }
+.lan-box details { margin-top: 8px; font-size: 14px; color: #4a3f33; text-align: left; }
+.lan-box summary { padding: 8px 0; text-align: center; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.lan-box ul { margin: 0; padding-left: 18px; line-height: 1.4; }
+.lan-box li + li { margin-top: 4px; }
+.lan-box li .linkbtn { padding: 8px 0; width: auto; font-size: 14px; }
+.lan-lost { position: fixed; z-index: 58; top: calc(6px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(94%, 440px); padding: 8px 14px; border-radius: 12px; background: #7a1f18; border: 1px solid #e0a06a; color: #fff; font-size: 14px; line-height: 1.35; text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+.lan-lost[hidden] { display: none; }
