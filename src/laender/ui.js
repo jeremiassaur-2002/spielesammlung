@@ -1,10 +1,10 @@
 // Der Tisch: zeichnet den Stand vom Spielleiter und meldet Wünsche an ihn.
 import { AREAS, N, NEXT, ZONES, LANES } from './plan.js';
 import { areasOf, progress } from './auftrag.js';
-import { whyNot, reach, canMove, areasOfSeat, countOf, flagsOf, income, zonesOf, foggy, byHand, START_MAX, HELP, SWAP, LONG } from './engine.js';
+import { whyNot, reach, canMove, areasOfSeat, countOf, flagsOf, income, zonesOf, foggy, byHand, START_MAX, HELP, SWAP, HOLD, mustHold } from './engine.js';
 import { Welt, Mini } from './welt.js';
 import { INK, side, flagSVG } from './farben.js';
-import { esc, eventText, lossText, winText, whyText, rulesHTML, taskName, taskText, taskState, nameAt, areaName, the, off, near, CARD_TEXT } from './text.js';
+import { esc, eventText, lossText, winText, whyText, rulesHTML, taskName, taskText, taskShort, taskState, nameAt, areaName, the, off, near, CARD_TEXT } from './text.js';
 import { nameOf } from '../names.js';
 import { askRoll, throwDice, dieSVG } from '../ui/dice.js';
 import { sfx, soundOn, setSound } from '../ui/sound.js';
@@ -270,7 +270,7 @@ export class Table {
     const { v } = this; let h = ''; let alarm = false;
     if (this.lost) h = 'Der Spielleiter ist gerade nicht da. Das Spiel wartet so lange.';
     else if (v.me !== null && v.away[v.me]) h = 'Ein Computer spielt gerade für dich. <button type="button" class="le-l" data-ui="back">Selbst weiterspielen</button>';
-    else if (v.claim && v.phase !== 'ende') { alarm = true; h = v.claim.seat === v.me ? `Auftrag geschafft! Halte ihn, bis du wieder dran bist.` : `${esc(nameAt(v, v.claim.seat))} hat „${esc(taskName(v.claim.task))}“ geschafft und gewinnt beim nächsten Zug. Erobert ein Gebiet mit Ausrufezeichen!`; } else if (v.me === null) h = 'Du schaust zu.';
+    else if (v.claim && v.phase !== 'ende') { alarm = true; h = v.claim.seat === v.me ? `Auftrag geschafft! Halte ihn, bis du wieder dran bist.` : `${esc(nameAt(v, v.claim.seat))} gewinnt beim nächsten Zug mit „${esc(taskName(v.claim.task))}“. Erobert ein Gebiet mit Ausrufezeichen!`; } else if (v.me === null) h = 'Du schaust zu.';
     else if (v.out.includes(v.me) && v.phase !== 'ende') h = 'Du bist raus und schaust jetzt zu.';
     this.set('warn', h); this.warnEl.hidden = !h; this.warnEl.classList.toggle('hot', alarm);
   }
@@ -301,7 +301,7 @@ export class Table {
     const { v } = this; const me = v.me; let h = '';
     if (me !== null && v.task[me]) {
       const p = progress((this.hold || v).own, me, v.task[me], v.n);
-      h = `<small>Dein geheimer Auftrag</small><b>${esc(taskName(v.task[me]))}</b><p>${esc(taskText(v.task[me], v.n))}</p><span class="le-pips">${Array.from({ length: p.of }, (_, i) => `<i class="${i < p.n ? 'y' : ''}"></i>`).join('')}<em>${p.n} von ${p.of}</em></span>`;
+      h = `<small>Dein geheimer Auftrag</small><b>${esc(taskName(v.task[me]))}</b><p>${esc(taskShort(v.task[me], v.n))}</p><span class="le-pips">${Array.from({ length: p.of }, (_, i) => `<i class="${i < p.n ? 'y' : ''}"></i>`).join('')}<em>${p.n} von ${p.of}</em></span>`;
     } else if (v.cfg.ziel === 'alles') h = `<small>Ziel</small><b>Alles erobern</b><p>Wer als Letzter noch Gebiete hat, gewinnt.${me === null ? '' : ` Du hast ${countOf(this.hold || v, me)} von ${N}.`}</p>`;
     else h = '<small>Ziel</small><b>Geheime Aufträge</b><p>Jeder hat einen eigenen Auftrag. Am Ende werden alle aufgedeckt.</p>';
     this.set('task', h);
@@ -556,7 +556,7 @@ export class Table {
     const row = (own) => list.filter((a) => (v.own[a] === me) === own).map((a) => esc(areaName(a))).join(', ');
     const zones = t === 'reise' ? `<p>Schon dabei: ${ZONES.filter((z) => !z.areas.some((a) => list.includes(a))).map((z) => esc(z.name)).join(', ') || 'noch keine Zone'}.</p>` : `${row(true) ? `<p><b>Hast du:</b> ${row(true)}</p>` : ''}<p><b>Zählt auch:</b> ${row(false) || 'nichts mehr'}</p>`;
     const kap = t === 'kapitaen' ? `<p>Linien: ${LANES.map(([a, b]) => `${esc(areaName(a))} und ${esc(areaName(b))}`).join(', ')}.</p>` : '';
-    this.open(`<h3>${esc(taskName(t))}</h3><p>${esc(taskText(t, v.n))} Bisher ${taskState(v, me)}.</p>${kap || zones}<p>${v.cfg.sieg === 'halten' && v.round <= LONG ? `Gilt der Auftrag noch, wenn du das nächste Mal dran bist, hast du gewonnen. Ab Runde ${LONG + 1} zählt er sofort.` : 'Schaffst du ihn in deinem Zug, hast du gewonnen.'} Auf der Karte haben die Gebiete ein rundes weißes Zeichen.</p>${CLOSE}`);
+    this.open(`<h3>${esc(taskName(t))}</h3><p>${esc(taskText(t, v.n))} Bisher ${taskState(v, me)}.</p>${kap || zones}<p>${mustHold(v) ? `Gilt der Auftrag noch, wenn du das nächste Mal dran bist, hast du gewonnen. Ab Runde ${HOLD[v.cfg.sieg] + 1} zählt er sofort.` : 'Schaffst du ihn in deinem Zug, hast du gewonnen.'} Auf der Karte haben die Gebiete ein rundes weißes Zeichen.</p>${CLOSE}`);
   }
   seat(i) {
     const { v } = this; const p = v.players[i]; const host = this.session.isHost && !p.bot && i !== v.me;

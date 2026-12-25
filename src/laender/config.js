@@ -10,7 +10,7 @@ export function normalize(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
   return {
     ziel: one(['auftrag', 'alles'], r.ziel, DEFAULT.ziel),
-    sieg: one(['sofort', 'halten'], r.sieg, DEFAULT.sieg),
+    sieg: one(['halten', 'kurz'], r.sieg, DEFAULT.sieg),
     start: one(['selbst', 'zufall'], r.start, DEFAULT.start),
     karten: typeof r.karten === 'boolean' ? r.karten : DEFAULT.karten,
     abwehr: one(['auto', 'selbst'], r.abwehr, DEFAULT.abwehr),

@@ -25,7 +25,9 @@ export const areasOfSeat = (s, seat) => { const o = []; for (let a = 0; a < N; a
 export const countOf = (s, seat) => { let n = 0; for (const x of s.own) if (x === seat) n++; return n; };
 export const flagsOf = (s, seat) => { let n = 0; for (let a = 0; a < N; a++) if (s.own[a] === seat) n += s.fl[a]; return n; };
 export const zonesOf = (s, seat) => ZONES.filter((z) => z.areas.every((a) => s.own[a] === seat));
-export const LONG = 8; // so viele Runden muss man den Auftrag halten, danach zählt er sofort, damit keine Partie ewig dauert
+// So viele Runden muss man einen geschafften Auftrag noch halten. Danach zählt er sofort, damit keine Partie ewig dauert.
+export const HOLD = { halten: 8, kurz: 3 };
+export const mustHold = (s) => s.round <= HOLD[s.cfg.sieg];
 export const income = (s, seat) => Math.max(3, Math.floor(countOf(s, seat) / 3)) + zonesOf(s, seat).reduce((n, z) => n + z.bonus, 0);
 export const foggy = (s, a) => s.nebel.some((x) => x.a === a);
 export const linked = (s, from, to) => near(from, to) || (!!s.ballon && s.ballon.from === from && s.ballon.to === to);
@@ -145,7 +147,7 @@ function check(s) {
   if (s.cfg.ziel !== 'auftrag') return;
   if (s.claim && !done(s.own, s.claim.seat, s.task[s.claim.seat], s.n)) { log(s, { e: 'verpasst', seat: s.claim.seat, task: s.task[s.claim.seat] }); s.claim = null; }
   if (s.phase === 'start' || !done(s.own, s.turn, s.task[s.turn], s.n)) return;
-  if (s.cfg.sieg === 'sofort' || s.round > LONG) finish(s, [s.turn], 'auftrag');
+  if (!mustHold(s)) finish(s, [s.turn], 'auftrag');
   else if (!s.claim) { s.claim = { seat: s.turn, task: s.task[s.turn] }; log(s, { e: 'haelt', seat: s.turn, task: s.task[s.turn] }); }
 }
 
@@ -352,9 +354,9 @@ export function turn(s) {
 export function view(s, seat) {
   const over = s.phase === 'ende';
   const mine = (i) => i === seat;
-  const { deck, heap, put, task, hand, ev, ...open } = s;
+  const { deck, heap, put, task, hand, ev, players, ...open } = s;
   return {
-    ...open, me: seat,
+    ...open, me: seat, players: players.map((p) => ({ name: p.name, bot: !!p.bot, ...(p.lvl ? { lvl: p.lvl } : {}) })),
     task: task.map((t, i) => (mine(i) || over || (s.claim && s.claim.seat === i) ? t : null)),
     hand: hand.map((h, i) => (mine(i) ? h : null)), cards: hand.map((h) => h.length),
     put: put.map((p, i) => (mine(i) ? p : null)), ready: put.map((p) => !!p),

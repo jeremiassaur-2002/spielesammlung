@@ -5,8 +5,9 @@ import { makeDice, RuleError } from '../src/partie.js';
 import { makeRng } from '../src/rng.js';
 import { AREAS, N, NEXT, ZONES, LANES, BORDERS, idOf, near } from '../src/laender/plan.js';
 import { TASKS, TASK_IDS, tasksFor, needOf, missing, progress, done, areasOf, chain, CAPE, EAST } from '../src/laender/auftrag.js';
-import { create, act, turn, view, compare, income, zonesOf, reach, whyNot, countOf, flagsOf, NONE, CARDS, HAND, HELP, LONG, START_MAX } from '../src/laender/engine.js';
+import { create, act, turn, view, compare, income, zonesOf, reach, whyNot, countOf, flagsOf, NONE, CARDS, HAND, HELP, HOLD, START_MAX } from '../src/laender/engine.js';
 import { normalize, problems, chips } from '../src/laender/config.js';
+import { applyInput } from '../src/laender/settings.js';
 import { looksRight } from '../src/laender/pruefen.js';
 import { odds } from '../src/laender/chancen.js';
 
@@ -198,10 +199,12 @@ test('Auftrag geschafft und wieder verloren: weiter geht es, der Auftrag ist wie
   while (s.own[Nil] === 0) act(s, 1, { t: 'angriff', from, to: Nil }, loaded([6, 6, 6], s.fl[Nil] > 1 ? [1, 1] : [1]));
   assert.equal(s.claim, null); assert.equal(view(s, 1).task[0], null); assert.ok(s.ev.some((e) => e.e === 'verpasst')); pass(s, 1); pass(s, 2); assert.equal(s.turn, 0); assert.equal(s.phase, 'setz');
 });
-test('Sofort gewinnen: als Einstellung und nach der achten Runde', () => {
-  let s = almost({ sieg: 'sofort' }); strike(s); assert.equal(s.phase, 'ende'); assert.deepEqual(s.winners, [0]);
-  s = almost(); s.round = LONG; strike(s); assert.notEqual(s.phase, 'ende');
-  s = almost(); s.round = LONG + 1; strike(s); assert.equal(s.phase, 'ende');
+test('Sofort gewinnen: nach der achten Runde, in einer kurzen Partie nach der dritten', () => {
+  for (const sieg of ['halten', 'kurz']) {
+    let s = almost({ sieg }); s.round = HOLD[sieg]; strike(s); assert.notEqual(s.phase, 'ende');
+    s = almost({ sieg }); s.round = HOLD[sieg] + 1; strike(s); assert.equal(s.phase, 'ende'); assert.deepEqual(s.winners, [0]);
+  }
+  assert.ok(HOLD.kurz < HOLD.halten);
 });
 test('Rundengrenze: die meisten Gebiete, dann die meisten Fähnchen, sonst geteilt', () => {
   const s = scene([['Nil', 9]], { cfg: { runden: 8 } }); s.round = 8;
@@ -234,8 +237,9 @@ test('Prüfung fremder Stände: echte gehen durch, kaputte nicht', () => {
 test('Einstellungen: jeder Inhalt wird zu gültigen Werten', () => {
   const d = normalize(null); assert.deepEqual(d, { ziel: 'auftrag', sieg: 'halten', start: 'selbst', karten: true, abwehr: 'auto', runden: 0, timer: 0, roll: 'beides' });
   assert.deepEqual(normalize({ ziel: 'x', sieg: 1, start: [], karten: 'ja', abwehr: {}, runden: 9, timer: -1, roll: 'nie' }), d);
-  const c = { ziel: 'alles', sieg: 'sofort', start: 'zufall', karten: false, abwehr: 'selbst', runden: 12, timer: 60, roll: 'knopf' }; assert.deepEqual(normalize(c), c); assert.deepEqual(normalize(normalize(c)), c);
-  assert.deepEqual(problems(d, 6), []); assert.equal(problems(d, 7).length, 1); assert.ok(chips(c).every((x) => typeof x === 'string' && x));
+  const c = { ziel: 'alles', sieg: 'kurz', start: 'zufall', karten: false, abwehr: 'selbst', runden: 12, timer: 60, roll: 'knopf' }; assert.deepEqual(normalize(c), c); assert.deepEqual(normalize(normalize(c)), c);
+  assert.deepEqual(problems(d, 6), []); assert.equal(problems(d, 7).length, 1); let f = applyInput(d, 'ziel', 'alles'); assert.equal(f.runden, 16); f = applyInput(f, 'runden', '0'); assert.equal(f.runden, 0); assert.equal(applyInput(applyInput(d, 'ziel', 'alles'), 'ziel', 'auftrag').runden, 0); assert.equal(applyInput(d, 'karten', 'um').karten, false); assert.deepEqual(applyInput(d, '__proto__', 'x'), d);
+  assert.ok(chips(c).every((x) => typeof x === 'string' && x));
 });
 
 test('Chancen: Vergleich mit wirklich gewürfelten Kämpfen', () => {

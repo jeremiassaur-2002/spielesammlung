@@ -1,7 +1,7 @@
 // Alle Texte. Namen kommen von anderen Handys: Wer einen Text in HTML einsetzt, maskiert ihn mit esc.
 import { AREAS, ZONES } from './plan.js';
 import { needOf, progress, tasksFor, PAIR } from './auftrag.js';
-import { HAND, HELP, SWAP, START_MAX, LONG } from './engine.js';
+import { HAND, HELP, SWAP, START_MAX, HOLD } from './engine.js';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
@@ -33,10 +33,11 @@ export const TASK_TEXT = {
   sueden: ['Kreuz des Südens', (n) => (n === 8 ? 'Halte die acht südlichsten Gebiete.' : `Halte ${NUM[n]} der acht südlichsten Gebiete.`)],
   reise: ['Weltreise', (n) => `Halte in ${NUM[n]} Zonen je ${NUM[PAIR]} Gebiete.`],
   kapitaen: ['Kapitän', (n) => `Halte beide Enden von ${NUM[n]} Schifflinien.`],
-  landweg: ['Landweg', () => 'Halte eine Kette über Land von Kalahari bis Fuji oder Beringmeer.'],
+  landweg: ['Landweg', () => 'Halte eine Kette über Land von Kalahari bis Fuji oder Beringmeer.', 'Verbinde Kalahari mit Fuji oder Beringmeer.'],
 };
 export const taskName = (id) => TASK_TEXT[id][0];
 export const taskText = (id, n) => TASK_TEXT[id][1](id === 'landweg' ? 0 : needOf(id, n));
+export const taskShort = (id, n) => TASK_TEXT[id][2] || taskText(id, n); // eine Zeile für die Auftragskarte
 export const taskState = (v, seat) => { const p = progress(v.own, seat, v.task[seat], v.n); return `${p.n} von ${p.of}`; };
 
 // ---------- Karten ----------
@@ -102,7 +103,7 @@ export function whyText(v) {
 export function rulesHTML(v) {
   const c = v.cfg; const task = c.ziel === 'auftrag';
   return `<h3>So geht’s</h3>
-<p>${task ? `Jeder hat einen <b>geheimen Auftrag</b>. ${c.sieg === 'halten' ? `Wer ihn schafft, muss ihn eine Runde lang halten: Gilt er zu Beginn deines nächsten Zugs immer noch, hast du gewonnen. Sobald du ihn geschafft hast, sehen ihn alle und können dich aufhalten. Ab Runde ${LONG + 1} zählt er sofort.` : 'Wer ihn in seinem Zug schafft, hat sofort gewonnen.'} Es gewinnt auch, wer als Letzter übrig ist.` : 'Wer als Letzter noch Gebiete hat, gewinnt.'}${c.runden ? ` Ist nach ${c.runden} Runden niemand so weit, gewinnt, wer die meisten Gebiete hat.` : ''}</p>
+<p>${task ? `Jeder hat einen <b>geheimen Auftrag</b>. Wer ihn schafft, muss ihn eine Runde lang halten: Gilt er zu Beginn deines nächsten Zugs immer noch, hast du gewonnen. Sobald du ihn geschafft hast, sehen ihn alle und können dich aufhalten. Ab Runde ${HOLD[c.sieg] + 1} zählt er sofort. Es gewinnt auch, wer als Letzter übrig ist.` : 'Wer als Letzter noch Gebiete hat, gewinnt.'}${c.runden ? ` Ist nach ${c.runden} Runden niemand so weit, gewinnt, wer die meisten Gebiete hat.` : ''}</p>
 <h4>Dein Zug</h4>
 <ol><li><b>Verteilen.</b> Für je drei Gebiete bekommst du ein Fähnchen, mindestens aber drei. Eine ganze Zone bringt extra.</li>
 <li><b>Angreifen,</b> so oft du willst. Von einem Gebiet mit mindestens zwei Fähnchen gegen einen Nachbarn. Gepunktete Schifflinien verbinden auch.</li>

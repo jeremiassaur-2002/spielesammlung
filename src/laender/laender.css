@@ -94,15 +94,15 @@
 .g-laender .le .le-world { position: absolute; z-index: 2; right: calc(var(--r) - 4px); bottom: 10px; }
 
 /* ---------- Feld unten ---------- */
-.g-laender .le-p { grid-area: pan; position: relative; background: #fff; border-top: 4px solid #fff; padding: 10px var(--r) calc(12px + var(--safe-b)) var(--l); display: grid; grid-template-rows: 88px auto auto; }
+.g-laender .le-p { grid-area: pan; position: relative; background: #fff; border-top: 4px solid #fff; padding: 10px var(--r) calc(12px + var(--safe-b)) var(--l); display: grid; grid-template-rows: 94px auto auto; }
 .g-laender .le-top { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: center; min-width: 0; }
 .g-laender .le .le-task { padding: 0; border: 0; background: none; }
-.g-laender .le-task { grid-area: pan; align-self: start; z-index: 1; height: 88px; margin: 14px var(--r) 0 var(--l); text-align: center; display: grid; align-content: center; justify-items: center; line-height: 1.15; }
+.g-laender .le-task { grid-area: pan; align-self: start; z-index: 1; height: 94px; margin: 14px var(--r) 0 var(--l); text-align: center; display: grid; align-content: center; justify-items: center; line-height: 1.15; }
 .g-laender .has-top .le-task { display: none; }
 .g-laender .le-task small { font-size: 15px; }
 .g-laender .le-task b { font: 400 20px/1.15 "Bowlby One", sans-serif; }
 .g-laender .le-task b { display: block; }
-.g-laender .le-task p { margin: 2px 0 0; font-size: 16px; text-wrap: balance; }
+.g-laender .le-task p { margin: 2px 0 0; font-size: clamp(14px, 4.2vw, 16px); line-height: 1.2; text-wrap: balance; }
 .g-laender .le-pips { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 5px; }
 .g-laender .le-pips i { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--ink); }
 .g-laender .le-pips .y { background: var(--ink); }
@@ -264,7 +264,8 @@
   .g-laender .le-hc { grid-template-columns: 50px minmax(0, 1fr) 120px; }
   .g-laender .le-hc .le-k { width: 50px; height: 64px; }
   .g-laender .le .le-hc .le-b { grid-column: 3; }
-  .g-laender .le-warn { left: 50%; right: auto; translate: -50% 0; max-width: min(520px, 100% - 390px); width: max-content; top: auto; bottom: 4px; padding: 5px 12px; font-size: 15px; }
+  /* zwischen Auftragskarte und Kartenknopf */
+  .g-laender .le-warn { left: calc(var(--l) + 220px); right: calc(var(--r) + 106px); top: auto; bottom: 4px; padding: 5px 12px; font-size: 15px; }
   .g-laender .le .le-cards { left: auto; right: calc(var(--r) - 4px); bottom: 2px; width: 50px; height: 44px; }
   .g-laender .le .le-world { right: calc(var(--r) + 52px); bottom: 2px; }
   .g-laender .le-time { top: -5px; height: 3px; }
@@ -282,7 +283,7 @@
   .g-laender .le-task, .g-laender .has-top .le-task { width: 156px; }
   .g-laender .le .le-task { padding: 7px 10px; }
   .g-laender .le-task p { display: none; }
-  .g-laender .le-warn { max-width: calc(100% - 330px); translate: calc(-50% + 40px) 0; }
+  .g-laender .le-warn { left: calc(var(--l) + 164px); font-size: 14px; }
   .g-laender .le-task b { font-size: 14px; }
   .g-laender .le-step p { font-size: 0; }
   .g-laender .le-pips i { width: 8px; height: 8px; border-width: 1.500px; }
@@ -297,6 +298,7 @@
   .g-laender .le-eb { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: center; }
 }
 @media (orientation: landscape) and (min-width: 1000px) and (min-height: 600px) {
+  .g-laender .le-warn { left: 330px; right: 330px; bottom: 10px; padding: 9px 14px; font-size: 17px; }
   .g-laender .le-chips, .g-laender .le-chips[data-n] { grid-auto-columns: 84px; gap: 8px; margin: 12px 0 20px 24px; }
   .g-laender .le-chips[data-n="5"], .g-laender .le-chips[data-n="6"] { grid-auto-columns: 66px; gap: 6px; }
   .g-laender .le .le-c { min-height: 60px; }

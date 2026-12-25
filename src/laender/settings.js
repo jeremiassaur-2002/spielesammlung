@@ -1,6 +1,6 @@
 // Einstellungen im Warteraum (nutzt die Formular-Klassen der App).
 import { rollForm } from '../ui/dice.js';
-import { LONG } from './engine.js';
+import { HOLD } from './engine.js';
 import { TIMERS, ROUNDS, normalize, problems, chips } from './config.js';
 
 const btn = (k, v, on, title, sub = '') => `<button type="button" data-k="${k}" data-v="${v}" class="${on ? 'on' : ''}" aria-pressed="${on}"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</button>`;
@@ -8,7 +8,7 @@ const btn = (k, v, on, title, sub = '') => `<button type="button" data-k="${k}" 
 export function formHTML(c) {
   let h = '<div class="cfg">';
   h += `<section><h4>Wer gewinnt?</h4><div class="opts">${btn('ziel', 'auftrag', c.ziel === 'auftrag', 'Geheime Aufträge', 'Jeder bekommt einen eigenen Auftrag, den nur er kennt.')}${btn('ziel', 'alles', c.ziel === 'alles', 'Alles erobern', 'Wer als Letzter noch Gebiete hat. Das dauert viel länger.')}</div></section>`;
-  if (c.ziel === 'auftrag') h += `<section><h4>Auftrag geschafft, und dann?</h4><div class="opts">${btn('sieg', 'halten', c.sieg === 'halten', 'Eine Runde halten', `Alle sehen den Auftrag und können dich noch aufhalten. Ab Runde ${LONG + 1} zählt er sofort.`)}${btn('sieg', 'sofort', c.sieg === 'sofort', 'Sofort gewonnen', 'Kurze Partien, oft nur drei oder vier Runden.')}</div></section>`;
+  if (c.ziel === 'auftrag') h += `<section><h4>Auftrag geschafft, und dann?</h4><p class="hint">Erst musst du ihn eine Runde lang halten. Alle sehen ihn dann und können dich noch aufhalten.</p><div class="opts">${btn('sieg', 'halten', c.sieg === 'halten', 'Normale Partie', `Ab Runde ${HOLD.halten + 1} zählt ein geschaffter Auftrag sofort.`)}${btn('sieg', 'kurz', c.sieg === 'kurz', 'Kurze Partie', `Schon ab Runde ${HOLD.kurz + 1} zählt er sofort, meist ist dann nach vier oder fünf Runden Schluss.`)}</div></section>`;
   h += `<section><h4>Aktionskarten</h4><div class="opts">${btn('karten', 'um', c.karten, `Aktionskarten: ${c.karten ? 'an' : 'aus'}`, 'Wer in seinem Zug etwas erobert, zieht eine geheime Karte.')}</div></section>`;
   h += `<section><h4>Wer würfelt die Abwehr?</h4><div class="opts">${btn('abwehr', 'auto', c.abwehr === 'auto', 'Automatisch', 'Beide Würfe fallen gleichzeitig, das geht flott.')}${btn('abwehr', 'selbst', c.abwehr === 'selbst', 'Jeder selbst', 'Wer angegriffen wird, würfelt auf seinem Handy.')}</div></section>`;
   h += `<section><h4>Aufstellung</h4><div class="opts">${btn('start', 'selbst', c.start === 'selbst', 'Selbst verteilen', 'Alle stellen gleichzeitig und verdeckt auf.')}${btn('start', 'zufall', c.start === 'zufall', 'Zufällig', 'Es geht sofort los.')}</div></section>`;
@@ -17,6 +17,8 @@ export function formHTML(c) {
   return h + '</div>';
 }
 export function applyInput(c, k, v) {
+  // Alles zu erobern kann ewig dauern, deshalb ist dann erst einmal ein Ende eingestellt. Es lässt sich ausschalten.
+  if (k === 'ziel' && v !== c.ziel) return normalize({ ...c, ziel: v, runden: v === 'alles' && !c.runden ? 16 : v === 'auftrag' && c.runden === 16 ? 0 : c.runden });
   if (k === 'karten') return normalize({ ...c, karten: !c.karten });
   if (k === 'runden' || k === 'timer') return normalize({ ...c, [k]: Number(v) });
   if (['ziel', 'sieg', 'start', 'abwehr'].includes(k)) return normalize({ ...c, [k]: v });
