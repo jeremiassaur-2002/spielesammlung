@@ -1,4 +1,7 @@
 /* Achtung die Kurve: schwarzes Feld, gelber Rand, Tasten in der eigenen Farbe. */
+@font-face { font-family: "Sarabun"; font-weight: 400; font-display: swap; src: url("schrift/sarabun-400.woff2") format("woff2"); }
+@font-face { font-family: "Sarabun"; font-weight: 600; font-display: swap; src: url("schrift/sarabun-600.woff2") format("woff2"); }
+@font-face { font-family: "Sarabun"; font-weight: 700; font-display: swap; src: url("schrift/sarabun-700.woff2") format("woff2"); }
 .g-kurve .kv-root {
   position: absolute; inset: 0; display: flex; flex-direction: column;
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);

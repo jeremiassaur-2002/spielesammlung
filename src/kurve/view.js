@@ -1,4 +1,5 @@
 // Bildschirm von Achtung die Kurve: Kopfzeile, Punkte, Feld und die beiden Tasten.
+import { nameOf } from '../names.js';
 import { FIELD, TPS, BORDER, SIZE, ITEM_R, COLORS, goalFor } from './rules.js';
 import { drawPower } from './icons.js';
 import { WHY } from './referee.js';
@@ -101,7 +102,7 @@ export class View {
     if (u.next.textContent !== label) u.next.textContent = label;
     u.next.disabled = ph === 'wait' || alone;
     u.next.classList.toggle('go', label !== 'Pause');
-    u.title.textContent = S ? 'Runde ' + S.no : 'Achtung die Kurve';
+    u.title.textContent = S ? 'Runde ' + S.no : nameOf('kurve');
     u.goal.textContent = 'Ziel ' + goalFor(n) + ' Punkte';
     const order = this.roster.map((p, i) => ({ p, i, sc: S ? S.sc[i] : 0 })).sort((a, b) => b.sc - a.sc || a.i - b.i);
     const html = order.map(({ p, i, sc }) => `<div class="${S && ['run', 'count', 'pause'].includes(ph) && s.players[i].dead ? 'out' : ''}${i === s.me ? ' me' : ''}" style="color:${COLORS[i]}"><span>${esc(p.name)}</span><b>${sc}</b></div>`).join('');

@@ -10,17 +10,8 @@ const DIRECT_MS = 30, ROOM_MS = 80, IDLE_MS = 400;
 
 let game = null;
 
-function fonts() {
-  if (document.getElementById('kv-font')) return;
-  const l = document.createElement('link');
-  l.id = 'kv-font'; l.rel = 'stylesheet';
-  l.href = 'https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap';
-  document.head.appendChild(l);
-}
-
 function mount(container, ctx) {
   unmount();
-  fonts();
   const { room } = ctx;
   const solo = !!ctx.solo;
   const roster = solo ? probeRoster(ctx.roster) : ctx.roster;

@@ -1,4 +1,5 @@
 // Uno: Versionen, Hausregeln und ihre Prüfung (rein, ohne Oberfläche).
+import { nameOf } from '../names.js';
 export const VARIANTS = ['klassik', 'flip', 'extreme', 'nomercy', 'teams', 'liar', 'wild'];
 export const VARIANT_INFO = {
   klassik: { name: 'Klassisch', short: 'Das Original mit +2 und +4.' },
@@ -57,15 +58,15 @@ export function withVariant(cfg, variant) {
 
 export function problems(cfg, n) {
   const c = normalize(cfg);
-  if (n < 2) return ['Uno geht ab 2 Spielern. Lade Freunde ein oder nimm Computer dazu.'];
-  if (n > MAX_PLAYERS) return ['Uno geht mit höchstens 16 Spielern.'];
-  if (c.variant === 'teams' && (n < 4 || n % 2)) return ['Uno Teams braucht eine gerade Zahl ab 4 Spielern, weil immer zwei zusammenspielen.'];
+  if (n < 2) return [nameOf('uno') + ' geht ab 2 Spielern. Lade Freunde ein oder nimm Computer dazu.'];
+  if (n > MAX_PLAYERS) return [nameOf('uno') + ' geht mit höchstens 16 Spielern.'];
+  if (c.variant === 'teams' && (n < 4 || n % 2)) return [nameOf('uno') + ' Teams braucht eine gerade Zahl ab 4 Spielern, weil immer zwei zusammenspielen.'];
   return [];
 }
 
 export function chips(cfg) {
   const c = normalize(cfg);
-  const out = ['Uno ' + VARIANT_INFO[c.variant].name];
+  const out = [nameOf('uno') + ' ' + VARIANT_INFO[c.variant].name];
   for (const k of Object.keys(RULES[c.variant])) if (c[k]) out.push(RULE_INFO[k].name);
   if (c.uno) out.push('UNO selbst rufen');
   out.push(c.length === 'punkte' ? `Bis ${c.target} Punkte` : 'Einzelne Runde');

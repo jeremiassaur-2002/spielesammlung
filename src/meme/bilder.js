@@ -3,6 +3,7 @@
 // Aufnahmeort und andere Metadaten weg. Verschickt werden sie in Stücken über den verschlüsselten Raum.
 // Die Kennung eines eigenen Bildes ist die Prüfsumme seines Inhalts, Untergeschobenes fällt damit auf.
 import { bildOk, bildKey } from './engine.js';
+import { sha256Hex } from '../net.js';
 
 const STUECK = 12000;      // Zeichen je Nachricht
 const STUECKE_MAX = 32;    // zusammen höchstens rund 280 KB
@@ -74,8 +75,7 @@ function jpegOk(u) {
 }
 
 export async function bildId(u8) {
-  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', u8));
-  return Array.from(d.subarray(0, 16), (b) => b.toString(16).padStart(2, '0')).join('');
+  return (await sha256Hex(u8)).slice(0, 32);
 }
 
 // Ob die eigene Galerie den anderen vorgeschlagen wird. Die Galerie bleibt auf dem Handy liegen, die Mitspieler wechseln:

@@ -1,4 +1,5 @@
 // Uno: Sätze für das Geschehen am Tisch und die Regelblätter.
+import { nameOf } from '../names.js';
 import { COLOR_NAMES, SYMS, faceName, symOf, isWild, buildDeck } from './cards.js';
 import { VARIANT_INFO, RULES, RULE_INFO, normalize } from './config.js';
 import { cardSVG } from './art.js';
@@ -91,7 +92,7 @@ export function rulesHTML(rawCfg) {
   };
   const rules = [...Object.keys(RULES[v]), 'uno'].map((k) => `<li class="${cfg[k] ? 'on' : 'off'}"><b>${esc(RULE_INFO[k].name)}: ${cfg[k] ? 'an' : 'aus'}</b>${esc(RULE_INFO[k].on)}</li>`).join('');
   const len = cfg.length === 'punkte' ? `<p>Der Gewinner einer Runde bekommt Punkte für alles, was die anderen noch auf der Hand haben. Gespielt wird bis ${cfg.target}.</p>` : '';
-  return `<h3>Uno ${esc(VARIANT_INFO[v].name)}</h3>${INTRO[v].map((p) => `<p>${esc(p)}</p>`).join('')}${len}`
+  return `<h3>${esc(nameOf('uno'))} ${esc(VARIANT_INFO[v].name)}</h3>${INTRO[v].map((p) => `<p>${esc(p)}</p>`).join('')}${len}`
     + `<h4>Hausregeln in dieser Partie</h4><ul class="rlist">${rules}</ul>`
     + `<h4>${v === 'flip' ? 'Helle Seite' : 'Besondere Karten'}</h4>${list(deck.faces, 0)}`
     + (deck.dark ? `<h4>Dunkle Seite</h4>${list(deck.dark, 1)}` : '');

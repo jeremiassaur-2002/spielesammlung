@@ -1,4 +1,5 @@
 // Einstellungen der Meme-Runde und ihre Prüfung.
+import { nameOf } from '../names.js';
 export const MIN = 3;
 export const MAX = 15;
 
@@ -44,8 +45,8 @@ export function chips(cfg) {
 
 export function problems(cfg, n) {
   const out = [];
-  if (n < MIN) out.push(`Für die Meme-Runde braucht ihr mindestens ${MIN} Leute.`);
-  if (n > MAX) out.push(`Die Meme-Runde geht mit höchstens ${MAX} Leuten.`);
+  if (n < MIN) out.push(`Für ${nameOf('meme')} braucht ihr mindestens ${MIN} Leute.`);
+  if (n > MAX) out.push(`${nameOf('meme')} geht mit höchstens ${MAX} Leuten.`);
   if (cfg.tippen !== 'nur' && !Object.values(cfg.stapel).some(Boolean)) out.push('Schaltet mindestens einen Stapel mit Sprüchen ein.');
   if (!Object.values(cfg.bilder).some(Boolean)) out.push('Schaltet mindestens eine Bildquelle ein.');
   return out;

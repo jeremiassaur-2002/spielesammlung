@@ -1,4 +1,5 @@
 // Einstellungen im Warteraum: Powerups an und aus, Verbindungsart.
+import { nameOf } from '../names.js';
 import { POWERS, POWER_IDS, GROUPS, normalizeCfg, powersOn, goalFor } from './rules.js';
 import { drawPower } from './icons.js';
 
@@ -8,7 +9,7 @@ export const settings = {
     const n = powersOn(cfg).length;
     return [n === POWER_IDS.length ? 'Alle Powerups' : n ? n + ' von ' + POWER_IDS.length + ' Powerups' : 'Ohne Powerups', '10 Punkte je Gegner', normalizeCfg(cfg).direct ? 'Handys direkt verbunden' : 'Über Vermittler'];
   },
-  problems: (cfg, n) => (n < 2 ? ['Achtung die Kurve braucht mindestens 2 Personen.'] : n > 6 ? ['Achtung die Kurve geht mit höchstens 6 Personen.'] : []),
+  problems: (cfg, n) => (n < 2 ? [nameOf('kurve') + ' braucht mindestens 2 Personen.'] : n > 6 ? [nameOf('kurve') + ' geht mit höchstens 6 Personen.'] : []),
 
   form(el, cfg, onChange) {
     let c = normalizeCfg(cfg);

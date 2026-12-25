@@ -6,7 +6,6 @@ import { FREI } from './frei.js';
 import { normalize } from './config.js';
 import { setze } from './flicken.js';
 import { starteProbe, PROBE_NAMEN } from './probe.js';
-import { isSolo } from '../ui/mode.js';
 import settings from './settings.js';
 
 const TEILE = ['kopf', 'wand', 'boden', 'fuss', 'blatt'];
@@ -15,7 +14,7 @@ let laeuft = null;
 
 function starte(el, ctx) {
   const { room, me, gameId } = ctx;
-  const solo = !!ctx.solo || isSolo(globalThis);
+  const solo = !!ctx.solo;
   const cfg = normalize(ctx.cfg);
   let roster = ctx.roster.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot }));
   if (solo) {
