@@ -350,7 +350,14 @@ export class Table {
     const best = (first ? Math.max : Math.min)(...v.points); const win = v.points.map((x, i) => (x === best ? i : -1)).filter((i) => i >= 0);
     const one = v.gain.indexOf(1);
     let head;
-    if (final) head = win.length === 1 ? (win[0] === me ? 'Du gewinnst!' : `${esc(this.name(win[0]))} gewinnt!`) : `${esc(listText(win.map((i) => (i === me ? 'Du' : this.name(i)))))} gewinnen!`;
+    if (final) {
+      // Bei Strichen gewinnen oft viele auf einmal, dann steht oben, wer am häufigsten übrig geblieben ist.
+      const most = Math.max(...v.points); const many = !first && win.length > 2;
+      const who = many ? v.points.map((x, i) => (x === most ? i : -1)).filter((i) => i >= 0) : win;
+      const names = esc(listText([...who.filter((i) => i !== me).map((i) => this.name(i)), ...(who.includes(me) ? ['du'] : [])]));
+      const verb = (du, er, ihr, sie) => (who.includes(me) ? (who.length > 1 ? ihr : du) : who.length > 1 ? sie : er);
+      head = best === most ? 'Unentschieden!' : many ? `${upper(names)} ${verb('hast', 'hat', 'habt', 'haben')} die meisten Striche!` : `${upper(names)} ${verb('gewinnst', 'gewinnt', 'gewinnt', 'gewinnen')}!`;
+    }
     else head = one < 0 ? 'Unentschieden!' : first ? (one === me ? 'Du bist zuerst fertig!' : `${esc(this.name(one))} ist zuerst fertig!`) : one === me ? 'Du bleibst übrig!' : `${esc(this.name(one))} bleibt übrig!`;
     const wait = v.ready.map((x, i) => (!x && !this.ctx.roster[i].bot && !this.m.away[i] && i !== me ? this.name(i) : null)).filter(Boolean);
     let foot;

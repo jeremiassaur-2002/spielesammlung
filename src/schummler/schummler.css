@@ -93,6 +93,7 @@
 /* Fenster */
 .g-schummler .sm-lay { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: rgba(28, 12, 50, .62); overflow-y: auto; }
 .g-schummler .sm-sheet { width: 100%; max-width: 430px; display: grid; gap: 10px; padding: 18px 16px; border-radius: 18px; background: #f3ecff; }
+.g-schummler .sm-sheet > .sm-btn:last-child { position: sticky; bottom: -8px; z-index: 1; box-shadow: 0 0 0 8px #f3ecff, 0 8px 0 8px #f3ecff; }
 .g-schummler .sm-sheet h3 { font: 400 23px/1.2 var(--head); overflow-wrap: anywhere; }
 .g-schummler .sm-sheet h4 { font-size: 17px; font-weight: 800; margin-top: 4px !important; }
 .g-schummler .sm-sheet ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
