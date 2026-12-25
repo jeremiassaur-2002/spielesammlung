@@ -5,6 +5,7 @@ import { Tisch, seatBox, seatPoints } from '../ui/tisch.js';
 import { Hand, fanLayout, cardSVG, backSVG } from '../ui/karten.js';
 import { sfx, soundOn, setSound } from '../ui/sound.js';
 import { ranksOf, MAX } from './config.js';
+import { waitMs } from './rules.js';
 import { INK, ICON, BACK, BACK_PARTS, headSVG, faceSVG } from './art.js';
 import { esc, GAME, word, upper, plural, claim, cardsText, countText, caughtText, pointsText, listText, namesOf, eventText, finalText, rulesHTML } from './text.js';
 
@@ -172,7 +173,7 @@ export class Table {
     const k = v.pile.reduce((x, p) => x + p.k, 0);
     this.set('note', [k && !this.leading ? `<span>${v.phase === 'zeigen' ? '' : 'Im Stapel: '}${countText(k)}${v.phase === 'zeigen' ? ' im Stapel' : ''}</span>` : '', v.gone.length && !this.leading ? `<span>Aus dem Spiel: ${v.gone.join(', ')}</span>` : ''].join(''));
     let t = '';
-    if (v.phase === 'spiel' && v.wait) t = `<i style="--from:1;--ms:${v.counts[l.seat] ? 3000 : 4500}ms" data-no="${v.no}"></i>`;
+    if (v.phase === 'spiel' && v.wait) t = `<i style="--from:1;--ms:${waitMs(!v.counts[l.seat], v.fast)}ms" data-no="${v.no}"></i>`;
     else if (this.end !== null && v.cfg.timer) { const left = Math.max(0, this.end - performance.now()); t = `<i style="--from:${Math.min(1, left / (v.cfg.timer * 1000)).toFixed(3)};--ms:${Math.round(left)}ms"></i>`; }
     this.set('time', t);
   }

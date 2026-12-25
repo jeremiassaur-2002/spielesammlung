@@ -107,7 +107,8 @@ test('Jeder darf zweifeln: erst eine kurze Wartezeit, dann legt der Nächste wei
 
 test('Letzte Karten: Gewonnen hat man erst, wenn der Nächste es glaubt oder es stimmt', () => {
   const hands = ['h7 k7', 'p8 k8 h9 r10', 'pA kA hB'];
-  let s = table(hands);
+  const first = { end: 'erster' };
+  let s = table(hands, first);
   leg(s, 0, 'h7 k7', '7');
   assert.equal(s.phase, 'spiel');
   assert.ok(rules.view(s, 1).closing);
@@ -117,11 +118,11 @@ test('Letzte Karten: Gewonnen hat man erst, wenn der Nächste es glaubt oder es 
   assert.equal(s.phase, 'ende');
   assert.deepEqual(s.points, [1, 0, 0]);
 
-  s = table(hands);
+  s = table(hands, first);
   leg(s, 0, 'h7 k7', '7'); doubt(s, 1); next(s);
   assert.deepEqual([s.phase, s.points, s.hands[1].length], ['ende', [1, 0, 0], 6]);
 
-  s = table(hands);
+  s = table(hands, first);
   leg(s, 0, 'h7 k7', '8'); doubt(s, 1); next(s);
   assert.deepEqual([s.phase, s.hands[0].length, s.turn, s.points], ['spiel', 2, 1, [0, 0, 0]]);
 });
@@ -143,6 +144,18 @@ test('Bis zum Letzten: Wer fertig ist, schaut zu, der Letzte bekommt einen Stric
   if (s.phase === 'spiel') assert.equal(s.turn, 2);
 });
 
+test('Bis zum Letzten: Sind alle Menschen fertig, spielen die Computer den Rest schneller', () => {
+  const s = table(['h7', 'p7 k8', 'pA kA hB'], { end: 'letzter', doubt: 'jeder' });
+  s.bots = [false, true, true];
+  leg(s, 0, 'h7', '7');
+  const slow = rules.auto(s).ms; next(s);
+  assert.equal(rules.view(s, 0).fast, false, 'er ist erst fertig, wenn der Nächste es glaubt');
+  leg(s, 1, 'p7');
+  assert.ok(rules.view(s, 0).fast && rules.auto(s).ms < slow / 2);
+  s.bots = [true, true, true];
+  assert.equal(rules.view(s, 0).fast, false);
+});
+
 test('Vierling: kommt nach dem Aufnehmen offen weg, der Wert ist gesperrt; wer dadurch leer ist, ist fertig', () => {
   // Platz 1 hat eine Sieben verdeckt gelegt, Platz 0 hat die anderen drei und zweifelt zu Unrecht.
   const make = (hand, cfg) => Object.assign(table([hand, 'k8 h9', 'pA kA hB'], cfg), { rank: '7', no: 5, pile: [{ seat: 1, cards: ['p7'] }] });
@@ -154,14 +167,14 @@ test('Vierling: kommt nach dem Aufnehmen offen weg, der Wert ist gesperrt; wer d
 
   s = make('h7 k7 r7', { end: 'letzter' }); doubt(s, 0); next(s);
   assert.deepEqual([s.out, s.phase], [[0], 'spiel']);
-  s = make('h7 k7 r7'); doubt(s, 0); next(s);
+  s = make('h7 k7 r7', { end: 'erster' }); doubt(s, 0); next(s);
   assert.deepEqual([s.out, s.phase, s.points], [[0], 'ende', [1, 0, 0]]);
   s = make('h7 k7 r7', { four: false }); doubt(s, 0); next(s);
   assert.deepEqual([s.gone, s.hands[0].length], [[], 4]);
 });
 
 test('Einstellungen: fremder Inhalt wird zurechtgerückt', () => {
-  assert.deepEqual(normalize({ deck: 7, doubt: 'x', end: 1, rounds: '3', timer: -1, four: 0, x: 1 }), { deck: 0, doubt: 'naechster', end: 'erster', four: true, rounds: 0, timer: 0 });
+  assert.deepEqual(normalize({ deck: 7, doubt: 'x', end: 1, rounds: '3', timer: -1, four: 0, x: 1 }), { deck: 0, doubt: 'naechster', end: 'letzter', four: true, rounds: 0, timer: 0 });
   for (const x of [null, 5, 'a', []]) assert.equal(normalize(x).doubt, 'naechster');
   assert.equal(normalize({ four: false }).four, false);
   assert.deepEqual(ranksOf(32), ['7', '8', '9', '10', 'B', 'D', 'K', 'A']);
@@ -169,7 +182,7 @@ test('Einstellungen: fremder Inhalt wird zurechtgerückt', () => {
 });
 
 test('Runden: nach der letzten ist Schluss, „bereit“ gilt nur für die laufende Runde', () => {
-  const s = table(['h7', 'p8 k8', 'pA kA'], { rounds: 3 });
+  const s = table(['h7', 'p8 k8', 'pA kA'], { rounds: 3, end: 'erster' });
   s.round = 2; leg(s, 0, 'h7', '7'); rules.act(s, 1, { t: 'glaub' }, rnd);
   no(() => rules.act(s, 0, { t: 'bereit', r: 1 }, rnd));
   for (const i of [0, 1, 2]) rules.act(s, i, { t: 'bereit', r: 2 }, rnd);

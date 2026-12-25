@@ -27,7 +27,7 @@ export const settings = {
   problems: () => [],
   chips(raw) {
     const c = normalize(raw);
-    return [c.doubt === 'jeder' ? 'Jeder darf zweifeln' : 'Nur der Nächste zweifelt', c.deck ? `${c.deck} Karten` : 'Deck nach Spielerzahl', ...(c.end === 'letzter' ? ['Bis zum Letzten'] : []), ...(c.four ? [] : ['Vier Gleiche bleiben']), c.rounds ? `${c.rounds} Runden` : 'Offenes Ende', ...(c.timer ? [`${c.timer} s Zugzeit`] : [])];
+    return [c.doubt === 'jeder' ? 'Jeder darf zweifeln' : 'Nur der Nächste zweifelt', c.deck ? `${c.deck} Karten` : 'Deck nach Spielerzahl', ...(c.end === 'erster' ? ['Erster gewinnt'] : []), ...(c.four ? [] : ['Vier Gleiche bleiben']), c.rounds ? `${c.rounds} Runden` : 'Offenes Ende', ...(c.timer ? [`${c.timer} s Zugzeit`] : [])];
   },
   form(el, cfg, onChange) {
     let c = normalize(cfg);

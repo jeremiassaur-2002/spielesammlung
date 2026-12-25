@@ -19,8 +19,9 @@ sowie die Anleitung [Lügen](https://c.tabletopia.com/games/luegen/rules/lgen-de
 - Aufgedeckt werden nur die zuletzt gelegten Karten. Gelogen: Der Lügner nimmt den Stapel, der Zweifler beginnt. Ehrlich: Der
   Zweifler nimmt den Stapel und setzt aus.
 - Deck: bis vier Spieler 32 Karten, ab fünf 52, fest einstellbar. Vier Gleiche legt die App offen weg (abschaltbar).
-- Eine Runde endet beim Ersten ohne Karten (normal, ein Sieg) oder beim Letzten mit Karten (ein Strich).
-- In der nächsten Runde beginnt, wer am meisten Karten übrig hatte.
+- Eine Runde läuft, bis nur noch einer Karten hat (normal, er bekommt einen Strich), oder endet beim Ersten ohne Karten (ein
+  Sieg).
+- In der nächsten Runde beginnt, wer übrig geblieben ist oder am meisten Karten übrig hatte.
 
 ## Was geheim bleibt
 

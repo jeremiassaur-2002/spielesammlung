@@ -33,7 +33,7 @@ test('Computer: spielen in jeder Besetzung und Einstellung nur gültige Züge, j
 
 test('Computer: mittel ist stärker als leicht, schwer stärker als mittel', () => {
   for (const [a, b, d] of [['mittel', 'leicht', 0.25], ['schwer', 'mittel', 0.1]]) for (const doubt of ['naechster', 'jeder']) {
-    const first = pair(run([a, b, a, b], 500, { cfg: { doubt }, seed: 5 }));
+    const first = pair(run([a, b, a, b], 500, { cfg: { doubt, end: 'erster' }, seed: 5 }));
     const left = -pair(run([a, b, a, b], 500, { cfg: { doubt, end: 'letzter' }, seed: 6 }));
     assert.ok(first > d && left > d * 0.5, `${a} gegen ${b}, ${doubt}: ${first.toFixed(2)} ${left.toFixed(2)}`);
   }

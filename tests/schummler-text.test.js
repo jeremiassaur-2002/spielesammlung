@@ -53,13 +53,14 @@ test('Einstellungen im Warteraum', () => {
   assert.deepEqual([c.doubt, c.deck], ['naechster', 0]);
   assert.equal(applyInput(c, 'doubt', 'jeder').doubt, 'jeder');
   assert.equal(applyInput(c, 'deck', '32').deck, 32);
-  assert.equal(applyInput(c, 'end', 'letzter').end, 'letzter');
+  assert.equal(c.end, 'letzter');
+  assert.equal(applyInput(c, 'end', 'erster').end, 'erster');
   assert.equal(applyInput(c, 'four', '1').four, !c.four);
   assert.equal(applyInput(c, 'timer', '40').timer, 40);
   assert.deepEqual(applyInput(c, 'doubt', '<b>'), c);
   assert.equal(formHTML(c).match(/aria-pressed="true"/g).length, 6);
-  assert.deepEqual(settings.chips({ doubt: 'jeder', deck: 52, end: 'letzter', four: false, rounds: 5, timer: 20 }),
-    ['Jeder darf zweifeln', '52 Karten', 'Bis zum Letzten', 'Vier Gleiche bleiben', '5 Runden', '20 s Zugzeit']);
+  assert.deepEqual(settings.chips({ doubt: 'jeder', deck: 52, end: 'erster', four: false, rounds: 5, timer: 20 }),
+    ['Jeder darf zweifeln', '52 Karten', 'Erster gewinnt', 'Vier Gleiche bleiben', '5 Runden', '20 s Zugzeit']);
   assert.deepEqual(settings.problems(c), []);
 });
 

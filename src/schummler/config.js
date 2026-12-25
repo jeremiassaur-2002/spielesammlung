@@ -3,11 +3,11 @@ import { deckFor, RANKS } from '../deck.js';
 
 export const DECKS = [0, 32, 52]; // 0: passend zur Spielerzahl
 export const DOUBTS = ['naechster', 'jeder']; // wer anzweifeln darf
-export const ENDS = ['erster', 'letzter']; // Runde endet, wenn der Erste fertig ist oder wenn einer übrig bleibt
+export const ENDS = ['letzter', 'erster']; // Runde endet, wenn einer übrig bleibt oder schon, wenn der Erste fertig ist
 export const ROUNDS = [0, 3, 5, 10]; // 0: offen, bis der Spielleiter beendet
 export const TIMERS = [0, 20, 40, 60];
 export const MAX = 4; // so viele Karten legt man höchstens auf einmal
-const DEFAULTS = { deck: 0, doubt: 'naechster', end: 'erster', rounds: 0, timer: 0 };
+const DEFAULTS = { deck: 0, doubt: 'naechster', end: 'letzter', rounds: 0, timer: 0 };
 
 const oneOf = (list, x, d) => (list.includes(x) ? x : d);
 export function normalize(raw) {

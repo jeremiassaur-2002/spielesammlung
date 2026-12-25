@@ -10,6 +10,7 @@ import { chooseMove, chooseDoubt } from './bots.js';
 
 const WAIT = 3000; const WAIT_LAST = 4500; // „Jeder darf zweifeln“: So lange kann nach dem Legen niemand weiterlegen.
 const SHOW = 4200; const SHOW_END = 25000;
+const QUICK = 0.45; // So viel der Zeit bleibt, wenn alle Menschen fertig sind und nur noch Computer spielen.
 const fail = (t) => { throw new RuleError(t); };
 const say = (s, e) => { s.evs.push({ i: ++s.evn, ...e }); if (s.evs.length > 16) s.evs.shift(); };
 const sort = (h) => sortHand(h, { by: 'rank' });
@@ -22,6 +23,9 @@ const last = (s) => s.pile[s.pile.length - 1] || null;
 const pending = (s) => { const l = last(s); return !!l && !has(s, l.seat); };
 // Endet die Runde, sobald man ihm glaubt? Dann bleibt dem Nächsten nur: glauben oder zweifeln.
 const closing = (s) => s.phase === 'spiel' && pending(s) && (s.cfg.end === 'erster' || s.n - s.out.length <= 2);
+
+const quick = (s) => s.phase !== 'ende' && s.bots.includes(false) && s.bots.every((b, i) => b || s.out.includes(i));
+export const waitMs = (last, fast) => (last ? WAIT_LAST : WAIT) * (fast ? QUICK : 1);
 
 function deal(s, rnd) {
   // Wer am meisten Karten übrig hatte, beginnt. In der ersten Runde entscheidet das Los.
@@ -167,7 +171,7 @@ export const rules = {
     const mine = seat !== null && !!s.hands[seat];
     return {
       me: mine ? seat : null, cfg: s.cfg, n: s.n, deck: s.deck, round: s.round, no: s.no, phase: s.phase,
-      hand: mine ? s.hands[seat] : [], counts: s.hands.map((h) => h.length), turn: s.turn, rank: s.rank, wait: s.wait,
+      hand: mine ? s.hands[seat] : [], counts: s.hands.map((h) => h.length), turn: s.turn, rank: s.rank, wait: s.wait, fast: quick(s),
       pile: s.pile.map((p) => ({ seat: p.seat, k: p.cards.length, ...(mine && p.seat === seat ? { cards: p.cards } : {}) })),
       closing: closing(s), can: mine && mayDoubt(s, seat), gone: s.gone, show: s.show, out: s.out,
       caught: s.caught, points: s.points, gain: s.gain, ready: s.ready, evs: s.evs,
@@ -177,17 +181,17 @@ export const rules = {
   turn: (s) => (s.phase === 'spiel' && !s.wait ? [s.turn] : []),
   over: (s) => s.phase === 'aus',
   auto(s) {
-    const ms = s.phase === 'zeigen' ? SHOW : s.phase === 'ende' ? SHOW_END : s.phase === 'spiel' && s.wait ? (pending(s) ? WAIT_LAST : WAIT) : 0;
+    const ms = s.phase === 'zeigen' ? SHOW * (quick(s) ? QUICK : 1) : s.phase === 'ende' ? SHOW_END : s.phase === 'spiel' && s.wait ? waitMs(pending(s), quick(s)) : 0;
     return ms ? { ms, a: { t: 'weiter' } } : null;
   },
   // Beide nennen selbst, worauf sie sich beziehen (no, r), und dürfen deshalb auch zu einem älteren Stand kommen.
   free: (a) => a.t === 'bereit' || a.t === 'zweifel',
   situation: (s) => [s.round, s.phase, s.no, s.turn],
   // Bedenkzeiten hängen nie von den Karten ab, sonst verrieten sie eine Lüge.
-  think: (s, seat, rnd) => 1300 + rnd.int(1700),
+  think: (s, seat, rnd) => (1300 + rnd.int(1700)) * (quick(s) ? QUICK : 1),
   react(s, seat, lvl, rnd) {
     if (!s.wait || !mayDoubt(s, seat) || !chooseDoubt(rules.view(s, seat), lvl, rnd)) return null;
-    return { ms: 900 + rnd.int(1700), a: { t: 'zweifel', no: s.no } };
+    return { ms: (900 + rnd.int(1700)) * (quick(s) ? QUICK : 1), a: { t: 'zweifel', no: s.no } };
   },
   clock: (s) => (s.phase === 'spiel' && !s.wait ? s.cfg.timer : 0),
   bot: (v, lvl, rnd) => chooseMove(v, lvl, rnd),
