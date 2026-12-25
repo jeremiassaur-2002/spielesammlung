@@ -139,7 +139,7 @@ function* wantsCall(v, x, lvl, rnd) {
 const imagine = (v, kind, mode, solo) => ({ ...v, phase: 'spiel', kind, mode, solo, turn: v.play[0], trick: [], log: [], calls: [], queens: [], armut: null, open: kind === 'hochzeit', bride: kind === 'hochzeit' ? v.me : null, clear: 0, ann: { re: -1, ko: -1 }, pigs: v.cfg.pigs && trumpSuit(mode) === 'r' && v.hand.filter(isFox).length === 2, party: Array.from({ length: v.n }, (_, i) => (kind === 'solo' ? (i === solo ? 're' : 'ko') : kind === 'hochzeit' && i === v.me ? 're' : null)) });
 function worthALook(hand, m) {
   const t = hand.filter((c) => isTrump(c, m)).length; const aces = hand.filter((c) => rankOf(c) === 'A' && !isTrump(c, m)).length;
-  if (m === 'A') return aces >= 4;
+  if (m === 'o') return aces >= 4;
   if (m === 'D' || m === 'B') return t >= 3 && t + aces >= 5;
   return t >= hand.length - 4 && hand.filter((c) => base(c) === 'h10' || (rankOf(c) === 'D' && 'kp'.includes(suitOf(c)))).length >= 2;
 }

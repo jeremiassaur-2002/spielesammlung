@@ -25,6 +25,7 @@ function deal(s, rnd) {
     ann: { re: -1, ko: -1 }, late: { re: false, ko: false }, calls: [], trick: [], log: [], queens: [], turn: null, result: null,
     ready: each(() => false),
   });
+  s.evs = []; // Ereignisse nennen gelegte Karten, die gehören nur zu ihrem Spiel.
   s.size = s.cfg.nines ? 12 : 10;
   rnd.shuffle(makeDeck(s.cfg.nines)).forEach((c, i) => s.hands[s.play[i % 4]].push(c));
   for (const i of s.play) s.hands[i] = sortCards(s.hands[i], 'n');
@@ -92,8 +93,8 @@ function answer(s, seat, yes, rnd) {
   say(s, { t: 'nimmtnicht', seat });
   const next = after(s, seat);
   if (next !== x.from) { s.turn = next; return; }
-  say(s, { t: 'niemand' });
   deal(s, rnd); // Keiner will: neu geben, derselbe Geber
+  say(s, { t: 'niemand', seat: x.from });
 }
 function giveBack(s, seat, cards) {
   const x = s.armut;

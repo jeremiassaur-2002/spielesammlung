@@ -1,7 +1,7 @@
 // Karten, Trümpfe und Stiche. Jede Karte gibt es zweimal, deshalb hängt am Kartennamen a oder b: 'kDa', 'h10b'.
-// Spielarten: 'n' Normalspiel (Karo ist Trumpf), 'k' 'p' 'h' 'r' Farbsolo, 'D' Damensolo, 'B' Bubensolo, 'A' ohne Trumpf.
+// Spielarten: 'n' Normalspiel (Karo ist Trumpf), 'k' 'p' 'h' 'r' Farbsolo, 'D' Damensolo, 'B' Bubensolo, 'o' ohne Trumpf.
 export const SUITS = ['k', 'p', 'h', 'r'];
-export const SOLOS = ['D', 'B', 'k', 'p', 'h', 'r', 'A'];
+export const SOLOS = ['D', 'B', 'k', 'p', 'h', 'r', 'o'];
 const POINTS = { A: 11, 10: 10, K: 4, D: 3, B: 2, 9: 0 };
 const RANKS = ['A', '10', 'K', 'D', 'B', '9'];
 const HIGH = { A: 6, 10: 5, K: 4, D: 3, B: 2, 9: 1 };

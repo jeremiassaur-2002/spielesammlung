@@ -17,7 +17,7 @@ export function tableFor(mode, { pigs = false, second = false } = {}) {
     // Wie ungern gibt man eine Karte her? Nach Rang unter den Trümpfen, Asse in Fehlfarben sind auch etwas wert.
     const steps = [...new Set(ALL.map((_, i) => (T.cls[i] === 4 ? T.str[i] : 0)))].filter(Boolean).sort((a, b) => a - b);
     T.trumps = steps.length;
-    ALL.forEach((c, i) => { T.cost[i] = T.cls[i] === 4 ? 1 + 8.5 * (steps.indexOf(T.str[i]) / Math.max(1, steps.length - 1)) ** 1.6 : T.pts[i] === 11 ? (mode === 'A' || mode === 'D' || mode === 'B' ? 7 : 4) : 0; });
+    ALL.forEach((c, i) => { T.cost[i] = T.cls[i] === 4 ? 1 + 8.5 * (steps.indexOf(T.str[i]) / Math.max(1, steps.length - 1)) ** 1.6 : T.pts[i] === 11 ? (['o', 'D', 'B'].includes(mode) ? 7 : 4) : 0; });
     T.fox = pigs || mode !== 'n' && mode !== 'r' ? -1 : NUM.get('rAa');
     T.h10 = NUM.get('h10a'); T.kB = NUM.get('kBa');
     tables.set(key, T);
