@@ -193,4 +193,38 @@ export const rules = {
     return { t: 'karte', c: sortiert(v.legal, v.sp.art).at(-1) };
   },
   clock: (s) => (s.turn >= 0 ? (s.phase === 'druecken' || s.phase === 'skat' ? s.cfg.timer * 2 : s.cfg.timer) : 0),
+  valid,
 };
+
+// Läuft einem Menschen, der da ist, die Zeit ab, passt er oder legt eine kleine Karte. Nur wer weg ist, bekommt einen
+// Computer. standIn(platz): spielt dort gerade ein Computer für einen Menschen?
+export const patient = (r, standIn) => ({ ...r, bot: (v, lvl, rnd, o) => (v.bots[v.me] || standIn(v.me) ? r.bot(v, lvl, rnd, o) : r.safe(v)) });
+
+// Prüft die Form einer Sicht, bevor sie gezeichnet wird: Alles, was ins Bild kommt, ist eine Zahl, ein Ja/Nein, eine Karte
+// oder ein bekanntes Wort.
+function valid(v) {
+  const num = (x) => Number.isInteger(x) && Math.abs(x) < 1e9; const bool = (x) => typeof x === 'boolean'; const oder = (f) => (x) => x === null || f(x);
+  const wort = (...l) => (x) => l.includes(x); const obj = (x) => !!x && typeof x === 'object';
+  if (!obj(v) || !num(v.n) || v.n < 3 || v.n > 16) return false;
+  const seat = (x) => num(x) && x >= 0 && x < v.n; const all = (f) => (a) => Array.isArray(a) && a.length === v.n && a.every(f); const bis = (k, f) => (a) => Array.isArray(a) && a.length <= k && a.every(f);
+  const karte = (c) => DECK.includes(c); const karten = (k) => bis(k, karte); const paar = (f, g) => (x) => Array.isArray(x) && x.length === 2 && f(x[0]) && g(x[1]); const stich = bis(3, paar(seat, karte));
+  const spiel = (x) => obj(x) && [...ARTEN, 'ramsch'].includes(x.art) && [x.hand, x.ouvert, x.schneider, x.schwarz].every((y) => y === undefined || bool(y));
+  const STUFEN = ['mit', 'ohne', 'spiel', 'hand', 'schneider', 'schneiderAn', 'schwarz', 'schwarzAn', 'ouvert'];
+  const ergebnis = (r) => {
+    if (!obj(r) || !all(num)(r.punkte)) return false;
+    if (r.art === 'passe') return true;
+    if (!num(r.mal) || !bool(r.doppelt) || !karten(2)(r.skat)) return false;
+    if (r.art === 'ramsch') return oder(seat)(r.durch) && bis(3, seat)(r.verlierer) && (r.durch !== null || r.verlierer.length > 0) && bis(3, seat)(r.jungfern) && all(num)(r.pts);
+    return ARTEN.includes(r.art) && spiel(r.sp) && seat(r.solo) && [r.wert, r.grund, r.faktor, r.augen, r.kontra, r.reiz].every(num) && bool(r.won) && bool(r.ueber)
+      && bis(9, paar(wort(...STUFEN), num))(r.stufen) && wort('', 'augen', 'schwarz', 'schneider', 'ueber', 'stich')(r.warum) && wort(false, 'sechzig', 'grand', 're')(r.bock);
+  };
+  const z = v.reiz; const lies = v.phase === 'stiche' || v.phase === 'stich';
+  return wort('reizen', 'skat', 'druecken', 'stiche', 'stich', 'ende', 'aus')(v.phase) && [v.game, v.total, v.k, v.kontra, v.bock].every(num) && seat(v.dealer) && oder(seat)(v.me) && (v.turn === -1 || seat(v.turn))
+    && Array.isArray(v.act) && v.act.length === 3 && v.act.every(seat) && new Set(v.act).size === 3 && all(bool)(v.bots) && all(bool)(v.ready) && [v.auf, v.doppelt].every(bool)
+    && obj(z) && num(z.w) && seat(z.say) && oder(seat)(z.hear) && wort('say', 'hear')(z.am) && num(z.stufe) && all((x) => x === null || x === 'ja' || x === 'passe' || num(x))(z.last)
+    && oder(seat)(v.solo) && oder(spiel)(v.sp) && (!lies || !!v.sp) && (!['skat', 'druecken'].includes(v.phase) || v.solo !== null) && stich(v.trick) && oder((l) => obj(l) && stich(l.cards) && l.cards.length === 3 && seat(l.w))(v.last)
+    && (v.phase !== 'stich' || !!v.last) && [v.won, v.cnt, v.score].every(all(num)) && all(paar(num, num))(v.siege) && [v.mine, v.legal].every(oder(karten(12))) && oder(karten(2))(v.skat) && oder(karten(10))(v.offen)
+    && (v.me === null || !v.act.includes(v.me) || !!v.mine) && (v.phase !== 'stiche' || v.turn !== v.me || (!!v.legal && v.legal.length > 0)) && oder(all(num))(v.pts) && wort(null, 'kontra', 're')(v.kann)
+    && oder(ergebnis)(v.res) && (!['ende', 'aus'].includes(v.phase) || !!v.res) && oder(all((x) => obj(x) && seat(x.seat) && num(x.place)))(v.rank) && (v.phase !== 'aus' || !!v.rank)
+    && JSON.stringify(v.cfg) === JSON.stringify(normalize(v.cfg));
+}

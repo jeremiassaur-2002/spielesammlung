@@ -1,0 +1,139 @@
+/* Stammtisch aus hellem Holz nach dem Entwurf. Tisch und Karten kommen aus styles.css (tb, kt).
+   Schrift Oleo Script: Copyright (c) 2011 soytutype fonts, SIL Open Font License 1.1, https://scripts.sil.org/OFL */
+@font-face { font-family: "Oleo Script"; src: url("oleo-script-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
+.g-skat .sk {
+  --ink: #2e1708; --red: #b3261e; --paper: #f8e2ba; --bar: #c79a56; --face: "Oleo Script", "Alegreya Sans", serif; --kt-pick: #b3261e;
+  position: absolute; inset: 0; overflow: hidden; isolation: isolate; display: grid;
+  grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); grid-template-areas: "top" "warn" "table" "low";
+  background: #edc583; color: var(--ink); font-size: 16px; line-height: 1.3; font-variant-numeric: lining-nums;
+}
+.g-skat .sk [hidden] { display: none; }
+.g-skat .sk button { font: inherit; cursor: pointer; touch-action: manipulation; }
+.g-skat .sk button:disabled { cursor: default; }
+.g-skat .sk :is(p, h1, h2, h3, h4, figure) { margin: 0; }
+.g-skat .sk button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.g-skat .sk-defs { position: absolute; }
+
+.g-skat .sk-top { grid-area: top; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: calc(8px + var(--safe-t)) 12px 2px; }
+.g-skat .sk-ic { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: var(--ink); color: #fff; display: grid; place-items: center; }
+.g-skat .sk-ic svg { width: 22px; height: 22px; }
+.g-skat .sk .sk-q { font-size: 22px; font-weight: 800; line-height: 1; }
+.g-skat .sk-title { text-align: center; min-width: 0; }
+.g-skat .sk-title h1 { font: 700 33px/1.05 var(--face); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-skat .sk-sub { font-size: min(16px, 4.3vw); line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; }
+.g-skat .sk-warn { grid-area: warn; margin: 6px 12px 0 !important; padding: 7px 12px; border-radius: 10px; background: #fff; text-align: center; font-size: 15px; }
+.g-skat .sk .sk-ln { border: 0; background: none; color: inherit; padding: 6px; font-weight: 800; text-decoration: underline; }
+
+/* Tisch */
+.g-skat .sk-table { grid-area: table; position: relative; min-height: 0; margin-top: 4px; }
+.g-skat .sk-zwei .sk-table { margin-top: -30px; }
+.g-skat .sk-tisch { position: absolute; inset: 0; }
+.g-skat .tb-plate { border: 2px solid transparent; padding: 3px 3px 4px; }
+.g-skat .tb-seat.on .tb-plate { border-color: var(--ink); }
+.g-skat .tb-seat.dim { opacity: 1; }
+.g-skat .tb-seat.dim > * { opacity: .55; }
+.g-skat .sk-felt { position: absolute; inset: 0; pointer-events: none; }
+.g-skat .sk-stock { position: absolute; translate: -50% -50%; display: grid; justify-items: center; }
+.g-skat .sk-stock > div { position: relative; }
+.g-skat .sk-stock span { position: absolute; left: 0; top: 0; filter: drop-shadow(0 2px 2px rgba(46, 23, 8, .35)); }
+.g-skat .sk-stock b { position: absolute; top: calc(100% + 3px); color: #fff; font-size: 16px; font-weight: 800; line-height: 1.2; text-shadow: 0 1px 2px var(--ink); }
+.g-skat .sk-trick > span { position: absolute; translate: -50% -50%; border-radius: 9px; filter: drop-shadow(0 3px 3px rgba(46, 23, 8, .4)); }
+.g-skat .sk-trick > .sk-hoch { outline: 4px solid #ffd43a; outline-offset: -2px; }
+.g-skat .sk-tag { position: absolute; left: 0; right: 0; z-index: 4; translate: 0 -50%; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 0 16%; }
+.g-skat .sk-tag span { padding: 4px 14px 5px; border-radius: 99px; background: var(--ink); color: #fff; font-size: 17px; font-weight: 800; line-height: 1.25; white-space: nowrap; }
+.g-skat .sk-tag .sk-mal { background: var(--red); }
+.g-skat .sk-eng span { padding-block: 1px 2px; font-size: 15px; }
+
+/* Unten: Augen, Hinweis, Auswahl, eigene Karten, Knöpfe */
+.g-skat .sk-low { grid-area: low; display: grid; gap: 6px; padding: 6px 0 calc(12px + var(--safe-b)); }
+.g-skat .sk-low > * { width: 100%; max-width: 560px; margin: 0 auto; }
+.g-skat .sk-slot { display: flex; flex-direction: column; justify-content: center; gap: 6px; min-height: 124px; padding: 0 14px; }
+.g-skat .sk-info { display: grid; gap: 6px; }
+.g-skat .sk-info:empty, .g-skat .sk-panel:empty { display: none; }
+.g-skat .sk-aug p { display: flex; justify-content: space-between; gap: 8px; font-size: 17px; line-height: 1.25; }
+.g-skat .sk-aug b { font-weight: 800; }
+.g-skat .sk-bar { position: relative; height: 14px; margin: 5px 0 6px; border-radius: 7px; background: var(--bar); }
+.g-skat .sk-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 7px; background: var(--red); transition: width .4s; }
+.g-skat .sk-bar u { position: absolute; top: -4px; width: 4px; height: 22px; margin-left: -2px; border-radius: 2px; background: var(--ink); }
+.g-skat .sk-todo { position: relative; text-align: center; font-size: 17px; font-weight: 700; line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere; }
+.g-skat .sk-todo.sk-ich { font-size: 18px; font-weight: 800; }
+.g-skat .sk-time { position: absolute; left: 0; right: 0; bottom: -7px; height: 4px; border-radius: 2px; background: var(--bar); overflow: hidden; }
+.g-skat .sk-time u { display: block; height: 100%; background: var(--red); transform-origin: 0 50%; animation: sk-drain var(--ms) linear forwards; }
+@keyframes sk-drain { from { transform: scaleX(var(--from)); } to { transform: scaleX(0); } }
+.g-skat .sk-cap { text-align: center; font-size: 15.5px; line-height: 1.25; text-wrap: balance; }
+.g-skat .sk-rot { color: #96170f; font-weight: 700; }
+.g-skat .sk-panel { display: grid; gap: 7px; }
+.g-skat .sk-offen { display: flex; justify-content: center; padding-right: 26px; }
+.g-skat .sk-offen span { flex: 0 1 34px; min-width: 0; }
+.g-skat .sk-offen .kt { width: 46px; }
+.g-skat .sk-cells { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.g-skat .sk .sk-cells > * { min-height: 54px; padding: 3px 0; border: 2px solid transparent; border-radius: 12px; background: var(--paper); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+.g-skat .sk .sk-cells button { box-shadow: 0 2px 0 var(--bar); }
+.g-skat .sk-cells strong { font-size: 19px; font-weight: 800; font-variant-numeric: lining-nums tabular-nums; }
+.g-skat .sk-cells b { font-size: min(16px, 4.3vw); font-weight: 800; }
+.g-skat .sk-cells small { font-size: min(14px, 3.7vw); }
+.g-skat .sk-pip { width: 24px; height: 24px; }
+.g-skat .sk .sk-cells .sk-tief { background: #e6bd7c; }
+.g-skat .sk-cells .sk-tief > * { opacity: .7; }
+.g-skat .sk .sk-cells .sk-on { border-color: var(--red); background: #fff; }
+.g-skat .sk-cells .sk-on > * { opacity: 1; }
+.g-skat .sk-dazu { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.g-skat .sk-dazu span { font-size: 15.5px; font-weight: 700; }
+.g-skat .sk .sk-dazu button { min-height: 44px; padding: 0 12px; border: 2px solid var(--ink); border-radius: 12px; background: transparent; color: var(--ink); font-weight: 700; }
+.g-skat .sk .sk-dazu .sk-on { background: var(--ink); color: #fff; }
+.g-skat .sk-row { display: flex; gap: 8px; padding: 0 12px; }
+.g-skat .sk .sk-btn { flex: 1 1 0; min-height: 52px; border: 2px solid var(--red); border-radius: 14px; background: var(--red); color: #fff; padding: 4px 8px; font-size: 17px; font-weight: 800; line-height: 1.1; }
+.g-skat .sk .sk-btn.breit { flex-grow: 1.5; }
+.g-skat .sk .sk-btn.line { border-color: var(--ink); background: transparent; color: var(--ink); }
+.g-skat .sk .sk-btn:disabled { opacity: .5; }
+.g-skat .sk .sk-step { flex: 0 0 48px; border: 0; border-radius: 14px; background: var(--ink); color: #fff; font-size: 26px; font-weight: 700; line-height: 1; padding: 0 0 4px; }
+.g-skat .sk .sk-step:disabled { opacity: .35; }
+
+/* Ausgang eines Spiels */
+.g-skat .sk-res { display: grid; gap: 3px; text-align: center; font-size: 17px; line-height: 1.25; }
+.g-skat .sk-res h2 { font: 700 30px/1.1 var(--face); letter-spacing: 0; overflow-wrap: anywhere; }
+.g-skat .sk-res p { text-wrap: balance; }
+.g-skat .sk-fett { font-weight: 800; }
+.g-skat .sk .sk-konto { margin-top: 7px; }
+.g-skat .sk-konto strong { display: inline-block; padding: 1px 12px 2px; margin-right: 4px; border-radius: 99px; background: var(--ink); color: #fff; font-size: 19px; font-weight: 800; font-variant-numeric: lining-nums tabular-nums; }
+.g-skat .sk-konto .sk-minus { background: var(--red); }
+
+/* Fenster */
+.g-skat .sk-lay { position: absolute; inset: 0; z-index: 20; display: grid; align-items: center; justify-items: center; padding: 16px; background: rgba(46, 23, 8, .62); overflow-y: auto; }
+.g-skat .sk-sheet { width: 100%; max-width: 430px; display: grid; gap: 10px; padding: 18px 16px; border-radius: 18px; background: var(--paper); }
+.g-skat .sk-sheet h3 { font: 700 28px/1.15 var(--face); overflow-wrap: anywhere; }
+.g-skat .sk-sheet h4 { font-size: 17.5px; font-weight: 800; margin-top: 4px; }
+.g-skat .sk-sheet ul { margin: 0; padding-left: 20px; display: grid; gap: 5px; }
+.g-skat .sk-drei { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.g-skat .sk-drei figure { padding: 6px; border-radius: 12px; text-align: center; min-width: 0; }
+.g-skat .sk-drei .sk-on { background: var(--ink); color: #fff; }
+.g-skat .sk-drei figcaption { margin-top: 4px; font-size: 16px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-skat .sk-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.g-skat .sk-list li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 46px; padding: 4px 12px; border-radius: 12px; background: #edc583; }
+.g-skat .sk-list li.sk-me { box-shadow: inset 0 0 0 2px var(--red); }
+.g-skat .sk-list i { font-style: normal; font-weight: 800; }
+.g-skat .sk-list b { display: block; font-size: 17px; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-skat .sk-list small { display: block; font-size: 14px; line-height: 1.2; }
+.g-skat .sk-list strong { font-size: 20px; font-variant-numeric: lining-nums tabular-nums; }
+
+@media (max-height: 740px) and (orientation: portrait) {
+  .g-skat .sk-title h1 { font-size: 28px; }
+  .g-skat .sk-low { gap: 4px; padding-bottom: calc(8px + var(--safe-b)); }
+  .g-skat .sk-slot { min-height: 100px; gap: 4px; }
+  .g-skat .sk .sk-cells > * { min-height: 48px; }
+  .g-skat .sk .sk-btn { min-height: 46px; }
+  .g-skat .sk-res { font-size: 16px; }
+  .g-skat .sk-res h2 { font-size: 26px; }
+}
+@media (max-width: 340px) {
+  .g-skat .sk-dazu span { display: none; }
+  .g-skat .sk .sk-step { flex-basis: 44px; }
+  .g-skat .sk .sk-btn { font-size: 16px; }
+}
+/* Querformat: Tisch links, Karten rechts */
+@media (max-height: 540px) and (orientation: landscape) {
+  .g-skat .sk { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.05fr); grid-template-areas: "top low" "warn low" "table low"; }
+  .g-skat .sk-low { align-content: end; }
+  .g-skat .sk-slot { min-height: 90px; }
+}
