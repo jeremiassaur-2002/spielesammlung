@@ -113,5 +113,5 @@ export const rules = {
   auto: (s) => (s.phase === 'end' && s.bots[0] && s.bots[1] ? { ms: 8000, a: { t: 'weiter' } } : null),
   // Beide stellen gleichzeitig auf: Wird einer fertig, gilt der Zug des anderen trotzdem.
   situation: (s) => [s.round, s.phase, s.shots[0].length + s.shots[1].length],
-  think: (s, seat, rnd) => (s.phase === 'place' ? 700 + rnd.int(900) : 1100 + rnd.int(700)),
+  think: (s, seat, rnd) => (s.phase === 'place' ? 700 + rnd.int(900) : 900 + rnd.int(700)),
 };
