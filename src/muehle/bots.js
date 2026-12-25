@@ -1,7 +1,7 @@
 // Mühle: Computer in drei Stufen und die Tipps.
 // Alpha-Beta-Suche auf einem eigenen, schnellen Brett (je Platz 24 Bit). Leicht sieht nur den eigenen Zug und den unscharf,
 // Mittel auch die Antwort darauf, Schwer rechnet so tief, wie die Bedenkzeit reicht. Mehr als ein Mensch sieht keiner.
-import { N, LONG, MILLS, MILLS_OF, NEAR, legal, fromKey, count } from './brett.js';
+import { N, LONG, MILLS, MILLS_OF, NEAR, legal, fromKey } from './brett.js';
 
 export const THINK_MS = 700;
 const WIN = 30000;
@@ -299,4 +299,4 @@ export function tipFor(s, seat, rnd) {
   const shut = f.mill(f.p[foe], a.to) && (s.hand[foe] > 0 || f.flying(foe) || MILLS_OF[a.to].some((k) => bits(f.p[foe] & MASK[k]) === 2 && (NEARS[a.to] & f.p[foe] & ~MASK[k])));
   return { ...out, why: shut ? 'sperren' : 'gut' };
 }
-export { pack, unpack, count };
+export { pack, unpack };
