@@ -1,5 +1,6 @@
 // Köpfe, Chips und Boden nach dem Entwurf: Smaragd und Gold.
-import { cardParts, backParts } from '../ui/karten.js';
+import { cardParts, backParts, PIPS } from '../ui/karten.js';
+import { rankOf, suitOf, isRed } from '../deck.js';
 import { esc } from './text.js';
 
 export const INK = '#062a1e'; export const GOLD = '#f0c75a'; export const FELT = '#07553a'; export const FLOOR = '#0d7a52'; export const LINE = '#2d9a70';
@@ -20,6 +21,10 @@ export function headSVG(name, seat, { cards = false, dealer = false, on = false,
 // Aufgedeckte Karten statt des Kopfes. use: Karten, die zum Blatt zählen, die übrigen sind blasser.
 export function openSVG(cards, use = null, cls = 'tb-head pk-open') {
   return `<svg class="${cls}" viewBox="-78 -56 156 112" aria-hidden="true">${cards.map((c, i) => `<g transform="translate(${i ? 39 : -39} 0)">${cardParts(c)}${use && !use.includes(c) ? '<rect x="-37" y="-53" width="74" height="106.5" rx="9" fill="#062a1e" opacity=".45"/>' : ''}</g>`).join('')}</svg>`;
+}
+// Zwei Karten im Kleinen, nur Wert und Farbe: für enge Tische.
+export function tileSVG(cards, use = null) {
+  return `<svg class="pk-tile" viewBox="-33 -15 66 30" aria-hidden="true">${cards.map((c, i) => `<g transform="translate(${i ? 16.5 : -16.5} 0)" fill="${isRed(c) ? '#cf2140' : '#231a1d'}"><rect x="-15.5" y="-14" width="31" height="28" rx="6" fill="#fff" ${use && !use.includes(c) ? 'opacity=".6"' : ''}/><text x="-6.5" y="7" text-anchor="middle" ${FACE} font-size="19"${rankOf(c) === '10' ? ' textLength="15" lengthAdjust="spacingAndGlyphs"' : ''}>${rankOf(c)}</text><g transform="translate(7 0) scale(.68)">${PIPS[suitOf(c)]}</g></g>`).join('')}</svg>`;
 }
 
 const chip = (x, y, c, r = 13) => `<g transform="translate(${r1(x)} ${r1(y)})"><ellipse cy="${r1(r * 0.28)}" rx="${r}" ry="${r1(r * 0.62)}" fill="rgba(0,0,0,.35)"/><ellipse rx="${r}" ry="${r1(r * 0.62)}" fill="${c}" stroke="#fff" stroke-width="2.5" stroke-dasharray="${r1(r * 0.42)} ${r1(r * 0.4)}"/><ellipse rx="${r1(r * 0.55)}" ry="${r1(r * 0.32)}" fill="none" stroke="#fff" stroke-width="1.5"/></g>`;

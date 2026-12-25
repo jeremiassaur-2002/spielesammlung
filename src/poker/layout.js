@@ -6,7 +6,7 @@ export function place(W, H, geo, boxes, max = 62) {
   const cx = W / 2; const betY = H - 46; const bottom = betY - 16; // eigener Einsatz unten
   const free = (w, y0, y1) => boxes.every((b) => b.x1 + 4 <= cx - w / 2 || b.x0 - 4 >= cx + w / 2 || b.y1 + 2 <= y0 || b.y0 - 2 >= y1);
   // Die Ecken dürfen höchstens ein Stück über den Rand des Tischs ragen.
-  const inside = (w, y) => (w / 2 / geo.rx) ** 2.7 + (Math.abs(y - geo.cy) / geo.ry) ** 2.7 <= 1.12;
+  const inside = (w, y) => w / 2 <= geo.rx - 22 && (w / 2 / geo.rx) ** 2.7 + (Math.abs(y - geo.cy) / geo.ry) ** 2.7 <= 1.12;
   const find = (cw, rows) => {
     const w = rows === 1 ? cw * 5 + GAP * 4 : cw * 3 + GAP * 2; const h = rows * cw * RATIO + (rows - 1) * GAP; const pot = Math.min(150, Math.max(124, w));
     const ok = [];
@@ -32,6 +32,6 @@ export function seatBoxes(points, { w, h, small }, W, full) {
   return points.map((p) => {
     const side = Math.abs(p.x - W / 2) < w * 0.9 ? 0 : p.x < W / 2 ? -1 : 1;
     const x0 = side < 0 ? p.x - w / 2 : side ? p.x + w / 2 - pw : p.x - pw / 2; const y1 = p.y + h / 2;
-    return { side, x0, x1: x0 + pw, y0: y1 - (small ? 40 : full ? 92 : 114), y1: y1 + 20, bet: { x: x0 + pw / 2, y: y1 + 8 } };
+    return { side, x0, x1: x0 + pw, y0: y1 - (small ? 40 : full ? 92 : 114), y1: y1 + 20, bet: { x: x0 + pw / 2, y: y1 + 8 }, tile: { x: x0 + pw / 2, y: y1 - h - 15 } };
   });
 }

@@ -20,7 +20,7 @@
 .g-poker .pk .pk-q { font-size: 22px; font-weight: 800; line-height: 1; }
 .g-poker .pk-title { text-align: center; }
 .g-poker .pk-title h1 { font: 400 28px/1.1 var(--face); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.g-poker .pk-sub { font-size: 15px; }
+.g-poker .pk-sub { font-size: min(15px, 4.3vw); text-wrap: balance; }
 .g-poker .pk-warn { grid-area: warn; margin: 6px 12px 0 !important; padding: 7px 12px; border-radius: 10px; background: #fff; color: var(--ink); text-align: center; font-size: 15px; }
 .g-poker .pk .pk-ln { border: 0; background: none; color: inherit; padding: 6px; font-weight: 800; text-decoration: underline; }
 
@@ -59,8 +59,8 @@
 .g-poker .pk-own { position: absolute; left: 0; right: 0; }
 .g-poker .pk-bet.mine { left: 50%; }
 .g-poker .pk-bet.mine b { font-size: 16px; }
-.g-poker .pk-mini { position: absolute; width: 62px; translate: -50% -50%; }
-.g-poker .pk-open { display: block; }
+.g-poker .pk-mini { position: absolute; width: 66px; translate: -50% -50%; }
+.g-poker .pk-tile { display: block; width: 100%; }
 
 /* Eigene Karten und Knöpfe */
 .g-poker .pk-low { grid-area: low; background: var(--ink); padding: 10px 12px calc(12px + var(--safe-b)); display: grid; gap: 8px; }
@@ -119,7 +119,7 @@
 .g-poker .pk-ex .kt { width: 31px; }
 
 @media (max-height: 740px) and (orientation: portrait) {
-  .g-poker .pk-table { margin-top: 20px; }
+  .g-poker .pk-table { margin-top: 24px; }
   .g-poker .pk-me { min-height: 90px; }
   .g-poker .pk-cards { width: 122px; }
   .g-poker .pk-cards span { width: 60px; }
@@ -128,9 +128,16 @@
   .g-poker .pk-info h2 { font-size: 21px; }
   .g-poker .pk-row, .g-poker .pk .pk-btn, .g-poker .pk .pk-plan { min-height: 46px; }
 }
+@media (max-height: 700px) {
+  .g-poker .pk-sheet > .pk-chips { display: none; }
+  .g-poker .pk-list li { min-height: 40px; padding-block: 2px; }
+}
+@media (max-width: 340px) {
+  .g-poker .pk-num { flex-basis: 134px; grid-template-columns: 40px 1fr 40px; }
+}
 /* Querformat: Tisch links, Karten rechts */
 @media (max-height: 540px) and (orientation: landscape) {
   .g-poker .pk { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1.35fr) minmax(0, 1fr); grid-template-areas: "top low" "warn low" "table low"; }
   .g-poker .pk-low { align-content: end; }
-  .g-poker .pk-table { margin-top: 10px; }
+  .g-poker .pk-table { margin-top: 24px; }
 }

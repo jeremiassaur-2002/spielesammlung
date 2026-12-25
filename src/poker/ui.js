@@ -5,7 +5,7 @@ import { cardSVG } from '../ui/karten.js';
 import { sfx, soundOn, setSound } from '../ui/sound.js';
 import { best5 } from './eval.js';
 import { UNIT } from './config.js';
-import { INK, GOLD, FELT, LINE, MENU, headSVG, openSVG, potSVG, betSVG, floorSVG } from './art.js';
+import { INK, GOLD, FELT, LINE, MENU, headSVG, openSVG, tileSVG, potSVG, betSVG, floorSVG } from './art.js';
 import { place, cardAt, seatBoxes } from './layout.js';
 import { esc, GAME, plus, chipsText, listText, actText, handOf, short, resultLines, rulesHTML } from './text.js';
 
@@ -120,7 +120,7 @@ export class Table {
   renderSub() {
     const v = this.v; const min = this.stop === null ? null : Math.ceil((this.stop - performance.now()) / 60000);
     const more = v.phase === 'aus' ? '' : min !== null ? (min > 0 ? `, noch ${min} min` : ', letzte Hand') : v.up !== null ? (v.up === 1 ? ', steigt gleich' : `, steigt in ${v.up} Händen`) : '';
-    this.set('sub', `Einsatz ${v.sb} und ${v.bb}${more}`);
+    this.set('sub', `Einsatz ${v.sb}/${v.bb}${more}`);
   }
   renderWarn() {
     const away = this.v.me !== null && this.m.away[this.v.me];
@@ -133,7 +133,8 @@ export class Table {
   seatOf(i, small, full) {
     const v = this.v; const open = !small && i !== v.me && v.shown[i]; const win = this.winners().has(i);
     const act = this.m.away[i] ? 'Computer spielt' : v.bust[i] ? 'raus' : v.ask.includes(i) ? 'kauft nach?' : this.over && v.res.gain[i] > 0 && win ? plus(v.res.gain[i]) : actText(v, i);
-    const what = v.shown[i] && v.board.length + 2 >= 5 && !(v.res && v.res.fold) ? handOf(v, v.shown[i]).name : '';
+    const h = v.shown[i] && v.board.length + 2 >= 5 && !(v.res && v.res.fold) ? handOf(v, v.shown[i]) : null;
+    const what = !h ? '' : small && h.name === 'Höchste Karte' ? `${h.detail} hoch` : h.name;
     let lines = [v.bust[i] ? '' : chipsText(v.chips[i]), what || act];
     if (this.over && what && win) lines = [`+${v.res.pots.reduce((a, p) => a + (p.win.includes(i) ? p.each[p.win.indexOf(i)] : 0), 0)}`, what];
     if (full || small) lines = [what || (v.folded[i] && v.dealt[i] ? 'gepasst' : v.bust[i] || v.ask.includes(i) || this.m.away[i] ? act : chipsText(v.chips[i]))];
@@ -155,10 +156,10 @@ export class Table {
     const L = place(W, H, tableGeo(W, H, box.h), boxes, W > 700 ? 84 : 62);
     this.renderPot(L, W);
     this.renderBoard(L, W);
-    // Einsätze unter den Schildern. Bei wenig Platz liegen aufgedeckte Karten neben dem Schild.
+    // Einsätze unter den Schildern. Bei wenig Platz stehen aufgedeckte Karten klein darüber.
     this.set('bets', boxes.map((b, k) => {
       const i = order[k]; const at = (x, y) => `style="left:${Math.round(x)}px;top:${Math.round(y)}px"`;
-      if (small && v.shown[i]) return `<div class="pk-mini" ${b.side ? at(b.side < 0 ? b.x1 + 30 : b.x0 - 30, b.y1 - 40) : at((b.x0 + b.x1) / 2, b.y1 + 4)}>${openSVG(v.shown[i], this.use(i), 'pk-open')}</div>`;
+      if (small && v.shown[i]) return `<div class="pk-mini" ${at(b.tile.x, b.tile.y)}>${tileSVG(v.shown[i], this.use(i))}</div>`;
       return v.bet[i] ? `<div class="pk-bet" ${at(b.bet.x, b.bet.y)}>${betSVG(i)}<b>${v.bet[i]}</b></div>` : '';
     }).join(''));
     this.ownEl.style.top = L.bet.y + 'px';
@@ -169,7 +170,7 @@ export class Table {
     Object.assign(el.style, { left: (W - L.pot.w) / 2 + 'px', width: L.pot.w + 'px', top: L.pot.y + 'px', height: L.pot.h - 6 + 'px' });
     if (this.over && v.res) {
       const lines = resultLines(v, (i) => this.name(i)).filter(Boolean);
-      this.set('pot', `<p class="pk-win${lines.length > 2 || v.res.pots.length > 1 ? ' many' : ''}">${lines.map((t, i) => (i ? `<small>${esc(t)}</small>` : `<b>${esc(t)}</b>`)).join('')}</p>`);
+      this.set('pot', `<p class="pk-win${new Set(v.res.pots.map((p) => p.win.join())).size > 1 ? ' many' : ''}">${lines.map((t, i) => (i ? `<small>${esc(t)}</small>` : `<b>${esc(t)}</b>`)).join('')}</p>`);
       return;
     }
     const all = v.pot + v.bet.reduce((a, b) => a + b, 0);
