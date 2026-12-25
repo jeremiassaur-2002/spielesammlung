@@ -59,7 +59,7 @@ export class Table {
   }
   show(v, m) {
     const old = this.v;
-    this.v = v; this.m = m; this.sent = false;
+    this.v = v; this.m = m; this.sent = false; this.release();
     this.end = m.left === null || m.left === undefined ? null : performance.now() + m.left;
     this.stop = v.rest === null ? null : performance.now() + v.rest;
     if (!old || old.hand !== v.hand) { this.plan = null; this.peek = false; }
@@ -235,7 +235,7 @@ export class Table {
     } else if (this.mine) {
       const o = v.opt; const can = o.min !== null;
       row = (o.call ? b('pass', 'Passen', 'line') + b('mit', o.call === v.chips[v.me] ? `Mit allem mitgehen` : `${o.call} mitgehen`, 'soft') : b('schieb', 'Schieben', 'soft'))
-        + (can ? b('hoch', this.to === o.max ? 'Alles setzen' : v.cur ? `Auf ${this.to} erhöhen` : `${this.to} setzen`, 'gold') : '');
+        + (can ? b('hoch', this.raiseText(), 'gold') : '');
       if (can && o.max > o.min) {
         const q = (n, t) => `<button type="button" class="pk-pick" data-pick="${n}" ${n > o.min && n < o.max && !this.sent ? '' : 'disabled'} aria-pressed="${n === this.to}">${t}</button>`;
         const pot = this.potSize();
@@ -260,12 +260,23 @@ export class Table {
   step(d) {
     const o = this.v.opt; const s = this.v.bb;
     const x = d > 0 ? (Math.floor(this.to / s) + 1) * s : (Math.ceil(this.to / s) - 1) * s;
-    this.to = Math.max(o.min, Math.min(o.max, x));
-    this.renderActs();
+    const to = Math.max(o.min, Math.min(o.max, x));
+    if (to === this.to) return false;
+    this.to = to; this.showTo();
+    return true;
   }
+  // Nur die Zahlen tauschen: Der gedrückte Knopf muss stehen bleiben, sonst merkt das Handy das Loslassen nicht.
+  showTo() {
+    const o = this.v.opt; const q = (x) => this.actsEl.querySelector(x); const out = q('output'); const go = q('[data-ui="hoch"]');
+    if (!out || !go) { this.renderActs(); return; }
+    out.textContent = this.to; go.textContent = this.raiseText(); this.html.acts = null;
+    q('[data-step="-1"]').disabled = this.to <= o.min; q('[data-step="1"]').disabled = this.to >= o.max;
+    for (const b of this.actsEl.querySelectorAll('[data-pick]')) b.setAttribute('aria-pressed', String(Number(b.dataset.pick) === this.to));
+  }
+  raiseText() { return this.to === this.v.opt.max ? 'Alles setzen' : this.v.cur ? `Auf ${this.to} erhöhen` : `${this.to} setzen`; }
   hold(d) {
     this.release(); let ms = 380;
-    const go = () => { if (!this.mine || this.dead) return; this.step(d); ms = Math.max(45, ms * 0.8); this.holding = setTimeout(go, ms); };
+    const go = () => { if (!this.mine || this.dead || !this.step(d)) return; ms = Math.max(45, ms * 0.8); this.holding = setTimeout(go, ms); };
     go();
   }
   send(a) { if (!this.partie || this.partie.busy) return; this.sent = true; const v = this.v; this.partie.act(a); if (!this.dead && this.v === v) this.renderActs(); }

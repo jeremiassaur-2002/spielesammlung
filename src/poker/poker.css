@@ -1,4 +1,5 @@
-/* Smaragd und Gold nach dem Entwurf. Tisch und Karten kommen aus styles.css (tb, kt). */
+/* Smaragd und Gold nach dem Entwurf. Tisch und Karten kommen aus styles.css (tb, kt).
+   Schrift Limelight: Copyright (c) 2010 Sorkin Type Co, SIL Open Font License 1.1, https://scripts.sil.org/OFL */
 @font-face { font-family: "Limelight"; src: url("limelight-400.woff2") format("woff2"); font-display: swap; }
 
 .g-poker .pk {
