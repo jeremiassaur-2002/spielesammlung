@@ -191,14 +191,14 @@ async function rechnen(v, pause, rnd, ms) {
   const sum = zuege.map((c) => (c === regel ? 0.012 * n : 0)); const t0 = Date.now(); let k = 0;
   for (; k < n; k++) {
     const h = welt(g, me, cnt, rnd);
-    zuege.forEach((c, i) => {
+    for (const [i, c] of zuege.entries()) {
       const x = kopie(g); x.h = h.slice(0, 3); if (g.solo !== me) x.skat = h[3] || g.skat; else if (!g.skat) x.skat = h[3];
       lege(x, me, c);
       sum[i] += g.ramsch ? ramschEnde(x, me) : (me === g.solo ? 1 : -1) * nutzen(probe(x, tief), g.a, v.sp, v.reiz.w, f);
-    });
+      await pause(); // das Bild soll nicht stocken
+    }
     // Langsame Handys: nach einer guten halben Sekunde reicht es.
     if (Date.now() - t0 > ms && k > 7) { k++; break; }
-    await pause();
   }
   let b = 0; sum.forEach((x, i) => { if (x > sum[b]) b = i; });
   return { c: zuege[b], p: sum[b] / k };
