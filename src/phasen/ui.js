@@ -21,7 +21,7 @@ export class Table {
   constructor(root, ctx) {
     this.root = root; this.ctx = ctx; this.partie = null;
     this.v = null; this.m = null; this.seen = 0; this.log = []; this.sel = []; this.by = null; this.aim = null; this.endAt = null;
-    this.html = {}; this.timers = new Set(); this.lost = false; this.over = false; this.peek = false; this.sent = false; this.from = new Map();
+    this.stack = []; this.html = {}; this.timers = new Set(); this.lost = false; this.over = false; this.peek = false; this.sent = false; this.from = new Map();
     root.innerHTML = `<div class="z-app">
       <header class="z-top"><button type="button" class="z-ib" data-ui="menu" aria-label="Menü">${ICON.menu}</button><div class="z-ti"><b>${esc(nameOf('phasen'))}</b><span class="z-round"></span></div><button type="button" class="z-ib" data-ui="rules" aria-label="Regeln">${ICON.rules}</button></header>
       <p class="z-warn" role="status" hidden></p>
@@ -67,6 +67,10 @@ export class Table {
     if (evs.length) this.seen = evs[evs.length - 1].i;
     for (const e of evs) { const t = eventText(e, v); if (t) this.log.push(t); }
     if (this.log.length > 120) this.log.splice(0, this.log.length - 120);
+    // Was unter der obersten Karte liegt, soweit man es gesehen hat: So ist die Ablage nicht leer, während eine Karte fliegt.
+    if (!old || evs.some((e) => e.e === 'deal' || e.e === 'mix')) this.stack = [];
+    for (const e of evs) if (e.e === 'drop') this.stack.push(e.card); else if (e.e === 'draw' && e.from === 'pile') this.stack.pop();
+    if (this.stack[this.stack.length - 1] !== v.top) this.stack = v.top === null ? [] : [v.top];
     this.v = v; this.m = m; this.sent = false;
     this.endAt = m.left === null || m.left === undefined ? null : performance.now() + m.left;
     this.sel = this.sel.filter((c) => v.hand.includes(c));
@@ -74,8 +78,8 @@ export class Table {
     if (this.layFor === 'play' && !this.can('play')) this.closeLay();
     this.pickAim();
     this.render();
-    if (old) this.effects(evs);
-    if (this.can('draw') && !(old && old.round === v.round && old.turn === v.me && old.step === 'draw')) { sfx.turn(); if (old && navigator.vibrate) { try { navigator.vibrate(25); } catch { /* egal */ } } }
+    if (old && evs.length < 9) this.effects(evs); else this.from.clear(); // wer lange weg war, sieht gleich den neuen Stand
+    if (this.can('draw') && !(old && old.round === v.round && old.turn === v.me && old.step === 'draw')) { sfx.turn(); if (old && navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) { try { navigator.vibrate(25); } catch { /* egal */ } } }
     if (v.phase === 'end') {
       if (!this.over) { this.over = true; this.peek = false; this.later(old ? 1300 : 0, () => this.renderEnd(!!old)); } else this.renderEnd();
     } else { this.over = false; this.endEl.hidden = true; this.html.end = ''; }
@@ -231,7 +235,7 @@ export class Table {
   renderTable() {
     const v = this.v; const draw = this.can('draw') && !this.sent;
     const ok = new Set(this.can('play') && this.sel.length === 1 ? this.spots(this.sel[0]).map((s) => `${s.seat},${s.a.meld}`) : []);
-    this.table.update({ v, away: this.m.away, deck: draw && v.deck > 0, pile: draw && v.top !== null && !isSkip(v.top), ok });
+    this.table.update({ v, under: this.stack.length > 1 ? this.stack[this.stack.length - 2] : null, away: this.m.away, deck: draw && v.deck > 0, pile: draw && v.top !== null && !isSkip(v.top), ok });
   }
   layout() {
     const v = this.v;
@@ -414,7 +418,7 @@ export class Table {
         if (me) this.comeFrom(cardEl(v.drawn), { ...pile, k: 0.75 }, d); else this.fly(e.from === 'pile' ? face(e.card) : backSVG(), pile, this.at(e.seat), d);
         this.later(d, () => sfx.deal(1)); t += 160;
       } else if (e.e === 'drop') {
-        this.comeFrom(this.tblEl.querySelector('[data-pile="pile"] i'), src(e.card, e.seat), d);
+        this.comeFrom(this.tblEl.querySelector('[data-pile="pile"] i:last-child'), src(e.card, e.seat), d);
         this.later(d, () => sfx.card()); t += 160;
         if (e.to !== undefined && e.to !== null) { if (e.to === v.me) { this.later(d, () => { sfx.bomb(); this.ctx.toast('Du musst einmal aussetzen.'); }); } else this.bubble(e.to, 'muss aussetzen'); }
       } else if (e.e === 'lay') {

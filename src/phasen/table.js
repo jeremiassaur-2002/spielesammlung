@@ -23,7 +23,7 @@ export class HouseTable {
       else if (b.dataset.meld) on.meld(...b.dataset.meld.split(',').map(Number));
     });
   }
-  // x: { v, away, deck, pile (leuchtet), ok: Set('platz,gruppe') }
+  // x: { v, away, under: Karte unter der obersten Ablage, deck, pile: leuchtet, ok: Set('platz,gruppe') }
   update(x) { this.x = x; this.draw(); }
   order() { const { v } = this.x; return v.me === null ? v.players.map((_, i) => i) : Array.from({ length: v.n - 1 }, (_, i) => (v.me + 1 + i) % v.n); }
   spot(i) { const k = this.x ? this.order().indexOf(i) : -1; return k >= 0 && this.p ? this.p.pts[k] : { x: this.el.clientWidth / 2, y: this.el.clientHeight }; }
@@ -60,13 +60,13 @@ export class HouseTable {
     }).join(''));
   }
   drawPiles(W) {
-    const { v, deck, pile } = this.x; const { y, w, side } = this.p.pile;
+    const { v, deck, pile, under } = this.x; const { y, w, side } = this.p.pile;
     const gap = w * 0.26;
     const box = (l) => `left:${px(l)};top:${px(y)};width:${px(w)};height:${px(w * 1.43)}`;
     const left = W / 2 - gap / 2 - w; const right = W / 2 + gap / 2;
     const n = Math.min(3, v.deck);
     this.set(this.piles, `<button type="button" class="z-pile${deck ? ' go' : ''}" data-pile="deck" style="${box(left)}" aria-label="Stapel, ${v.deck} Karten"${deck ? '' : ' tabindex="-1"'}>${Array.from({ length: n }, (_, i) => `<i style="transform:translate(${(n - 1 - i) * -1.6}px,${(n - 1 - i) * -2}px)">${backSVG()}</i>`).join('')}</button>
-<button type="button" class="z-pile${pile ? ' go' : ''}" data-pile="pile" style="${box(right)}" aria-label="Ablage${v.top === null ? ', leer' : ', oben liegt ' + cardName(v.top)}"${pile ? '' : ' tabindex="-1"'}>${v.top === null ? '<i class="z-hole"></i>' : `<i>${face(v.top)}</i>`}</button>
+<button type="button" class="z-pile${pile ? ' go' : ''}" data-pile="pile" style="${box(right)}" aria-label="Ablage${v.top === null ? ', leer' : ', oben liegt ' + cardName(v.top)}"${pile ? '' : ' tabindex="-1"'}>${v.top === null ? '<i class="z-hole"></i>' : `${under === null ? '' : `<i>${face(under)}</i>`}<i>${face(v.top)}</i>`}</button>
 <small class="z-tag${side ? ' l' : ''}" style="${side ? `right:${px(W - left + 8)};top:${px(y + w * 0.715)}` : `left:${px(left + w / 2)};top:${px(y + w * 1.43 + 3)}`}">Stapel</small><small class="z-tag${side ? ' r' : ''}" style="${side ? `left:${px(right + w + 8)};top:${px(y + w * 0.715)}` : `left:${px(right + w / 2)};top:${px(y + w * 1.43 + 3)}`}">Ablage</small>`);
   }
   // Die Gruppen bleiben als Elemente bestehen, damit sie beim Dazukommen neuer Auslagen an ihren Platz gleiten.

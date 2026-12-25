@@ -93,7 +93,7 @@ export function arrange(groups, area, g) {
     for (const side of [false, true]) {
       for (let k = 1.35; k > 0.44; k -= 0.05) {
         const a = tryIt(k, cols, side);
-        const score = a && k + a.loose * 0.25 - (side ? 0.15 : 0) - (cols - 1) * 0.04;
+        const score = a && k + a.loose * 0.5 - (side ? 0.22 : 0) - (cols - 1) * 0.04;
         if (a && (!best || score > best.score)) best = { ...a, score };
       }
     }
