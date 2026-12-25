@@ -31,8 +31,9 @@ und zählt selbst mit. Andere Handys schicken nur Wünsche. Verdecktes gibt es n
 | Mittel | sieht auch die Antwort des anderen, schätzt etwas unscharf |
 | Schwer | rechnet 0,7 Sekunden so tief wie möglich |
 
-In je 30 Partien gewann die stärkere Stufe jedes Mal. Schwer gegen Schwer dauert eine Runde im Schnitt rund 100 Züge, wer
-anfängt, gewinnt 50 bis 60 %. Nachmessen: `node tests/kugel-messen.mjs` (Angaben stehen oben in der Datei).
+In je 30 Partien gewann die stärkere Stufe jedes Mal. Eine Runde zwischen Computern dauert je nach Paarung im Schnitt 60 bis
+110 Züge. Schwer gegen Schwer gewinnt in 50 bis 60 % der Partien, wer anfängt. Nachmessen: `node tests/kugel-messen.mjs`
+(Angaben stehen oben in der Datei).
 
 ## Dateien
 
