@@ -28,7 +28,7 @@
 .g-muehle .ms .nt button { min-height: 36px; border: 0; background: none; color: #fff; font-weight: 800; text-decoration: underline; }
 .g-muehle .ms .nt button:focus-visible { outline-color: #fff; }
 
-/* Namen, darunter der Korb */
+/* Namen, darunter die Brötchen */
 .g-muehle .ps { grid-area: names; justify-self: center; width: min(100%, 560px); display: flex; gap: 8px; padding-top: 12px; }
 .g-muehle .pl { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; column-gap: 9px; padding: 8px 10px; border-radius: 14px; background: var(--plate); transition: background-color .25s; }
 .g-muehle .pl.on { background: #fff; }
@@ -61,7 +61,7 @@
 .g-muehle .bun.held > g { transform: scale(1.18); }
 .g-muehle .bun .new { animation: ms-put .24s cubic-bezier(.2,.8,.3,1) both; }
 .g-muehle .bun.gone > g { animation: ms-off .36s ease-in both; }
-.g-muehle .aims .to { fill: var(--corn); stroke: var(--ink); stroke-width: 3; }
+.g-muehle .marks .to { fill: var(--corn); stroke: var(--ink); stroke-width: 3; }
 .g-muehle .aims .tip { fill: none; stroke: var(--ink); stroke-width: 4; stroke-dasharray: 7 6; stroke-linecap: round; }
 .g-muehle .aims .tipl { fill: none; stroke: var(--ink); stroke-width: 4; stroke-dasharray: 7 7; stroke-linecap: round; }
 .g-muehle .aims .ghost { opacity: .6; }
@@ -71,10 +71,10 @@
 
 /* Text und Knöpfe. Feste Höhe, damit der Stein nicht springt. */
 .g-muehle .foot { grid-area: foot; position: relative; min-height: 138px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 10px; }
-.g-muehle .ear { position: absolute; bottom: 44px; width: 84px; height: 100px; pointer-events: none; }
+.g-muehle .ear { position: absolute; bottom: 46px; width: 66px; height: 79px; pointer-events: none; }
 .g-muehle .ear.l { left: -12px; }
 .g-muehle .ear.r { right: -12px; }
-.g-muehle .say { position: relative; min-height: 72px; max-width: 290px; display: grid; align-content: center; text-align: center; }
+.g-muehle .say { position: relative; min-height: 72px; max-width: 258px; display: grid; align-content: center; text-align: center; text-wrap: balance; }
 .g-muehle .say b { display: block; font-size: 20px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
 .g-muehle .say.mill b { font-family: var(--face); font-weight: 400; font-size: 26px; line-height: 1.15; }
 .g-muehle .say span { font-size: 17px; line-height: 1.3; }
@@ -121,7 +121,7 @@
   .g-muehle .say.mill b { font-size: 22px; }
   .g-muehle .say span { font-size: 15px; }
   .g-muehle .ms button.mb { min-height: 46px; }
-  .g-muehle .ear { width: 64px; height: 76px; }
+  .g-muehle .ear { width: 54px; height: 64px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .g-muehle .turn, .g-muehle .bun, .g-muehle .bun > g { transition: none; }

@@ -61,8 +61,7 @@ export function subline(v) {
   return { text: v.round === 1 ? 'Weizen gegen Roggen' : `Runde ${v.round}, Weizen gegen Roggen`, hot: false };
 }
 export function stock(v, seat) {
-  const n = v.hand[seat]; const on = count(v.cells, seat);
-  return n ? `${GRAIN[seat]}, noch ${n} im Korb` : `${GRAIN[seat]}, noch ${on}`;
+  return v.hand[seat] ? `Noch ${v.hand[seat]} im Korb` : `${GRAIN[seat]}, noch ${count(v.cells, seat)}`;
 }
 
 // Warum ein Tipp aufs Brett gerade nichts bringt, sonst null.

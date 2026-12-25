@@ -17,7 +17,7 @@ export function bun(seat, r = R) {
   return `${shadow}<circle r="${r}" fill="#5d3216" stroke="#2b1405" stroke-width="${r > 12 ? 2 : 1.4}"/><path d="M${k(-0.5)} ${k(-0.5)} ${k(0.5)} ${k(0.5)}M${k(0.5)} ${k(-0.5)} ${k(-0.5)} ${k(0.5)}" stroke="#c08a55" stroke-width="${k(0.2)}" stroke-linecap="round"/>`;
 }
 export const icon = (seat) => `<svg viewBox="-19 -18 38 39" aria-hidden="true">${bun(seat, 16)}</svg>`;
-// Brötchen, die noch im Korb liegen
+// Kleine Brötchen unter dem Namen: erst die im Korb, danach die auf dem Stein
 export const basket = (seat, n) => `<svg class="bk" viewBox="0 0 146 18" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<g transform="translate(${9 + i * 16} 8.500)">${bun(seat, 7)}</g>`).join('')}</svg>`;
 
 // Der Stein. Die Rillen liegen in einer eigenen Gruppe, sie drehen sich, wenn eine Mühle zugeht.

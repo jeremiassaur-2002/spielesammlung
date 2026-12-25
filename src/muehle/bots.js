@@ -32,8 +32,8 @@ const pack = (a) => (a.t === 'nimm' ? TAKE | a.at : ((a.t === 'setz' ? BASKET : 
 // öffnen kann, open: fehlt nur noch einer, two: davon mehrere, way: freier Weg, stuck: eingesperrter Stein.
 export const W = {
   threat: 500,
-  setz: { shut: 60, strong: 0, open: 110, two: 160, way: 14, stuck: 14 },
-  zieh: { shut: 60, strong: 90, open: 150, two: 160, way: 24, stuck: 26 },
+  setz: { shut: 0, strong: 0, open: 50, two: 80, way: 50, stuck: 60 },
+  zieh: { shut: 0, strong: 90, open: 50, two: 50, way: 10, stuck: 10 },
 };
 
 export class Field {

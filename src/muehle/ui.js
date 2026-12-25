@@ -2,7 +2,7 @@
 // Loslassen da und wird zurückgenommen, falls der Spielleiter ihn ablehnt.
 import { sfx, soundOn, setSound } from '../ui/sound.js';
 import { nameOf } from '../names.js';
-import { N, SPOT, targets, takeable } from './brett.js';
+import { N, SPOT, count, targets, takeable } from './brett.js';
 import { apply } from './rules.js';
 import { W, H, TOP, R, ICON, at, band, basket, boardSVG, bun, crumbs, ears, icon, ring, tipPath, trail } from './art.js';
 import { esc, headline, subline, stock, refusal, cellLabel, tipLabel, notices, rulesHTML } from './text.js';
@@ -130,7 +130,7 @@ export class Millstone {
   }
   plate(i) {
     const { v } = this; const n = v.score[i]; const on = v.turn === i || (v.phase === 'end' && v.winner === i);
-    return `<div class="pl${on ? ' on' : ''}">${icon(i)}<div class="nm"><b>${i === v.me ? 'Du' : esc(v.players[i].name)}</b><span>${stock(v, i)}</span></div><i aria-label="${n} ${n === 1 ? 'Runde' : 'Runden'} gewonnen">${n}</i>${basket(i, v.hand[i])}</div>`;
+    return `<div class="pl${on ? ' on' : ''}">${icon(i)}<div class="nm"><b>${i === v.me ? 'Du' : esc(v.players[i].name)}</b><span>${stock(v, i)}</span></div><i aria-label="${n} ${n === 1 ? 'Runde' : 'Runden'} gewonnen">${n}</i>${basket(i, v.hand[i] || count(v.cells, i))}</div>`;
   }
   // Alles, was unter und über den Brötchen liegt: Bänder, letzter Zug, Wahl, Ziele, Tipp
   marks() {
@@ -142,10 +142,10 @@ export class Millstone {
     const under = [];
     if (take) for (const c of takeable(v.cells, 1 - v.me)) under.push(ring(c, c === this.pick ? 'chosen' : 'can', c === this.pick ? 24 : 21.5));
     if (mine && this.sel !== null && !drag) under.push(ring(this.sel, 'sel', 23));
+    const to = mine && this.sel !== null ? targets(v, v.me, this.sel) : [];
+    for (const c of to) under.push(ring(c, `to${this.aim === c ? ' at' : ''}`, this.aim === c ? 24 : 11.5));
     this.set('.bd .marks', under.join(''));
     const over = [];
-    const to = mine && this.sel !== null ? targets(v, v.me, this.sel) : [];
-    for (const c of to) over.push(ring(c, `to${this.aim === c ? ' at' : ''}`, this.aim === c ? 17 : 11.5));
     if (mine && v.hand[v.me] && !v.take && this.aim !== null && v.cells[this.aim] === null) { const p = at(this.aim); over.push(`<g class="ghost" transform="translate(${p.x} ${p.y})">${bun(v.me, R)}</g>`); }
     const h = mine && v.hint && v.hint.why ? v.hint : null;
     if (h && !drag) {
