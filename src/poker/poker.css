@@ -1,0 +1,144 @@
+/* Smaragd und Gold nach dem Entwurf. Tisch und Karten kommen aus styles.css (tb, kt).
+   Schrift Limelight: Copyright (c) 2010 Sorkin Type Co, SIL Open Font License 1.1, https://scripts.sil.org/OFL */
+@font-face { font-family: "Limelight"; src: url("limelight-400.woff2") format("woff2"); font-display: swap; }
+
+.g-poker .pk {
+  --ink: #062a1e; --gold: #f0c75a; --soft: #1b5a43; --face: "Limelight", "Alegreya Sans", serif;
+  position: absolute; inset: 0; overflow: hidden; isolation: isolate; display: grid;
+  grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); grid-template-areas: "top" "warn" "table" "low";
+  background: #0d7a52; color: #fff; font-size: 16px; line-height: 1.3;
+}
+.g-poker .pk [hidden] { display: none; }
+.g-poker .pk button { font: inherit; cursor: pointer; touch-action: manipulation; }
+.g-poker .pk button:disabled { cursor: default; }
+.g-poker .pk :is(p, h1, h2, h3, h4) { margin: 0; }
+.g-poker .pk button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.g-poker .pk-floor { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; }
+
+.g-poker .pk-top { grid-area: top; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: calc(8px + var(--safe-t)) 12px 4px; background: #0d7a52; }
+.g-poker .pk-ic { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: var(--ink); color: #fff; display: grid; place-items: center; }
+.g-poker .pk-ic svg { width: 22px; height: 22px; }
+.g-poker .pk .pk-q { font-size: 22px; font-weight: 800; line-height: 1; }
+.g-poker .pk-title { text-align: center; }
+.g-poker .pk-title h1 { font: 400 28px/1.1 var(--face); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-poker .pk-sub { font-size: min(15px, 4.3vw); text-wrap: balance; }
+.g-poker .pk-warn { grid-area: warn; margin: 6px 12px 0 !important; padding: 7px 12px; border-radius: 10px; background: #fff; color: var(--ink); text-align: center; font-size: 15px; }
+.g-poker .pk .pk-ln { border: 0; background: none; color: inherit; padding: 6px; font-weight: 800; text-decoration: underline; }
+
+/* Tisch. Köpfe dürfen über ihr Kästchen hinausragen. */
+.g-poker .pk-table { grid-area: table; position: relative; margin-top: 28px; min-height: 0; }
+.g-poker .pk-tisch { position: absolute; inset: 0; overflow: visible; }
+.g-poker .tb-table { overflow: visible; }
+.g-poker .tb-head { flex: none; width: auto; height: 58px; margin-bottom: -7px; pointer-events: none; }
+.g-poker .tb-head.pk-open { height: 74px; margin-bottom: -5px; z-index: 1; }
+.g-poker .tb-seat.mid .tb-head.pk-open { height: 62px; }
+.g-poker .tb-plate { position: relative; border: 2px solid transparent; padding: 3px 3px 4px; }
+.g-poker .tb-seat.on .tb-plate { border-color: #fff; }
+.g-poker .tb-seat.dim { opacity: 1; }
+.g-poker .tb-seat.dim :is(.tb-head:not(.pk-open), .tb-plate > *) { opacity: .55; }
+.g-poker .full .tb-head { height: 50px; }
+.g-poker .full .tb-head.pk-open { height: 60px; }
+.g-poker .full .tb-plate { width: 88px; max-width: 100%; }
+.g-poker .full .tb-seat.left { align-items: flex-start; }
+.g-poker .full .tb-seat.right { align-items: flex-end; }
+
+.g-poker .pk-felt { position: absolute; inset: 0; pointer-events: none; }
+.g-poker .pk-pot { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; text-align: center; }
+.g-poker .pk-pot > b { font-size: 19px; font-weight: 800; line-height: 1.15; }
+.g-poker .pk-chips { flex: none; width: 84px; height: 44px; }
+.g-poker .pk-win { display: grid; gap: 1px; padding: 5px 12px 6px; border-radius: 14px; background: var(--ink); max-width: 100%; }
+.g-poker .pk-win b { color: var(--gold); font-size: 18px; font-weight: 800; line-height: 1.15; text-wrap: balance; }
+.g-poker .pk-win small { font-size: 15px; line-height: 1.15; text-wrap: balance; }
+.g-poker .pk-win.many :is(b, small) { font-size: 14.5px; font-weight: 700; color: #fff; }
+.g-poker .pk-board span { position: absolute; border-radius: 8px; transition: translate .25s; }
+.g-poker .pk-board .slot { border: 2px dashed rgba(240, 199, 90, .7); }
+.g-poker .pk-board .best { translate: 0 -6px; box-shadow: 0 0 0 3px var(--gold); }
+.g-poker .pk-board .rest { filter: brightness(.62); }
+.g-poker .pk-bet { position: absolute; translate: -50% -50%; display: flex; align-items: center; gap: 3px; padding: 1px 8px 1px 2px; border-radius: 99px; background: rgba(6, 42, 30, .88); white-space: nowrap; }
+.g-poker .pk-bet b { font-size: 15px; font-weight: 800; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.g-poker .pk-chip { width: 23px; height: 21px; flex: none; }
+.g-poker .pk-own { position: absolute; left: 0; right: 0; }
+.g-poker .pk-bet.mine { left: 50%; }
+.g-poker .pk-bet.mine b { font-size: 16px; }
+.g-poker .pk-mini { position: absolute; width: 66px; translate: -50% -50%; }
+.g-poker .pk-tile { display: block; width: 100%; }
+
+/* Eigene Karten und Knöpfe */
+.g-poker .pk-low { grid-area: low; background: var(--ink); padding: 10px 12px calc(12px + var(--safe-b)); display: grid; gap: 8px; }
+.g-poker .pk-low > * { width: 100%; max-width: 560px; margin: 0 auto; }
+.g-poker .pk-me { display: flex; align-items: center; gap: 14px; min-height: 118px; }
+.g-poker .pk-cards { flex: none; display: flex; width: 154px; padding-left: 4px; }
+.g-poker .pk-cards span { width: 76px; border-radius: 9px; }
+.g-poker .pk-cards span:first-child { transform: rotate(-4deg); }
+.g-poker .pk-cards span:last-child { transform: rotate(4deg) translateY(2px); margin-left: -2px; }
+.g-poker .pk-cards .gone { filter: grayscale(.7) brightness(.5); }
+.g-poker .pk-cards .rest { filter: brightness(.6); }
+.g-poker .watch .pk-cards { display: none; }
+.g-poker .watch .pk-me { justify-content: center; text-align: center; }
+.g-poker .pk-info { flex: 1; font-size: 16.5px; line-height: 1.25; }
+.g-poker .pk-info h2 { font: 400 24px/1.15 var(--face); color: var(--gold); text-wrap: balance; letter-spacing: 0; }
+.g-poker .pk-info b { display: block; margin-top: 4px; font-size: 17px; font-weight: 800; }
+.g-poker .pk-acts { display: grid; gap: 8px; grid-template-rows: auto 1fr auto; min-height: 142px; }
+.g-poker .pk-todo { position: relative; font-size: 17px; font-weight: 700; line-height: 1.25; padding-bottom: 4px; }
+.g-poker .pk-todo.mine { color: var(--gold); }
+.g-poker .pk-time { position: absolute; left: 0; right: 0; bottom: -3px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .15); overflow: hidden; }
+.g-poker .pk-time u { display: block; height: 100%; background: var(--gold); transform-origin: 0 50%; animation: pk-drain var(--ms) linear forwards; }
+@keyframes pk-drain { from { transform: scaleX(var(--from)); } to { transform: scaleX(0); } }
+.g-poker .pk-raise { display: flex; align-items: end; gap: 6px; min-height: 0; }
+.g-poker .pk-raise button { min-height: 44px; border: 0; border-radius: 12px; background: var(--soft); color: #fff; font-weight: 700; }
+.g-poker .pk .pk-pick { flex: 1 1 0; padding: 0 2px; font-size: 15px; white-space: nowrap; }
+.g-poker .pk .pk-pick[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--gold); }
+.g-poker .pk-raise button:disabled { opacity: .4; }
+.g-poker .pk-num { flex: 0 0 156px; display: grid; grid-template-columns: 46px 1fr 46px; align-items: center; text-align: center; }
+.g-poker .pk .pk-num button { font-size: 25px; line-height: 1; padding: 0 0 3px; }
+.g-poker .pk-num output { font-size: 21px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.g-poker .pk-row { display: flex; gap: 8px; min-height: 52px; }
+.g-poker .pk .pk-btn { flex: 1 1 0; min-height: 52px; border: 2px solid var(--gold); border-radius: 14px; background: var(--gold); color: var(--ink); padding: 4px 8px; font-size: 17px; font-weight: 800; line-height: 1.1; }
+.g-poker .pk .pk-btn.gold { flex-grow: 1.25; }
+.g-poker .pk .pk-btn.soft { background: var(--soft); border-color: var(--soft); color: #fff; }
+.g-poker .pk .pk-btn.line { background: transparent; color: #fff; }
+.g-poker .pk .pk-btn:disabled { opacity: .5; }
+.g-poker .pk .pk-plan { flex: 1 1 0; min-height: 52px; border: 2px dashed #4f8a72; border-radius: 14px; background: transparent; color: #d5eee3; padding: 4px 8px; font-size: 16px; font-weight: 700; line-height: 1.1; }
+.g-poker .pk .pk-plan[aria-pressed="true"] { border: 2px solid var(--gold); background: var(--soft); color: #fff; }
+
+/* Fenster */
+.g-poker .pk-lay { position: absolute; inset: 0; z-index: 20; display: grid; align-items: center; justify-items: center; padding: 16px; background: rgba(2, 20, 14, .72); overflow-y: auto; }
+.g-poker .pk-sheet { width: 100%; max-width: 430px; display: grid; gap: 10px; padding: 18px 16px; border-radius: 18px; background: #0a3c2b; box-shadow: inset 0 0 0 2px var(--gold); }
+.g-poker .pk-sheet > .pk-chips { justify-self: center; width: 120px; height: 62px; }
+.g-poker .pk-sheet h3 { font: 400 26px/1.15 var(--face); color: var(--gold); }
+.g-poker .pk-sheet h4 { font-size: 17px; font-weight: 800; margin-top: 4px; color: var(--gold); }
+.g-poker .pk-sheet ul { margin: 0; padding-left: 20px; display: grid; gap: 5px; }
+.g-poker :is(.pk-list, .pk-ex) { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.g-poker .pk-list li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 46px; padding: 4px 12px; border-radius: 12px; background: var(--ink); }
+.g-poker .pk-list li.me { box-shadow: inset 0 0 0 2px var(--gold); }
+.g-poker .pk-list i { font-style: normal; font-weight: 800; color: var(--gold); }
+.g-poker .pk-list b { display: block; font-size: 17px; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-poker :is(.pk-list, .pk-ex) small { display: block; font-size: 14px; line-height: 1.2; }
+.g-poker .pk-list strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.g-poker .pk-ex li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 6px 10px; border-radius: 10px; background: var(--ink); }
+.g-poker .pk-ex i { flex: none; display: flex; gap: 2px; }
+.g-poker .pk-ex .kt { width: 31px; }
+
+@media (max-height: 740px) and (orientation: portrait) {
+  .g-poker .pk-table { margin-top: 24px; }
+  .g-poker .pk-me { min-height: 90px; }
+  .g-poker .pk-cards { width: 122px; }
+  .g-poker .pk-cards span { width: 60px; }
+  .g-poker .pk-low { padding-top: 8px; gap: 5px; }
+  .g-poker .pk-acts { gap: 6px; min-height: 130px; }
+  .g-poker .pk-info h2 { font-size: 21px; }
+  .g-poker .pk-row, .g-poker .pk .pk-btn, .g-poker .pk .pk-plan { min-height: 46px; }
+}
+@media (max-height: 700px) {
+  .g-poker .pk-sheet > .pk-chips { display: none; }
+  .g-poker .pk-list li { min-height: 40px; padding-block: 2px; }
+}
+@media (max-width: 340px) {
+  .g-poker .pk-num { flex-basis: 134px; grid-template-columns: 40px 1fr 40px; }
+}
+/* Querformat: Tisch links, Karten rechts */
+@media (max-height: 540px) and (orientation: landscape) {
+  .g-poker .pk { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1.35fr) minmax(0, 1fr); grid-template-areas: "top low" "warn low" "table low"; }
+  .g-poker .pk-low { align-content: end; }
+  .g-poker .pk-table { margin-top: 24px; }
+}
