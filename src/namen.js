@@ -13,7 +13,7 @@ export const NAMEN = {
   // Karten und Sprüche
   wizard: "Wizard",
   uno: "Uno",
-  phasen: "Zehn Etappen",
+  phasen: "Zehnter Stock",
   arschloch: "Arschloch",
   durak: "Durak",
   schummler: "Schummler",
