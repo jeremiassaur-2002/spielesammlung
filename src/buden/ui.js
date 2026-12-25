@@ -1,6 +1,7 @@
 // Budenbesitzer: der Tisch. Zeichnet nur, was in der eigenen Sicht steht (view.js), und meldet Wünsche an die Spielleitung.
 import { FIELDS, GROUPS, SIZE, ZELT, SET, HALTS, FARE, LOHN, members, tariff, chainCost, half, redeemCost } from './plan.js';
 import { rent, stallsOf, countOf, alive, hasSet, evening, worth, stallWorth, liquid, buildBlock, buildCost, pawnBlock, tradable, offerBlock, ranking, MAX_OFFERS, MAX_COUNTER, RAISE } from './engine.js';
+import { normalize } from './config.js';
 import * as art from './art.js';
 import { esc, taler, nameAt, lister, quoted, shortName, groupName, fieldText, CARD_TEXT, LEVELS, effectText, bundle, completes, eventText, todoText, rulesHTML } from './text.js';
 import { nameOf } from '../names.js';
@@ -92,6 +93,7 @@ export class Table {
   }
   commit({ v, m, at }, evs, quick) {
     const old = this.v;
+    v.cfg = normalize(v.cfg);
     this.v = v; this.m = m; this.moving = '';
     this.end = m.left === null || m.left === undefined ? null : at + m.left;
     this.close_ = v.left === null ? null : at + v.left;
