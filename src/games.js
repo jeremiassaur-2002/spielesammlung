@@ -34,7 +34,7 @@ const LIST = [
   game('tictactoe', 'zwei', 'Drei in einer Reihe', 2, 16, { seats: 2, ready: false }),
   game('murmeln', 'zwei', 'Vier in einer Reihe', 2, 16, { seats: 2, ready: false }),
   game('kugel', 'zwei', 'Kugeln vom Brett schieben', 2, 16, { seats: 2, ready: false }),
-  game('galgen', 'alle', 'Wörter raten, bevor das Männchen hängt', 2, 16, { ready: false }),
+  game('galgen', 'alle', 'Wörter raten, bevor das Männchen hängt', 2, 16, { ready: true }),
   game('kurve', 'alle', 'Lenken, Lücken finden, übrig bleiben', 2, 6, { bots: false, pauses: false, levels: [], ready: false }),
 ];
 

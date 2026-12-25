@@ -1,5 +1,5 @@
 // Wörterliste für den Computer. Welches Wort gerade gesucht wird, steht nur im Stand des Spielleiters.
-// Neue Wörter einfach dazuschreiben: 3 bis 20 Buchstaben, nur Buchstaben von A bis Z, Ä, Ö, Ü, ß und Bindestrich.
+// Neue Wörter einfach dazuschreiben: 3 bis 22 Buchstaben, nur Buchstaben von A bis Z, Ä, Ö, Ü, ß und Bindestrich.
 export const LISTE = {
   'ein Tier': `Schmetterling Eichhörnchen Elefant Giraffe Krokodil Pinguin Känguru Nashorn Schildkröte Papagei Delfin Igel Maulwurf Waschbär
     Leopard Fledermaus Chamäleon Hamster Kaninchen Marienkäfer Regenwurm Seepferdchen Tintenfisch Zebra Ameise Biber Dachs Eule Flamingo Gorilla

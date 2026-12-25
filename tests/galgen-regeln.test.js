@@ -24,7 +24,7 @@ test('Eingaben werden zu Großbuchstaben, ß und Umlaute bleiben eigene Buchstab
   assert.equal(toWord('U\u0308bung'), 'ÜBUNG'); assert.equal(toWord('Tic  Tac - Toe'), 'TIC TAC-TOE'); assert.equal(toWord('Garçon'), 'GARCON');
   for (const x of ['a1', 'a_b', '<b>', 'кот', 'a.b', "geht's", '😀😀😀', null, 7, {}, 'x'.repeat(200)]) assert.equal(toWord(x), null, String(x));
   assert.equal(wordProblem('HAUS'), null); assert.equal(wordProblem('E-MAIL'), null);
-  for (const w of [null, '', 'AB', 'AAA', '-AB-C', 'A--BC', 'ABCDEFGHIJKLMNOPQRSTU', 'A B C D E F G H I J K L M N']) assert.ok(wordProblem(w), String(w));
+  for (const w of [null, '', 'AB', 'AAA', '-AB-C', 'A--BC', 'ABCDEFGHIJKLMNOPQRSTUVW', 'A B C D E F G H I J K L M N']) assert.ok(wordProblem(w), String(w));
   assert.ok(same('STRASSE', 'STRAßE') && same('TICTACTOE', 'TIC TAC-TOE') && same('AEPFEL', 'ÄPFEL') && !same('HAUS', 'MAUS'));
   assert.ok(spellings('STRASSE').includes('STRAßE') && spellings('ÄPFEL').includes('AEPFEL'));
 });

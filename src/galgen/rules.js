@@ -133,9 +133,9 @@ export function valid(v) {
   const l = v.last; const c = v.cfg;
   return ['wort', 'raten', 'offen', 'ende'].includes(v.phase) && seatOr(v.me) && seatOr(v.host) && seatOr(v.turn) && seatOr(v.von)
     && !!c && typeof c === 'object' && int(c.fehler, 1, 20) && int(v.nr, 1, 1e4) && int(v.total, 1, 1e4) && int(v.fehler, 0, c.fehler)
-    && list(v.wort, (x) => x === '' || x === ' ' || x === '-' || isLetter(x), 24) && text(v.tipp, 60) && (v.geheim === null || word(v.geheim))
+    && list(v.wort, (x) => x === '' || x === ' ' || x === '-' || isLetter(x), 26) && text(v.tipp, 60) && (v.geheim === null || word(v.geheim))
     && list(v.ri, isLetter, ABC.length) && list(v.fa, isLetter, ABC.length) && list(v.fw, word, 20) && list(v.schon, word, 60)
-    && (l === null || (l && seat(l.seat) && int(l.n, 0, 24) && (isLetter(l.b) || word(l.w))))
+    && (l === null || (l && seat(l.seat) && int(l.n, 0, 26) && (isLetter(l.b) || word(l.w))))
     && list(v.plus, (x) => int(x, 0, 100), N) && v.plus.length === N && list(v.ready, seat, N) && list(v.need, seat, N)
     && (v.phase !== 'raten' || (v.turn !== null && v.wort.length > 0)) && (v.phase !== 'wort' || (v.turn !== null && v.von === v.turn))
     && (v.phase !== 'offen' || (!!v.res && seatOr(v.res.by) && v.wort.length > 0)) && (v.phase !== 'ende' || (list(v.places, (x) => int(x, 1, N), N) && v.places.length === N));

@@ -3,8 +3,8 @@ import { LISTE } from './words.js';
 
 export const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜß';
 export const MIN = 3; // Buchstaben
-export const MAX = 20;
-const MAX_ALL = 24; // mit Leerzeichen und Bindestrichen
+export const MAX = 22;
+const MAX_ALL = 26; // mit Leerzeichen und Bindestrichen
 export const isLetter = (c) => typeof c === 'string' && c.length === 1 && ABC.includes(c);
 export const letters = (w) => [...w].filter(isLetter);
 export const letterCount = (w) => letters(w).length;
