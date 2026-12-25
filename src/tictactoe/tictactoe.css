@@ -1,0 +1,116 @@
+/* Tic Tac Toe: mit Buntstiften auf Karopapier. --p0 und --p1 sind die Farben der beiden Stifte. */
+.g-tictactoe .tt {
+  --ink: #22304a; --grid: #33415c; --sun: #ffe27a; --face: "Caveat", "Alegreya Sans", cursive;
+  position: absolute; inset: 0; overflow: hidden; display: grid;
+  grid-template: "head" auto "note" auto "names" auto "stage" minmax(0, 1fr) "foot" auto / minmax(0, 1fr);
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 12px calc(14px + env(safe-area-inset-bottom, 0px));
+  color: var(--ink); font-size: 16px; line-height: 1.35;
+  background: linear-gradient(#d0dcee 1px, transparent 1px) 0 -1px / 26px 26px, linear-gradient(90deg, #d0dcee 1px, transparent 1px) -1px 0 / 26px 26px, #f8fafd;
+  user-select: none; -webkit-user-select: none;
+}
+.g-tictactoe .tt [hidden] { display: none; }
+.g-tictactoe .tt button { font: inherit; color: inherit; cursor: pointer; }
+.g-tictactoe .tt button:disabled { cursor: default; }
+.g-tictactoe .tt button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.g-tictactoe .p0 { color: var(--p0); }
+.g-tictactoe .p1 { color: var(--p1); }
+.g-tictactoe .ink { fill: none; stroke: currentColor; stroke-linecap: round; transition: stroke .2s; }
+
+/* Kopf */
+.g-tictactoe .th { grid-area: head; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.g-tictactoe .tt .ti { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: var(--ink); color: #fff; display: grid; place-items: center; font-size: 22px; font-weight: 800; line-height: 1; }
+.g-tictactoe .ti svg { width: 22px; height: 22px; }
+.g-tictactoe .tn { min-width: 0; text-align: center; }
+.g-tictactoe .tn b { display: block; font-family: var(--face); font-weight: 600; line-height: 1.05; }
+.g-tictactoe .tn span { font-size: 15px; }
+.g-tictactoe .nt { grid-area: note; }
+.g-tictactoe .nt p { margin: 8px 0 0; padding: 8px 12px; border-radius: 12px; background: var(--ink); color: #fff; line-height: 1.3; text-align: center; }
+.g-tictactoe .tt .nt button { min-height: 36px; border: 0; background: none; color: #fff; font-weight: 800; text-decoration: underline; }
+.g-tictactoe .tt .nt button:focus-visible { outline-color: #fff; }
+
+/* Namen und Strichlisten */
+.g-tictactoe .ps { grid-area: names; width: 100%; max-width: 620px; justify-self: center; display: flex; gap: 20px; padding: 16px 10px 0; }
+.g-tictactoe .tt .pl { position: relative; flex: 1 1 0; min-width: 0; height: 84px; padding: 0 4px; border: 0; background: none; text-align: left; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; }
+.g-tictactoe .tt .pl.p0 { color: var(--p0); }
+.g-tictactoe .tt .pl.p1 { color: var(--p1); }
+.g-tictactoe .nm { display: flex; align-items: center; gap: 7px; max-width: 100%; }
+.g-tictactoe .nm b { padding-right: 5px; font: 600 32px/1.2 var(--face); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-bottom: 4px solid transparent; }
+.g-tictactoe .pl.on .nm b { border-color: currentColor; border-radius: 0 0 6px 4px; }
+.g-tictactoe .nm > svg { flex: none; width: 24px; height: 24px; }
+.g-tictactoe .nm i { flex: none; display: flex; color: var(--ink); }
+.g-tictactoe .nm i svg { width: 18px; height: 18px; }
+.g-tictactoe .tally { height: 34px; max-width: 100%; fill: none; stroke: currentColor; stroke-width: 3.5; stroke-linecap: round; }
+.g-tictactoe .tally text { font: 600 34px var(--face); fill: currentColor; stroke: none; }
+.g-tictactoe .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Spielfeld: so groß, wie der Platz es zulässt */
+.g-tictactoe .stage { grid-area: stage; container-type: size; display: grid; place-items: center; margin: 12px 0; }
+.g-tictactoe .bd { position: relative; width: min(100cqw, 100cqh, 620px); aspect-ratio: 1; touch-action: none; }
+.g-tictactoe .bd > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.g-tictactoe .cs button { position: absolute; padding: 0; border: 0; border-radius: 8px; background: none; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.g-tictactoe .tt .cs button:focus-visible { outline-offset: -3px; }
+.g-tictactoe .grid { fill: none; stroke: var(--grid); stroke-width: 7; stroke-linecap: round; }
+.g-tictactoe .grid.mid { stroke-width: 6; }
+.g-tictactoe .grid.fine { stroke-width: 1.8; }
+.g-tictactoe .tgt rect { fill: var(--sun); }
+.g-tictactoe .tgt .soft { opacity: .55; }
+.g-tictactoe .hintc rect { fill: var(--sun); }
+.g-tictactoe .tgt:not(:empty) ~ .hintc rect { fill: #ffb52e; }
+.g-tictactoe .lastc circle { fill: currentColor; opacity: .15; }
+.g-tictactoe .ghost { opacity: .32; }
+.g-tictactoe .marks > g, .g-tictactoe .bigs > g { transition: opacity .25s; }
+.g-tictactoe .marks > .dim { opacity: .26; }
+.g-tictactoe .bigs > .dim { opacity: .4; }
+.g-tictactoe .new path, .g-tictactoe .strike path { stroke-dasharray: 1.02; animation: tt-draw .16s var(--wait, 0ms) ease-out backwards; }
+.g-tictactoe .new path:nth-child(2) { animation-delay: calc(var(--wait, 0ms) + 170ms); }
+.g-tictactoe .new .p1 path { animation-duration: .32s; }
+.g-tictactoe .strike { stroke-width: 9; }
+.g-tictactoe .strike path { animation-duration: .4s; }
+@keyframes tt-draw { from { stroke-dashoffset: 1.02; } }
+
+/* Text und Knöpfe. Feste Höhe, damit das Spielfeld nicht springt. */
+.g-tictactoe .foot { grid-area: foot; min-height: 132px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.g-tictactoe .say { min-height: 64px; text-align: center; }
+.g-tictactoe .say b { display: block; font: 600 36px/1.1 var(--face); overflow-wrap: anywhere; }
+.g-tictactoe .acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.g-tictactoe .acts p { margin: 0; }
+.g-tictactoe .tt button.tk { min-height: 48px; padding: 0 18px; border: 2px solid var(--ink); border-radius: 14px; background: #fff; color: var(--ink); font-size: 17px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.g-tictactoe .tt button.tk.hot { background: var(--ink); color: #fff; }
+.g-tictactoe .tt button.tk:disabled { opacity: .55; }
+.g-tictactoe .tk svg { width: 22px; height: 22px; }
+
+/* Blätter */
+.g-tictactoe .lay { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 16px; background: rgba(20,30,52,.55); }
+.g-tictactoe .sh { width: min(100%, 420px); max-height: 100%; overflow-y: auto; padding: 20px; border-radius: 18px; background: #f8fafd; display: grid; gap: 8px; font-size: 17px; line-height: 1.4; }
+.g-tictactoe .sh h3 { margin: 0; font: 600 34px/1.1 var(--face); }
+.g-tictactoe .sh h4 { margin: 4px 0 -6px; font-size: 17px; font-weight: 800; }
+.g-tictactoe .sh p { margin: 0; }
+.g-tictactoe .sh p + button.tk { margin-top: 8px; }
+.g-tictactoe .pens { display: flex; gap: 2px; padding-top: 12px; border-bottom: 3px solid var(--ink); overflow: hidden; }
+.g-tictactoe .tt .pens button { flex: 1 1 0; min-width: 0; height: 158px; padding: 0; border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; }
+.g-tictactoe .tt .pens button:focus-visible { outline-offset: -3px; }
+.g-tictactoe .pens svg { width: 100%; max-width: 40px; height: 128px; transform: translateY(18px); transition: transform .18s; }
+.g-tictactoe .pens .on svg { transform: none; }
+.g-tictactoe .pens .taken svg { opacity: .35; }
+.g-tictactoe .pens span { position: relative; max-width: 100%; height: 20px; font-size: 14px; font-weight: 800; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: #f8fafd; width: 100%; text-align: center; }
+
+/* Quer gehalten: Spielfeld links, alles andere rechts */
+@media (orientation: landscape) and (max-height: 620px) {
+  .g-tictactoe .tt { grid-template: "stage head" auto "stage note" auto "stage names" auto "stage foot" minmax(0, 1fr) / minmax(0, 1fr) minmax(270px, 350px); column-gap: 24px; }
+  .g-tictactoe .stage { margin: 0; }
+  .g-tictactoe .foot { min-height: 0; justify-content: center; }
+}
+/* Kurze Handys hochkant */
+@media (orientation: portrait) and (max-height: 660px) {
+  .g-tictactoe .ps { padding-top: 6px; }
+  .g-tictactoe .tt .pl { height: 68px; }
+  .g-tictactoe .nm b { font-size: 26px; border-bottom-width: 3px; }
+  .g-tictactoe .tally { height: 28px; }
+  .g-tictactoe .stage { margin: 6px 0; }
+  .g-tictactoe .foot { min-height: 114px; gap: 6px; }
+  .g-tictactoe .say { min-height: 54px; }
+  .g-tictactoe .say b { font-size: 30px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .g-tictactoe .new path, .g-tictactoe .strike path { animation: none; }
+}
