@@ -13,6 +13,7 @@ export const NAMEN = {
   // Karten und Sprüche
   wizard: "Wizard",
   uno: "Uno",
+  phasen: "Zehn Etappen",
   arschloch: "Arschloch",
   durak: "Durak",
   schummler: "Schummler",
@@ -29,6 +30,7 @@ export const NAMEN = {
 
   // Würfel
   wurf: "Noch ein Wurf",
+  wurm: "Wurmgrill",
   fuchs: "Flunkerfuchs",
   maexchen: "Mäxchen",
 

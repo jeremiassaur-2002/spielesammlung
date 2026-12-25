@@ -13,6 +13,7 @@ const game = (id, group, hint, min, max, o = {}) => ({ id, name: nameOf(id), gro
 const LIST = [
   game('wizard', 'karten', 'Stiche ansagen und genau treffen', 3, 6, { levels: BOT_LEVELS, ready: true, module: null, css: null }),
   game('uno', 'karten', 'Klassisch, Flip, Extreme und No Mercy', 2, 16, { levels: [...L3, 'allwissend'], ready: false }),
+  game('phasen', 'karten', 'Zehn Aufgaben, eine nach der anderen', 2, 6, { ready: false }),
   game('planet', 'plan', 'Tunnel und Kuppeln bauen, Rohstoffe tauschen', 2, 6, { ready: false }),
   game('buden', 'plan', 'Buden kaufen, Lichterketten aufhängen, Eintritt kassieren', 2, 6, { ready: false }),
   game('laender', 'plan', 'Gebiete besetzen und die Nachbarn angreifen', 2, 6, { ready: false }),
@@ -29,6 +30,7 @@ const LIST = [
   game('muehle', 'zwei', 'Drei in einer Reihe, dann fliegt ein Stein', 2, 16, { seats: 2, ready: false }),
   game('schiffe', 'zwei', 'Finde die Flotte des anderen', 2, 16, { seats: 2, ready: false }),
   game('wurf', 'wuerfel', 'Weiterklettern oder lieber sichern', 2, 6, { ready: false }),
+  game('wurm', 'wuerfel', 'Würfel sammeln und Würmer angeln', 2, 7, { ready: false }),
   game('maexchen', 'wuerfel', 'Würfeln, verdeckt ansagen, anzweifeln', 2, 8, { ready: false }),
   game('fuchs', 'wuerfel', 'Höher bieten oder anzweifeln', 2, 8, { ready: false }),
   game('tictactoe', 'zwei', 'Drei in einer Reihe', 2, 16, { seats: 2, ready: false }),
