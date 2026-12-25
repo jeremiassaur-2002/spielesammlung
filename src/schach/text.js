@@ -1,6 +1,6 @@
 // Schach: alle Sätze. Ohne Browser, damit die Tests sie prüfen können.
 // v ist die Sicht aus rules.js, dazu me (0, 1 oder null für Zuschauer), players [{ name }] und away. l ist der Verlauf dazu.
-import { BAUER, SPRINGER, LAEUFER, TURM, DAME, KOENIG, WEISS, SCHWARZ, beuteOf, feldName, figurOf, istRochade, nachOf, umOf, vonOf } from './brett.js';
+import { BAUER, SPRINGER, LAEUFER, TURM, DAME, KOENIG, WEISS, SCHWARZ, beuteOf, feldName, figurOf, istEnPassant, istRochade, nachOf, umOf, vonOf } from './brett.js';
 import { farbeVon } from './rules.js';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -11,6 +11,7 @@ export const FIGUR = {
 const ein = (a) => (a === DAME ? 'eine' : 'einen');
 const NUM = ['kein', 'ein', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf'];
 const num = (n) => NUM[n] || String(n);
+const oder = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} oder ${a[a.length - 1]}`);
 export const farbe = (f) => (f === WEISS ? 'Weiß' : 'Schwarz');
 // 3 halbe Punkte sind 1½
 export const punkte = (n) => (n === 1 ? '½' : `${n >> 1}${n % 2 ? '½' : ''}`);
@@ -24,7 +25,7 @@ export function wahlText(l, von, zuege, zeigen = true) {
   const schlag = ziele.filter((f) => beuteOf(zuege.find((m) => nachOf(m) === f)));
   const beute = schlag.length === 1 ? beuteOf(zuege.find((m) => nachOf(m) === schlag[0])) : 0;
   const small = beute ? `Auf ${feldName(schlag[0])} schlägt ${er} ${ein(beute)} ${FIGUR[beute].wen}.`
-    : schlag.length ? `${w ? 'Sie' : 'Er'} kann auf ${schlag.map(feldName).join(schlag.length === 2 ? ' oder ' : ', ')} schlagen.`
+    : schlag.length ? `${w ? 'Sie' : 'Er'} kann auf ${oder(schlag.map(feldName).sort())} schlagen.`
       : zuege.some(istRochade) ? 'Für die Rochade zieh ihn zwei Felder zur Seite.' : zuege.some(umOf) ? 'Er wird dort zu einer neuen Figur.' : 'Tipp auf ein Feld oder zieh die Figur dorthin.';
   return { big: `${dein} ${name} hat ${ziele.length === 1 ? 'ein Feld' : `${num(ziele.length)} Felder`}.`, small };
 }
@@ -46,6 +47,7 @@ export function neues(v, l) {
   const seat = l.dran === WEISS ? 1 - v.weiss : v.weiss; const a = figurOf(m); const beute = beuteOf(m);
   if (umOf(m)) return `${hat(v, seat)} jetzt ${ein(umOf(m))} ${FIGUR[umOf(m)].wen} mehr.`;
   if (istRochade(m)) return `${hat(v, seat)} rochiert.`;
+  if (istEnPassant(m)) return `${hat(v, seat)} im Vorbeigehen (en passant) einen Bauern geschlagen.`;
   if (beute) return `${hat(v, seat)} auf ${feldName(nachOf(m))} ${ein(beute)} ${FIGUR[beute].wen} geschlagen.`;
   return `${hat(v, seat)} ${a === DAME ? 'die' : 'den'} ${FIGUR[a].wen} nach ${feldName(nachOf(m))} gezogen.`;
 }
@@ -86,7 +88,7 @@ export function frageAnMich(v) {
   return null;
 }
 
-export const subline = (v) => `Partie ${v.runde}${v.uhr ? `, ${v.cfg.uhr} Minuten für jeden` : ''}`;
+export const subline = (v) => `Partie ${v.runde}${v.uhr ? ` mit ${v.cfg.uhr} Minuten` : ''}`;
 export const platzText = (v, seat) => `${farbe(farbeVon(v, seat))}${v.punkte[0] + v.punkte[1] ? `, ${punkte(v.punkte[seat])} ${v.punkte[seat] === 1 || v.punkte[seat] === 2 ? 'Punkt' : 'Punkte'}` : v.dran === seat ? (seat === v.me ? ', du bist dran' : ', ist dran') : ''}`;
 
 export function feldText(l, f) {

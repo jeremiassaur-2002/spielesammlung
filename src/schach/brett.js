@@ -21,6 +21,7 @@ export const artOf = (m) => (m >> 17) & 7;
 export const beuteOf = (m) => (m >> 20) & 7;
 export const figurOf = (m) => (m >> 23) & 7;
 export const istRochade = (m) => artOf(m) === ROCHADE;
+export const istEnPassant = (m) => artOf(m) === EN_PASSANT;
 const pack = (von, nach, um, art, beute, figur) => von | (nach << 7) | (um << 14) | (art << 17) | (beute << 20) | (figur << 23);
 
 export const feldName = (f) => 'abcdefgh'[f & 7] + ((f >> 4) + 1);

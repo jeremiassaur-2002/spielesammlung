@@ -166,6 +166,7 @@ export class Brett {
     const liste = zugListe(l.sans); const ab = Math.max(0, liste.length - 3);
     this.set('.zl', liste.slice(ab).map((x, i) => `<span${ab + i === liste.length - 1 ? ' class="neu"' : ''}>${esc(x)}</span>`).join(''));
     this.el.querySelector('.zl').hidden = !liste.length;
+    this.el.querySelector('.acts').classList.remove('eng');
     if (v.phase === 'end') {
       this.set('.acts', v.bots[0] && v.bots[1] ? '<p>Gleich geht es weiter.</p>'
         : (v.me === null ? '' : knopf('next', 'Noch eine Partie', '', 'kb hot')) + (host ? knopf(more ? 'swap' : 'lobby', more ? 'Andere spielen lassen' : 'Zum Warteraum') : ''));
@@ -177,7 +178,8 @@ export class Brett {
     const tipps = v.cfg.tipps === 'an'; const zurueck = v.cfg.zurueck === 'an'; const eng = tipps || zurueck;
     const gezogen = v.zuege.length > (farbeVon(v, v.me) === WEISS ? 0 : 1);
     const aus = (x) => (x ? ' disabled' : '');
-    this.set('.acts', (tipps ? knopf('tipp', 'Tipp', aus(!this.mine || !!this.denkt)) : '') + (zurueck ? knopf('zurueck', v.bitte ? 'Gefragt' : 'Zurück', `${aus(!gezogen || !!v.bitte)} aria-label="Zug zurücknehmen"`) : '')
+    this.el.querySelector('.acts').classList.toggle('eng', eng);
+    this.set('.acts', (tipps ? knopf('tipp', 'Tipp', aus(!this.mine || !!this.denkt)) : '') + (zurueck ? knopf('zurueck', v.bitte ? 'Gefragt' : 'Zug zurück', `${aus(!gezogen || !!v.bitte)} aria-label="Zug zurücknehmen"`) : '')
       + knopf('remis', eng ? 'Remis' : v.angebot ? 'Remis angeboten' : 'Remis anbieten', aus(v.zuege.length < 2 || !!v.angebot || v.zuege.length < v.wieder[v.me])) + knopf('aufgeben', 'Aufgeben'));
   }
 
@@ -286,7 +288,7 @@ export class Brett {
       case 'menu': this.menu(); break;
       case 'rules': this.open(rulesHTML(v.cfg, (a) => figurSVG(a)) + CLOSE); break;
       case 'close': this.close(); break;
-      case 'zuege': this.open(`<h3>Alle Züge</h3><ol class="alle">${zugListe(this.l.sans).map((x) => `<li>${esc(x.replace(/^\d+\. /, ''))}</li>`).join('')}</ol><p class="erkl">K König, D Dame, T Turm, L Läufer, S Springer, ohne Buchstabe Bauer. x geschlagen, + Schach, # matt, 0-0 Rochade.</p>${CLOSE}`); { const o = this.layEl.querySelector('.alle'); o.scrollTop = o.scrollHeight; } break;
+      case 'zuege': this.open(`<h3>Alle Züge</h3><ol class="alle">${zugListe(this.l.sans).map((x) => `<li>${esc(x.replace(/^\d+\. /, ''))}</li>`).join('')}</ol><p class="erkl">K König, D Dame, T Turm, L Läufer, S Springer, ohne Buchstabe Bauer. x geschlagen, + Schach, # matt, <span>0-0</span> Rochade.</p>${CLOSE}`); { const o = this.layEl.querySelector('.alle'); o.scrollTop = o.scrollHeight; } break;
       case 'um': { const m = (this.um || []).find((x) => umOf(x) === Number(b.dataset.a)); if (m) this.zieh(m); break; }
       case 'tipp': this.tippe(); break;
       case 'zurueck': partie.act({ t: 'zurueck', runde }); break;
