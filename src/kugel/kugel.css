@@ -1,0 +1,129 @@
+/* Kugelschieber: Eisscholle im Abendrot. Mit .sw als schwarz-weißer Druck: nachtschwarzes Wasser, weißes Eis. */
+@font-face { font-family: "Baloo 2"; src: url("schrift/baloo2-800.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+
+.g-kugel .ks {
+  --ink: #2b1636; --on-ink: #fff; --sea: #f58d76; --wave: #ffb7a5; --edge: #8fb4dd; --ice: #f5fbff; --pit: #d6e8f7; --lip: #b7d2ea;
+  --pick: #ffd43a; --pick-line: #ffd43a; --arrow: #ffd43a; --arrow-line: #2b1636; --trail: #bcd6ee; --crack: #4f7fb5; --plate: rgba(43,22,54,.14); --plate-on: #fff; --on-plate: #2b1636;
+  --face: "Baloo 2", "Alegreya Sans", system-ui, sans-serif;
+  position: absolute; inset: 0; overflow: hidden; display: grid;
+  grid-template: "head" auto "note" auto "names" auto "stage" minmax(0, 1fr) "foot" auto / minmax(0, 1fr);
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 12px calc(14px + env(safe-area-inset-bottom, 0px));
+  color: var(--ink); background: var(--sea); font-size: 16px; line-height: 1.35;
+  user-select: none; -webkit-user-select: none;
+}
+.g-kugel .ks.sw {
+  --ink: #fff; --on-ink: #111; --sea: #18191b; --wave: #6d7075; --edge: #8b8e93; --ice: #fff; --pit: #dfe1e4; --lip: #aeb1b6;
+  --pick: #a9acb2; --pick-line: #111; --arrow: #111; --arrow-line: #fff; --trail: #c3c6cb; --crack: #18191b; --plate: #35373b; --plate-on: #fff; --on-plate: #111;
+}
+.g-kugel .ks [hidden] { display: none; }
+.g-kugel .ks button { font: inherit; color: inherit; cursor: pointer; }
+.g-kugel .ks button:disabled { cursor: default; }
+.g-kugel .ks button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+/* Kopf */
+.g-kugel .kh { grid-area: head; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.g-kugel .ks .ki { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: var(--ink); color: var(--on-ink); display: grid; place-items: center; font-size: 22px; font-weight: 800; line-height: 1; }
+.g-kugel .ki svg { width: 24px; height: 24px; }
+.g-kugel .kt { min-width: 0; text-align: center; }
+.g-kugel .kt b { display: block; font-family: var(--face); font-weight: 800; line-height: 1.1; }
+.g-kugel .rd { display: inline-block; font-size: 15px; line-height: 1.3; border-radius: 9px; }
+.g-kugel .rd.hot { padding: 1px 9px; background: var(--ink); color: var(--on-ink); font-weight: 700; }
+.g-kugel .nt { grid-area: note; }
+.g-kugel .nt p { margin: 8px 0 0; padding: 8px 12px; border-radius: 12px; background: var(--ink); color: var(--on-ink); line-height: 1.3; text-align: center; }
+.g-kugel .ks .nt button { min-height: 36px; border: 0; background: none; color: var(--on-ink); font-weight: 800; text-decoration: underline; }
+.g-kugel .ks .nt button:focus-visible { outline-color: var(--on-ink); }
+
+/* Namen, darunter wer schon baden ging */
+.g-kugel .ps { grid-area: names; justify-self: center; width: min(100%, 560px); display: flex; gap: 8px; padding-top: 10px; }
+.g-kugel .pl { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 5px; padding: 8px 10px 9px; border-radius: 16px; background: var(--plate); transition: background-color .25s, color .25s; }
+.g-kugel .pl.on, .g-kugel .pl.won { background: var(--plate-on); color: var(--on-plate); }
+.g-kugel .nm { display: flex; align-items: center; gap: 8px; }
+.g-kugel .nm svg { flex: none; width: 32px; height: 32px; }
+.g-kugel .nm b { flex: 1; min-width: 0; font-size: 18px; font-weight: 800; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-kugel .nm i { font: 800 22px/1 var(--face); }
+.g-kugel .sl { width: 100%; height: 24px; }
+.g-kugel .hole { fill: none; stroke: currentColor; stroke-width: 2; stroke-dasharray: 3.5 3.5; }
+.g-kugel .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Scholle: so groß, wie der Platz es zulässt, auf dem Handy von Rand zu Rand */
+.g-kugel .stage { grid-area: stage; container-type: size; display: grid; place-items: center; margin: 6px -12px; }
+.g-kugel .bd { position: relative; width: min(100cqw, 100cqh * 392 / 380, 640px); aspect-ratio: 392 / 380; touch-action: none; }
+.g-kugel .bd > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.g-kugel .cs button { position: absolute; width: 10.2%; height: 10.53%; padding: 0; border: 0; border-radius: 50%; background: none; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.g-kugel .ks .cs button:focus-visible { outline: 4px solid var(--arrow-line); outline-offset: -3px; box-shadow: inset 0 0 0 7px var(--arrow); }
+.g-kugel .waves path { fill: none; stroke: var(--wave); stroke-width: 4; stroke-linecap: round; }
+.g-kugel .edge { fill: var(--edge); stroke: var(--edge); stroke-width: 6; stroke-linejoin: round; }
+.g-kugel .ice { fill: var(--ice); stroke: var(--ice); stroke-width: 6; stroke-linejoin: round; }
+.g-kugel .pit { fill: var(--pit); }
+.g-kugel .lip { fill: none; stroke: var(--lip); stroke-width: 2.5; }
+.g-kugel .crack { fill: none; stroke: var(--crack); stroke-linejoin: miter; stroke-linecap: round; }
+.g-kugel .chunks g { transition: transform 1s cubic-bezier(.2,.6,.4,1), opacity .5s .5s; }
+.g-kugel .bn, .g-kugel .tr { fill: none; stroke: var(--pick); stroke-width: 45; stroke-linecap: round; }
+.g-kugel .bn.b2 { stroke: var(--pick-line); stroke-width: 49; }
+.g-kugel .tr { stroke: var(--trail); stroke-width: 43; }
+.g-kugel .m { transition: transform .28s cubic-bezier(.3,.1,.3,1); animation: ks-in .25s both; }
+.g-kugel .m.sink { opacity: 0; transition: transform .5s ease-in, opacity .3s .2s ease-in; animation: none; }
+.g-kugel .ar { fill: var(--arrow); stroke: var(--arrow-line); stroke-width: 2.5; stroke-linejoin: round; paint-order: stroke; }
+.g-kugel .drops ellipse { fill: none; stroke: #fff; stroke-width: 3; animation: ks-ring .52s ease-out both; }
+.g-kugel .drops circle { fill: #fff; animation: ks-drop .52s ease-out both; }
+@keyframes ks-in { from { opacity: 0; } }
+@keyframes ks-ring { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+@keyframes ks-drop { from { transform: none; opacity: 1; } 60% { transform: translate(var(--dx), var(--dy)); opacity: 1; } to { transform: translate(calc(var(--dx) * 1.3), 6px); opacity: 0; } }
+
+/* Text und Knöpfe. Feste Höhe, damit die Scholle nicht springt. */
+.g-kugel .foot { grid-area: foot; min-height: 132px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 10px; }
+.g-kugel .say { min-height: 66px; text-align: center; }
+.g-kugel .say b { display: block; font-size: 20px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.g-kugel .say span { font-size: 17px; }
+.g-kugel .acts { width: min(100%, 460px); display: flex; justify-content: center; gap: 8px; }
+.g-kugel .acts p { margin: 0; }
+.g-kugel .acts .kb { flex: 1 1 0; }
+.g-kugel .ks button.kb { min-height: 50px; padding: 0 12px; border: 2px solid var(--ink); border-radius: 14px; background: transparent; color: var(--ink); font-size: 18px; font-weight: 800; line-height: 1.15; }
+.g-kugel .ks button.kb.hot { background: var(--ink); color: var(--on-ink); }
+.g-kugel .ks button.kb:disabled { opacity: .5; }
+
+/* Blätter */
+.g-kugel .lay { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 16px; background: rgba(20,10,26,.6); }
+.g-kugel .sh { --ink: #2b1636; --on-ink: #fff; width: min(100%, 420px); max-height: 100%; overflow-y: auto; padding: 20px; border-radius: 20px; background: #fff; color: var(--ink); display: grid; gap: 8px; font-size: 17px; line-height: 1.4; }
+.g-kugel .sw .sh { --ink: #111; }
+.g-kugel .sh h3 { margin: 0; font: 800 26px/1.2 var(--face); }
+.g-kugel .sh h4 { margin: 4px 0 -6px; font-size: 17px; font-weight: 800; }
+.g-kugel .sh p { margin: 0; }
+.g-kugel .sh p + button.kb { margin-top: 8px; }
+.g-kugel .lks { display: flex; gap: 8px; }
+.g-kugel .ks .lk { flex: 1 1 0; padding: 12px 6px 9px; border: 3px solid transparent; border-radius: 16px; background: #f58d76; color: #2b1636; font-weight: 800; display: grid; justify-items: center; gap: 6px; }
+.g-kugel .ks .lk.sw { background: #18191b; color: #fff; }
+.g-kugel .ks .lk[aria-pressed="true"] { box-shadow: 0 0 0 3px #fff inset; border-color: var(--ink); }
+.g-kugel .lk svg { width: 42px; height: 42px; margin: 0 2px; }
+
+/* Einstellungen im Warteraum */
+.g-kugel .cfg .seg button { justify-items: center; align-content: center; }
+.g-kugel .st { width: 100%; max-width: 74px; }
+.g-kugel .st .sx { fill: #d8cba6; }
+.g-kugel .st .s0 { fill: #1d2f5c; }
+.g-kugel .st .s1 { fill: #b0623c; }
+.g-kugel .st text { font: 800 190px var(--face, "Baloo 2", sans-serif); fill: #1d2f5c; }
+.g-kugel .cfg .seg.four button { font-size: 14px; padding: 6px 2px; }
+
+/* Quer gehalten: Scholle links, alles andere rechts */
+@media (orientation: landscape) and (max-height: 620px) {
+  .g-kugel .ks { grid-template: "stage head" auto "stage note" auto "stage names" auto "stage foot" minmax(0, 1fr) / minmax(0, 1fr) minmax(280px, 360px); column-gap: 16px; }
+  .g-kugel .stage { margin: 0; }
+  .g-kugel .foot { min-height: 0; padding-top: 10px; justify-content: center; }
+}
+/* Kurze Handys hochkant */
+@media (orientation: portrait) and (max-height: 660px) {
+  .g-kugel .ps { padding-top: 6px; }
+  .g-kugel .pl { padding: 5px 9px 6px; gap: 2px; }
+  .g-kugel .nm svg { width: 26px; height: 26px; }
+  .g-kugel .sl { height: 20px; }
+  .g-kugel .stage { margin: 4px -12px; }
+  .g-kugel .foot { min-height: 112px; gap: 6px; }
+  .g-kugel .say { min-height: 56px; }
+  .g-kugel .say b { font-size: 18px; }
+  .g-kugel .say span { font-size: 15px; }
+  .g-kugel .ks button.kb { min-height: 46px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .g-kugel .m, .g-kugel .chunks g { transition: none; animation: none; }
+}
