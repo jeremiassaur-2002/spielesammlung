@@ -1,9 +1,18 @@
-# Zauberstich
+# Zauberstich, die Spielesammlung
 
-Ein Stichspiel nach den Regeln von **Wizard**, gespielt online mit Freunden, jeder am eigenen Handy.
-Vor jeder Runde sagst du an, wie viele Stiche du machst. Triffst du genau, gibt es Punkte, sonst Abzug.
+Spiele für Freunde, jeder am eigenen Handy: ohne Konto, ohne Werbung und ohne eigenen Server. Fehlen Leute, spielt in den
+meisten Spielen der Computer mit.
 
-**Spielen:** <https://jeremiassaur-2002.github.io/wizard/>
+**Spielen:** <https://jeremiassaur-2002.github.io/spielesammlung/>
+
+| Stand | |
+|---|---|
+| **Live** | Wizard und Wizard Extreme, beschrieben ab [So kommst du ins Spiel](#so-kommst-du-ins-spiel) |
+| **Im Test** | alle [27 Spiele der Sammlung](#die-spielesammlung), dazu Spielen ohne Internet. Sie liegen im Zweig [`claude/testfassung`](../../tree/claude/testfassung) und kommen hierher, sobald sie ausprobiert sind. |
+
+> **Die Adresse ist neu.** Bis zum 25. Dezember 2026 endete sie auf `/wizard/`. Alte Links, QR-Codes und Symbole auf dem
+> Home-Bildschirm funktionieren nicht mehr. Wer die Android-App hat, installiert [zauberstich.apk](zauberstich.apk) einmal
+> neu über die alte. Name, Archiv und Statistik bleiben dabei erhalten.
 
 <p align="center">
   <img src="docs/bilder/start.jpg" width="220" alt="Startseite">
@@ -13,6 +22,7 @@ Vor jeder Runde sagst du an, wie viele Stiche du machst. Triffst du genau, gibt 
 
 ## Inhalt
 
+- [Die Spielesammlung](#die-spielesammlung)
 - [So kommst du ins Spiel](#so-kommst-du-ins-spiel)
 - [Eine Partie starten](#eine-partie-starten)
 - [Was die App kann](#was-die-app-kann)
@@ -24,7 +34,63 @@ Vor jeder Runde sagst du an, wie viele Stiche du machst. Triffst du genau, gibt 
 - [Projektaufbau](#projektaufbau)
 - [Hinweis zu Wizard](#hinweis-zu-wizard)
 
+## Die Spielesammlung
+
+<p align="center">
+  <img src="docs/bilder/sammlung.jpg" width="150" alt="Startbildschirm mit 27 Spielen">
+  <img src="docs/bilder/planet.jpg" width="150" alt="Planetensiedler">
+  <img src="docs/bilder/buden.jpg" width="150" alt="Budenbesitzer">
+  <img src="docs/bilder/wurf.jpg" width="150" alt="Noch ein Wurf">
+  <img src="docs/bilder/kugel.jpg" width="150" alt="Kugelschieber">
+  <img src="docs/bilder/poker.jpg" width="150" alt="Poker">
+</p>
+
+Diese 27 Spiele sind gebaut und werden gerade getestet. Live ist davon bisher nur Wizard.
+
+| Spiel | Worum es geht | Spieler | Computer |
+|---|---|---|---|
+| **Karten** | | | |
+| Wizard | Stiche ansagen und genau treffen | 3 bis 6 | sechs Stufen |
+| Uno | Klassisch, Flip, Extreme, No Mercy und weitere Versionen | 2 bis 16 | vier Stufen |
+| Zehnter Stock | zehn Aufgaben, mit jeder ein Stockwerk höher | 2 bis 6 | ja |
+| Poker | setzen, bluffen, aussteigen | 2 bis 8 | ja |
+| Skat | reizen, drücken, stechen | 3 | ja |
+| Doppelkopf | herausfinden, wer dein Partner ist | 4 | ja |
+| Durak | angreifen, schlagen, nicht der Dumme sein | 2 bis 6 | ja |
+| Schummler | verdeckt ablegen und dabei lügen | 3 bis 8 | ja |
+| Arschloch | Karten loswerden und König werden | 3 bis 8 | ja |
+| **Große Spielpläne** | | | |
+| Planetensiedler | Tunnel und Kuppeln bauen, Rohstoffe tauschen | 2 bis 6 | ja |
+| Budenbesitzer | Buden kaufen, Lichterketten aufhängen, Eintritt kassieren | 2 bis 6 | ja |
+| Ländereroberer | Gebiete auf der Weltkarte besetzen, geheime Aufträge erfüllen | 2 bis 6 | ja |
+| **Würfel** | | | |
+| Noch ein Wurf | weiterklettern oder lieber sichern | 2 bis 6 | ja |
+| Wurmklau | Teller mit Würmern sichern oder klauen | 2 bis 7 | ja |
+| Mäxchen | würfeln, verdeckt ansagen, anzweifeln | 2 bis 8 | ja |
+| Flunkerfuchs | höher bieten oder anzweifeln | 2 bis 8 | ja |
+| **Zu zweit** | | | |
+| Schach | den König matt setzen, mit oder ohne Uhr | 2 | ja |
+| Mühle | drei in einer Reihe, dann fliegt ein Stein | 2 | ja |
+| Schiffe versenken | die Flotte des anderen finden | 2 | ja |
+| Vier Murmeln | vier in einer Reihe | 2 | ja |
+| Tic Tac Toe | klassisch oder in der großen Fassung | 2 | ja |
+| Kugelschieber | Pinguine gegen Walrosse auf dem Eis | 2 | ja |
+| **Für die große Runde** | | | |
+| Werwolf | Wer im Dorf ist ein Wolf? | 5 bis 16 | nein |
+| Meme-Runde | der beste Spruch zum Bild gewinnt | 3 bis 15 | nein |
+| Rotzlöffel | das nervigste Kind großziehen | 3 bis 6 | ja |
+| Galgenmännchen | Wörter raten, bevor das Männchen hängt | 2 bis 16 | ja |
+| Achtung, die Kurve! | lenken, Lücken finden, übrig bleiben | 2 bis 6 | nein |
+
+Wo nichts anderes steht, gibt es die Computer in drei Stufen: Leicht, Mittel und Schwer. In den Spielen für zwei und bei Skat
+und Doppelkopf dürfen bis zu 16 in den Raum, die übrigen schauen zu.
+
+Alle Namen stehen in einer einzigen Datei, `src/namen.js`. Wer dort einen Namen ändert, ändert ihn überall. Jedes Spiel hat einen
+eigenen Zweig, `claude/spielesammlung` enthält die gemeinsame Technik und `claude/testfassung` alles zusammen.
+
 ## So kommst du ins Spiel
+
+Ab hier geht es um die Fassung, die heute live ist: Wizard und Wizard Extreme.
 
 | Gerät | So geht's |
 |---|---|
@@ -214,4 +280,5 @@ docs/superpowers/     Spezifikation und Umsetzungspläne aller Ausbaustufen
 
 Wizard ist ein Spiel von Ken Fisher, erschienen bei AMIGO. Zauberstich ist ein privates Fanprojekt ohne
 Verbindung zu AMIGO und verwendet keine Original-Grafiken, Logos oder Texte der Spielschachtel. Die
-Hauskarten sind eigene Erfindungen.
+Hauskarten sind eigene Erfindungen. Auch die übrigen Spiele verwenden eigene Zeichnungen und Texte (die Meme-Runde dazu freie Bilder) und haben keine
+Verbindung zu den Verlagen ihrer Vorbilder.
