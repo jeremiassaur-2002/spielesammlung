@@ -1,11 +1,13 @@
 // Ländereroberung: die Spielregeln ohne Netz und Oberfläche. Der Stand ist reines JSON und liegt nur beim Spielleiter.
 import { RuleError } from '../partie.js';
 import { AREAS, N, NEXT, ZONES, near } from './plan.js';
-import { TASK_IDS, missing, done } from './auftrag.js';
+import { tasksFor, missing, done } from './auftrag.js';
 import { normalize } from './config.js';
 
 export const NONE = -1; // Niemandsland (nur zu zweit)
-const FLAGS = { 2: 30, 3: 30, 4: 26, 5: 22, 6: 20 }; // Fähnchen je Spieler am Start
+const FLAGS = { 2: 28, 3: 28, 4: 23, 5: 20, 6: 17 }; // Fähnchen je Spieler am Start
+const LATE = { 2: 5, 3: 1 }; // Ausgleich für jeden Platz hinter dem, der anfängt
+export const START_MAX = 5; // Aufstellung: höchstens so viele auf ein Gebiet
 const NEUTRAL = 2; // Fähnchen je Gebiet im Niemandsland
 const LOG = 40;
 export const HAND = 4; // mehr Karten zieht man nicht nach
@@ -23,6 +25,7 @@ export const areasOfSeat = (s, seat) => { const o = []; for (let a = 0; a < N; a
 export const countOf = (s, seat) => { let n = 0; for (const x of s.own) if (x === seat) n++; return n; };
 export const flagsOf = (s, seat) => { let n = 0; for (let a = 0; a < N; a++) if (s.own[a] === seat) n += s.fl[a]; return n; };
 export const zonesOf = (s, seat) => ZONES.filter((z) => z.areas.every((a) => s.own[a] === seat));
+export const LONG = 8; // so viele Runden muss man den Auftrag halten, danach zählt er sofort, damit keine Partie ewig dauert
 export const income = (s, seat) => Math.max(3, Math.floor(countOf(s, seat) / 3)) + zonesOf(s, seat).reduce((n, z) => n + z.bonus, 0);
 export const foggy = (s, a) => s.nebel.some((x) => x.a === a);
 export const linked = (s, from, to) => near(from, to) || (!!s.ballon && s.ballon.from === from && s.ballon.to === to);
@@ -52,7 +55,7 @@ export function create({ players, cfg, rnd }, after = null) {
   const n = players.length;
   const s = {
     cfg: normalize(cfg), n, players: players.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot, lvl: p.lvl })),
-    own: [], fl: [], phase: 'start', first: 0, turn: 0, round: 1, pool: 0, won: false, moved: false,
+    own: [], fl: [], phase: 'start', first: 0, turn: 0, round: 1, pool: 0, won: false,
     task: players.map(() => null), hand: players.map(() => []), deck: [], heap: [], rest: players.map(() => 0), put: players.map(() => null),
     fight: null, take: null, ballon: null, wind: false, nebel: [], out: [], claim: null, winners: null, why: null,
     stat: players.map(() => ({ won: 0, lost: 0, beat: 0 })), games: after ? after.games.slice() : players.map(() => 0),
@@ -63,10 +66,10 @@ export function create({ players, cfg, rnd }, after = null) {
   if (s.cfg.karten) s.deck = rnd.shuffle(Object.entries(CARDS).flatMap(([c, k]) => Array(k).fill(c)));
   deal(s, rnd);
   s.fl = s.own.map((o) => (o === NONE ? NEUTRAL : 1));
-  s.rest = players.map((_, i) => FLAGS[n] - countOf(s, i));
+  s.rest = players.map((_, i) => FLAGS[n] - countOf(s, i) + ((i - s.first + n) % n) * (LATE[n] || 0));
   log(s, { e: 'neu', seat: s.first });
   if (s.cfg.start === 'zufall') {
-    players.forEach((_, i) => { const mine = areasOfSeat(s, i); while (s.rest[i] > 0) { const a = rnd.pick(mine); if (s.fl[a] >= 5 && rnd.chance(0.7)) continue; s.fl[a]++; s.rest[i]--; } });
+    players.forEach((_, i) => { const mine = areasOfSeat(s, i); while (s.rest[i] > 0) { const a = rnd.pick(mine); if (s.fl[a] >= START_MAX) continue; s.fl[a]++; s.rest[i]--; } });
     beginTurn(s);
   }
   return s;
@@ -79,7 +82,7 @@ function deal(s, rnd) {
     const order = rnd.shuffle(AREAS.map((a) => a.id)); const own = Array(N).fill(NONE);
     // Bleiben Gebiete übrig, bekommen sie die, die zuletzt drankommen.
     order.forEach((a, i) => { const p = parts - 1 - (i % parts); own[a] = n === 2 && p === 2 ? NONE : (s.first + p) % n; });
-    const tasks = rnd.shuffle(TASK_IDS).slice(0, n);
+    const tasks = rnd.shuffle(tasksFor(n)).slice(0, n);
     const miss = tasks.map((t, i) => missing(own, i, t, n));
     const full = ZONES.filter((z) => own[z.areas[0]] !== NONE && z.areas.every((a) => own[a] === own[z.areas[0]])).length;
     const lo = Math.min(...miss); const hi = Math.max(...miss);
@@ -142,7 +145,7 @@ function check(s) {
   if (s.cfg.ziel !== 'auftrag') return;
   if (s.claim && !done(s.own, s.claim.seat, s.task[s.claim.seat], s.n)) { log(s, { e: 'verpasst', seat: s.claim.seat, task: s.task[s.claim.seat] }); s.claim = null; }
   if (s.phase === 'start' || !done(s.own, s.turn, s.task[s.turn], s.n)) return;
-  if (s.cfg.sieg === 'sofort') finish(s, [s.turn], 'auftrag');
+  if (s.cfg.sieg === 'sofort' || s.round > LONG) finish(s, [s.turn], 'auftrag');
   else if (!s.claim) { s.claim = { seat: s.turn, task: s.task[s.turn] }; log(s, { e: 'haelt', seat: s.turn, task: s.task[s.turn] }); }
 }
 
@@ -239,6 +242,7 @@ const ACTS = {
     if (s.phase !== 'start') no('Das Spiel läuft schon');
     if (s.put[seat]) no('Du hast schon verteilt');
     if (readPut(s, seat, a.put, s.rest[seat]) !== s.rest[seat]) no('Verteil zuerst alle Fähnchen');
+    if (a.put.some(([x, n]) => s.fl[x] + n > START_MAX)) no(`Am Anfang stehen höchstens ${START_MAX} Fähnchen auf einem Gebiet`);
     s.put[seat] = a.put;
     if (s.put.some((p) => !p)) return;
     s.put.forEach((p) => p.forEach(([x, n]) => { s.fl[x] += n; }));

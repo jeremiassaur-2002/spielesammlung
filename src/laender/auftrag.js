@@ -5,25 +5,29 @@ const ids = (...names) => names.map((n) => idOf[n]);
 export const RIVERS = ids('Mississippi', 'Amazonas', 'Donau', 'Nil', 'Euphrat', 'Kongo', 'Wolga', 'Ganges', 'Jangtse', 'Mekong');
 export const PEAKS = ids('Rocky Mountains', 'Appalachen', 'Anden', 'Atlas', 'Kilimandscharo', 'Fuji');
 export const EQUATOR = ids('Karibik', 'Anden', 'Amazonas', 'Kongo', 'Kilimandscharo', 'Sunda');
-export const NORTH = ids('Yukon', 'Hudsonbucht', 'Nordmeer', 'Ostsee', 'Wolga', 'Taiga', 'Baikal', 'Beringmeer');
+export const NORTH = ids('Yukon', 'Hudsonbucht', 'Nordmeer', 'Nordsee', 'Ostsee', 'Wolga', 'Taiga', 'Baikal', 'Beringmeer');
 export const SOUTH = ids('Amazonas', 'Anden', 'Pampa', 'Kongo', 'Kalahari', 'Sunda', 'Outback', 'Südsee');
-// Landweg: vom Atlantik (Europa, Afrika) zum Pazifik (Asien)
-export const WEST = ids('Biskaya', 'Nordsee', 'Atlas', 'Sahel', 'Kongo', 'Kalahari');
-export const EAST = ids('Beringmeer', 'Gobi', 'Fuji', 'Jangtse', 'Mekong');
+// Landweg: vom Süden Afrikas bis an die Ostküste Asiens
+export const CAPE = idOf.Kalahari;
+export const EAST = ids('Beringmeer', 'Fuji');
 
 // need: so viele braucht man, je Spielerzahl (2 bis 6)
-const set = (areas, need, mark) => ({ areas, need, mark, count: (own, seat) => { let n = 0; for (const a of areas) if (own[a] === seat) n++; return n; } });
+const have = (own, seat, areas) => { let n = 0; for (const a of areas) if (own[a] === seat) n++; return n; };
+const set = (areas, need) => ({ areas, need, count: (own, seat) => have(own, seat, areas) });
+export const PAIR = 2; // Weltreise: Gebiete je Zone
 export const TASKS = {
-  stroeme: set(RIVERS, [7, 7, 6, 6, 6], 'welle'),
-  gipfel: set(PEAKS, [5, 5, 5, 5, 5], 'berg'),
-  aequator: set(EQUATOR, [5, 5, 5, 5, 5], 'sonne'),
-  norden: set(NORTH, [6, 6, 6, 6, 6], 'stern'),
-  sueden: set(SOUTH, [6, 6, 6, 6, 6], 'stern'),
-  reise: { areas: null, need: [9, 9, 9, 9, 9], mark: 'zone', count: (own, seat) => { let n = 0; for (const z of ZONES) if (z.areas.some((a) => own[a] === seat)) n++; return n; } },
-  kapitaen: { areas: null, need: [6, 6, 5, 5, 5], mark: 'schiff', count: (own, seat) => { let n = 0; for (const [a, b] of LANES) if (own[a] === seat && own[b] === seat) n++; return n; } },
-  landweg: { areas: null, need: [0, 0, 0, 0, 0], mark: 'weg' },
+  stroeme: set(RIVERS, [8, 8, 7, 6, 5]),
+  gipfel: set(PEAKS, [6, 6, 5, 5, 4]),
+  aequator: set(EQUATOR, [6, 6, 5, 5, 4]),
+  norden: set(NORTH, [9, 9, 8, 8, 7]),
+  sueden: set(SOUTH, [8, 8, 7, 7, 7]),
+  reise: { need: [8, 6, 5, 4, 4], count: (own, seat) => ZONES.reduce((n, z) => n + (have(own, seat, z.areas) >= PAIR ? 1 : 0), 0) },
+  kapitaen: { need: [7, 6, 5, 4, 4], count: (own, seat) => { let n = 0; for (const [a, b] of LANES) if (own[a] === seat && own[b] === seat) n++; return n; } },
+  landweg: { need: null },
 };
 export const TASK_IDS = Object.keys(TASKS);
+// Zu fünft und zu sechst ist der Landweg kaum zu schaffen, dann gibt es ihn nicht.
+export const tasksFor = (players) => TASK_IDS.filter((t) => t !== 'landweg' || players < 5);
 export const needOf = (id, players) => TASKS[id].need[Math.max(0, Math.min(4, players - 2))];
 
 // ---------- Schifflinien: kleinste Zahl fehlender Enden für k Linien ----------
@@ -32,44 +36,47 @@ const combos = new Map();
 function laneSets(k) {
   if (combos.has(k)) return combos.get(k);
   const bit = LANES.map(([a, b]) => (1 << ENDS.indexOf(a)) | (1 << ENDS.indexOf(b)));
-  const out = [];
-  const go = (i, left, m) => { if (!left) { out.push(m); return; } for (let j = i; j <= bit.length - left; j++) go(j + 1, left - 1, m | bit[j]); };
+  const out = new Set();
+  const go = (i, left, m) => { if (!left) { out.add(m); return; } for (let j = i; j <= bit.length - left; j++) go(j + 1, left - 1, m | bit[j]); };
   go(0, k, 0);
-  const uniq = Int32Array.from(new Set(out));
+  const uniq = Int32Array.from(out);
   combos.set(k, uniq);
   return uniq;
 }
 const pop = (x) => { x -= (x >>> 1) & 0x55555555; x = (x & 0x33333333) + ((x >>> 2) & 0x33333333); return Math.imul((x + (x >>> 4)) & 0x0f0f0f0f, 0x01010101) >>> 24; };
 const laneEnds = (own, seat) => { let m = 0; for (let i = 0; i < ENDS.length; i++) if (own[ENDS[i]] === seat) m |= 1 << i; return m; };
 
-// ---------- Landweg: billigste Kette ----------
-// Liefert { miss, path }: wie viele Gebiete der besten Kette noch fehlen, und die Kette selbst.
-const isEast = AREAS.map((a) => EAST.includes(a.id));
+// ---------- Landweg: die Kette, der am wenigsten fehlt ----------
+// Liefert { miss, path }: wie viele Gebiete noch fremd sind, und alle Gebiete der Kette.
 export function chain(own, seat) {
-  const cost = new Array(AREAS.length).fill(99); const len = new Array(AREAS.length).fill(99); const from = new Array(AREAS.length).fill(-1);
-  const q = [[], [], [], [], [], [], [], [], [], [], [], []];
-  const put = (a, c, l, f) => { if (c < cost[a] || (c === cost[a] && l < len[a])) { cost[a] = c; len[a] = l; from[a] = f; q[c].push(a); } };
-  for (const a of WEST) put(a, own[a] === seat ? 0 : 1, 1, -1);
-  let best = -1;
-  for (let c = 0; c < q.length && (best < 0 || c <= cost[best]); c++) {
-    for (let i = 0; i < q[c].length; i++) {
-      const a = q[c][i];
-      if (cost[a] !== c) continue;
-      if (isEast[a]) { if (best < 0 || c < cost[best] || (c === cost[best] && len[a] < len[best])) best = a; continue; }
-      for (const b of BY_LAND[a]) { const k = c + (own[b] === seat ? 0 : 1); if (k < q.length) put(b, k, len[a] + 1, a); }
-    }
+  const N = AREAS.length; const price = (a) => (own[a] === seat ? 0 : 1);
+  const cost = new Array(N).fill(99); const len = new Array(N).fill(99); const from = new Array(N).fill(-1); const shut = new Array(N).fill(false);
+  cost[CAPE] = price(CAPE); len[CAPE] = 1;
+  for (;;) {
+    let a = -1;
+    for (let i = 0; i < N; i++) if (!shut[i] && cost[i] < 99 && (a < 0 || cost[i] < cost[a] || (cost[i] === cost[a] && len[i] < len[a]))) a = i;
+    if (EAST.includes(a)) { const path = []; for (let x = a; x >= 0; x = from[x]) path.unshift(x); return { miss: cost[a], path }; }
+    shut[a] = true;
+    for (const b of BY_LAND[a]) { const c = cost[a] + price(b); if (!shut[b] && (c < cost[b] || (c === cost[b] && len[a] + 1 < len[b]))) { cost[b] = c; len[b] = len[a] + 1; from[b] = a; } }
   }
-  const path = [];
-  for (let a = best; a >= 0; a = from[a]) path.unshift(a);
-  return { miss: cost[best], path };
 }
 
 // ---------- Stand eines Auftrags ----------
+// Wie viele Gebiete noch zu erobern sind. 0 heißt geschafft.
+// Computer fragen das tausendfach, deshalb merkt sich known die beiden aufwendigen.
+const known = new Map();
+const recall = (key, f) => { let x = known.get(key); if (x === undefined) { if (known.size > 30000) known.clear(); known.set(key, (x = f())); } return x; };
 export function missing(own, seat, id, players) {
-  const t = TASKS[id]; const need = needOf(id, players);
-  if (id === 'landweg') return chain(own, seat).miss;
-  if (id === 'kapitaen') { const m = laneEnds(own, seat); let min = 99; for (const s of laneSets(need)) { const k = pop(s & ~m); if (k < min) { min = k; if (!k) break; } } return min; }
-  return Math.max(0, need - t.count(own, seat));
+  if (id === 'landweg') { let k = 0; for (let a = 0; a < AREAS.length; a++) k = k * 2 + (own[a] === seat ? 1 : 0); return recall(k, () => chain(own, seat).miss); }
+  const need = needOf(id, players);
+  if (id === 'kapitaen') { const m = laneEnds(own, seat); return recall(-1 - (m * 16 + need), () => { let min = 99; for (const s of laneSets(need)) { const k = pop(s & ~m); if (k < min) { min = k; if (!k) break; } } return min; }); }
+  if (id === 'reise') {
+    // Die Zonen, denen am wenigsten fehlt
+    const gap = ZONES.map((z) => Math.max(0, PAIR - have(own, seat, z.areas))).sort((a, b) => a - b);
+    let n = 0; for (let i = 0; i < need; i++) n += gap[i];
+    return n;
+  }
+  return Math.max(0, need - TASKS[id].count(own, seat));
 }
 // Für die Anzeige: n von of
 export function progress(own, seat, id, players) {
@@ -82,6 +89,6 @@ export const done = (own, seat, id, players) => missing(own, seat, id, players) 
 export function areasOf(id, own, seat) {
   if (id === 'landweg') return chain(own, seat).path;
   if (id === 'kapitaen') return ENDS.slice();
-  if (id === 'reise') return ZONES.filter((z) => !z.areas.some((a) => own[a] === seat)).flatMap((z) => z.areas);
+  if (id === 'reise') return ZONES.filter((z) => have(own, seat, z.areas) < PAIR).flatMap((z) => z.areas);
   return TASKS[id].areas;
 }

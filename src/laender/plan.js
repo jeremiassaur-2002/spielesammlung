@@ -4,7 +4,7 @@ import { FORM, LAND, W, H } from './form.js';
 export { W, H };
 // Zone: Name, Nachschub für die ganze Zone, Platz der Beschriftung [Länge, Breite], Gebiete
 const Z = [
-  ['Polarkreis', 4, [-20, 76], ['Yukon', 'Hudsonbucht', 'Nordmeer', 'Beringmeer']],
+  ['Polarkreis', 4, [-16, 74.3], ['Yukon', 'Hudsonbucht', 'Nordmeer', 'Beringmeer']],
   ['Nordamerika', 4, [-147, 36], ['Rocky Mountains', 'Mississippi', 'Appalachen', 'Mexiko']],
   ['Südamerika', 3, [-13, -15], ['Karibik', 'Amazonas', 'Anden', 'Pampa']],
   ['Europa', 5, [-24, 51], ['Biskaya', 'Nordsee', 'Ostsee', 'Donau']],

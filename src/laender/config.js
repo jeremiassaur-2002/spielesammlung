@@ -3,7 +3,7 @@ import { normalizeRoll } from '../ui/dice.js';
 
 export const TIMERS = [0, 30, 60, 90];
 export const ROUNDS = [0, 8, 12, 16];
-const DEFAULT = { ziel: 'auftrag', sieg: 'sofort', start: 'selbst', karten: true, abwehr: 'auto', runden: 0, timer: 0 };
+const DEFAULT = { ziel: 'auftrag', sieg: 'halten', start: 'selbst', karten: true, abwehr: 'auto', runden: 0, timer: 0 };
 const one = (list, x, d) => (list.includes(x) ? x : d);
 
 export function normalize(raw) {
