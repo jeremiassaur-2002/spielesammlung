@@ -6,7 +6,7 @@ Kachel stehen in `src/ui/homeart.js`.
 
 ## Ein neues Spiel in Kürze
 
-1. Die Zeile in `src/games.js` gibt es schon. Spielerzahl, Hinweis und Stufen dort prüfen, am Ende `ready: true`.
+1. Die Zeile in `src/games.js` gibt es schon. Spielerzahl, Hinweis und Stufen dort prüfen, am Ende `ready: true`. Kann das Spiel Computer, gehört je Stufe ein Satz in `HINTS` in `src/levels.js`: was sie in diesem Spiel wirklich kann.
 2. Regeln als reine Datei `src/<Kennung>/rules.js` schreiben (Abschnitt „Partie“) und testen.
 3. In `main.js` mit `openPartie` verbinden, zeichnen, fertig. Nicht selbst senden, prüfen, speichern oder vertreten.
 4. `node tools/stamp.mjs`, `npm test`. Ansehen mit `S=<Ordner> GAME=<Kennung> node tools/browser.mjs`.

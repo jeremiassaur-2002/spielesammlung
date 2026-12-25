@@ -1,16 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS, LEVEL_NAMES, LEVEL_HINTS, normalizeLevel, levelOf } from '../src/levels.js';
+import { LEVELS, BOT_LEVELS, LEVEL_NAMES, levelHint, normalizeLevel, levelOf } from '../src/levels.js';
+import { GAMES } from '../src/games.js';
 import { createGame } from '../src/game.js';
 
 test('fünf Stufen mit Namen und Erklärung; Unbekanntes wird Mittel', () => {
   assert.deepEqual(LEVELS, ['leicht', 'mittel', 'schwer', 'experte', 'ultra']);
   assert.deepEqual(LEVELS.map((l) => LEVEL_NAMES[l]), ['Leicht', 'Mittel', 'Schwer', 'Experte', 'Ultra']);
-  for (const l of LEVELS) assert.ok(LEVEL_HINTS[l].length > 10, l);
+  for (const l of LEVELS) assert.ok(levelHint('wizard', l).length > 10, l);
   assert.equal(normalizeLevel('experte'), 'experte');
   assert.equal(normalizeLevel('ultra'), 'ultra');
   assert.equal(normalizeLevel('x'), 'mittel');
   assert.equal(normalizeLevel(undefined), 'mittel');
+});
+
+test('Jedes Spiel mit Computern erklärt seine Stufen selbst, ohne Karten steht dort auch nichts von Karten', () => {
+  const wizard = new Set(BOT_LEVELS.map((l) => levelHint('wizard', l)));
+  for (const g of Object.values(GAMES).filter((x) => x.ready)) for (const l of g.levels) {
+    const h = levelHint(g.id, l);
+    assert.ok(h.length > 10 && h.length < 130, g.id + ' ' + l);
+    if (g.id !== 'wizard' && l !== 'allwissend') assert.ok(!wizard.has(h), g.id + ' ' + l);
+    if (g.group !== 'karten') assert.ok(!/Karte|Hand\b|Farbe|Stich|Trumpf|Verteilung/.test(h), g.id + ' ' + l + ': ' + h);
+  }
+  assert.equal(levelHint('gibtsnicht', 'schwer'), '');
 });
 
 test('levelOf: Computer spielen ihre Stufe, Menschen die Vertretungs-Stufe des Spielleiters', () => {
