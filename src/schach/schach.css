@@ -1,0 +1,152 @@
+/* Schach: Petrol und Elfenbein. Jeder wählt für sein Handy zwischen Petrol, Holz und Schwarz-Weiß (data-look). */
+@font-face { font-family: "Cormorant Unicase"; src: url("schrift/cormorant-unicase-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
+.g-schach .sc {
+  --grund: #17384a; --karte: #1f4e63; --leise: #c3d8e0; --linie: #6fa3b5; --rahmen: #0c212c; --hell: #e9e2cf; --dunkel: #6fa3b5;
+  --zug-hell: #d8dc9e; --zug-dunkel: #8fb27a; --gold: #ffcf4a; --auf-gold: #10242e; --wahl: #ffcf4a; --wahlrand: none; --rot: #d8412f; --rot2: none; --punkt: #10242e;
+  --w: #fffdf4; --wr: #10242e; --s: #10242e; --sr: #d9e7ec;
+  --face: "Cormorant Unicase", "Alegreya Sans", serif;
+  position: absolute; inset: 0; overflow: hidden; display: grid;
+  grid-template: "head" auto "note" auto "oben" auto "stage" minmax(0, calc(min(100vw, 680px) * 378 / 390 + 4px)) "unten" auto "foot" minmax(156px, 1fr) / minmax(0, 1fr);
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 12px calc(14px + env(safe-area-inset-bottom, 0px));
+  color: #fff; background: var(--grund); font-size: 16px; line-height: 1.3;
+  user-select: none; -webkit-user-select: none;
+}
+.g-schach .sc[data-look="holz"] {
+  --grund: #3b2518; --karte: #5b3b26; --leise: #ecd6b4; --linie: #b98a5a; --rahmen: #23140b; --hell: #f1dcb4; --dunkel: #b98150;
+  --zug-hell: #e8d868; --zug-dunkel: #c7a033; --punkt: #2a170b; --w: #fff8e6; --wr: #2a170b; --s: #2a170b; --sr: #f1dcb4; --auf-gold: #2a170b; --rot: #c22a1b;
+}
+.g-schach .sc[data-look="sw"] {
+  --grund: #141517; --karte: #34373b; --leise: #d2d4d7; --linie: #96999e; --rahmen: #000; --hell: #fff; --dunkel: #9da1a6;
+  --zug-hell: #d3d5d8; --zug-dunkel: #74787d; --gold: #fff; --auf-gold: #111; --wahl: #fff; --wahlrand: #111; --rot: #111; --rot2: #fff; --punkt: #111; --w: #fff; --wr: #111; --s: #111; --sr: #fff;
+}
+.g-schach .sc [hidden] { display: none; }
+.g-schach .sc button { font: inherit; color: inherit; cursor: pointer; }
+.g-schach .sc button:disabled { cursor: default; }
+.g-schach .sc button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.g-schach .fw { fill: var(--w); stroke: var(--wr); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.g-schach .fs { fill: var(--s); stroke: var(--sr); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+
+/* Kopf */
+.g-schach .kh { grid-area: head; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.g-schach .sc .ki { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: var(--karte); display: grid; place-items: center; font-size: 22px; font-weight: 800; line-height: 1; }
+.g-schach .ki svg { width: 24px; height: 24px; }
+.g-schach .kopf { min-width: 0; text-align: center; }
+.g-schach .kopf b { display: block; font-family: var(--face); font-weight: 700; line-height: 1; }
+.g-schach .rd { font-size: 15px; }
+.g-schach .nt { grid-area: note; }
+.g-schach .nt p { margin: 8px 0 0; padding: 8px 12px; border-radius: 12px; background: #fff; color: #10242e; text-align: center; }
+.g-schach .sc .nt button { min-height: 36px; border: 0; background: none; font-weight: 800; text-decoration: underline; }
+.g-schach .sc .nt button:focus-visible { outline-color: #10242e; }
+
+/* Die beiden Spieler, über und unter dem Brett */
+.g-schach .pl { justify-self: center; width: min(100%, 600px); display: flex; align-items: center; gap: 10px; min-height: 62px; }
+.g-schach .oben { grid-area: oben; padding-top: 6px; }
+.g-schach .unten { grid-area: unten; }
+.g-schach .ic { flex: none; width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; }
+.g-schach .ic.w { background: var(--dunkel); }
+.g-schach .ic.s { background: var(--hell); }
+.g-schach .ic svg { width: 40px; height: 40px; }
+.g-schach .nm { flex: 1 1 96px; min-width: 0; line-height: 1.2; }
+.g-schach .nm b { display: block; font-size: 19px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-schach .nm small { display: block; font-size: 15px; color: var(--leise); }
+.g-schach .bt { flex: 0 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; max-width: 190px; font-size: 15px; font-weight: 800; color: var(--leise); }
+.g-schach .bt i { width: 21px; height: 22px; }
+.g-schach .bt i.eng { margin-left: -11px; }
+.g-schach .bt svg { width: 100%; height: 100%; display: block; }
+.g-schach .bt b { padding-left: 5px; }
+.g-schach .uhr { flex: none; min-width: 96px; padding: 8px 12px 9px; border-radius: 12px; background: var(--karte); font: 700 30px/1 var(--face); font-variant-numeric: lining-nums tabular-nums; text-align: center; }
+.g-schach .on .uhr { background: var(--gold); color: var(--auf-gold); }
+.g-schach .on .uhr.knapp { background: #fff; color: #b3200f; box-shadow: inset 0 0 0 3px #d8412f; }
+.g-schach [data-look="sw"] .on .uhr.knapp { color: #111; box-shadow: inset 0 0 0 4px #111, 0 0 0 2px #fff; }
+.g-schach .sieg .nm b { color: var(--gold); }
+
+/* Brett: so groß, wie der Platz es zulässt, auf dem Handy von Rand zu Rand */
+.g-schach .stage { grid-area: stage; container-type: size; display: grid; place-items: center; margin: 2px -12px; }
+.g-schach .bd { position: relative; width: min(100cqw, 100cqh * 390 / 378, 680px); aspect-ratio: 390 / 378; touch-action: none; }
+.g-schach .bd > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.g-schach .rahmen { fill: var(--rahmen); }
+.g-schach .hell { fill: var(--hell); }
+.g-schach .dunkel { fill: var(--dunkel); }
+.g-schach .koord text { fill: var(--leise); font-size: 15px; font-weight: 800; text-anchor: middle; }
+.g-schach .zuletzt.hell { fill: var(--zug-hell); }
+.g-schach .zuletzt.dunkel { fill: var(--zug-dunkel); }
+.g-schach .wahl { fill: var(--wahl); }
+.g-schach .wahlrand { fill: none; stroke: var(--wahlrand); stroke-width: 4; }
+.g-schach .finger { fill: none; stroke: #fff; stroke-width: 4; }
+.g-schach [data-look="sw"] .finger { stroke: #111; }
+.g-schach .punkt { fill: var(--punkt); opacity: .55; }
+.g-schach .ring, .g-schach .schach { fill: none; stroke: var(--rot); stroke-width: 5; }
+.g-schach .ring2, .g-schach .schach2 { fill: none; stroke: var(--rot2); stroke-width: 8; }
+.g-schach .schach { fill: var(--rot); fill-opacity: .35; stroke-width: 3; }
+.g-schach .pfeil { fill: var(--gold); stroke: var(--auf-gold); stroke-width: 2.5; stroke-linejoin: round; }
+.g-schach .fg { transition: transform .2s cubic-bezier(.3,.1,.3,1), opacity .2s; }
+.g-schach .fg.griff, .g-schach .fg.fest { transition: none; }
+.g-schach .fg.griff { filter: drop-shadow(0 3px 3px rgba(0,0,0,.45)); }
+.g-schach .fg.weg { opacity: 0; }
+.g-schach .cs button { position: absolute; width: 11.283%; height: 11.641%; padding: 0; border: 0; background: none; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.g-schach .sc .cs button:focus-visible { outline: 4px solid #fff; outline-offset: -4px; box-shadow: inset 0 0 0 7px #10242e; }
+
+/* Text und Knöpfe. Feste Höhe, damit das Brett nicht springt. */
+.g-schach .foot { grid-area: foot; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; }
+.g-schach .say { min-height: 47px; text-align: center; }
+.g-schach .say b { display: block; font-size: 20px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.g-schach .say span { font-size: 16px; color: var(--leise); }
+.g-schach .sc .zl { min-height: 32px; padding: 0 8px; border: 0; border-radius: 9px; background: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 18px; }
+.g-schach .zl .neu { font-weight: 800; color: var(--gold); }
+.g-schach .acts { width: min(100%, 460px); min-height: 52px; display: flex; justify-content: center; gap: 8px; }
+.g-schach .acts p { margin: 0; align-self: center; }
+.g-schach .acts .kb { flex: 1 1 auto; }
+.g-schach .sc button.kb { min-height: 52px; padding: 0 12px; border: 2px solid var(--linie); border-radius: 14px; background: transparent; font-size: 18px; font-weight: 800; line-height: 1.15; }
+.g-schach .sc button.kb.hot { background: var(--gold); border-color: var(--gold); color: var(--auf-gold); }
+.g-schach .sc button.kb:disabled { opacity: .5; }
+.g-schach .sc button.kb.um { background: var(--dunkel); padding: 2px; }
+.g-schach .um svg { width: 46px; height: 46px; display: block; margin: 0 auto; }
+
+/* Blätter */
+.g-schach .lay { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 16px; background: rgba(5,14,20,.66); }
+.g-schach .sh { --linie: #10242e; width: min(100%, 420px); max-height: 100%; overflow-y: auto; padding: 20px; border-radius: 20px; background: #fffdf4; color: #10242e; display: grid; gap: 8px; font-size: 17px; line-height: 1.4; }
+.g-schach .sc .sh button:focus-visible { outline-color: #10242e; }
+.g-schach .sh h3 { margin: 0; font: 700 30px/1.1 var(--face); }
+.g-schach .sh h4 { margin: 6px 0 -6px; font-size: 17px; font-weight: 800; }
+.g-schach .sh p { margin: 0; }
+.g-schach .sh p + button.kb { margin-top: 8px; }
+.g-schach .rg { display: flex; align-items: center; gap: 10px; }
+.g-schach .rg svg { flex: none; width: 40px; height: 40px; padding: 2px; border-radius: 9px; background: var(--dunkel); }
+.g-schach .alle { max-height: 46vh; overflow-y: auto; margin: 0; padding: 4px 0 4px 44px; columns: 2; font-variant-numeric: tabular-nums; }
+.g-schach .erkl { font-size: 15px; }
+.g-schach .lks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.g-schach .sc .lk { padding: 6px 4px 8px; border: 3px solid transparent; border-radius: 14px; background: #e6e3d8; font-size: 15px; font-weight: 800; display: grid; justify-items: center; gap: 6px; }
+.g-schach .sc .lk[aria-pressed="true"] { border-color: #10242e; background: #fff; }
+.g-schach .mini { display: flex; border-radius: 8px; overflow: hidden; --hell: #e9e2cf; --dunkel: #6fa3b5; --w: #fffdf4; --wr: #10242e; --s: #10242e; --sr: #d9e7ec; }
+.g-schach .mini[data-look-farbe="holz"] { --hell: #f1dcb4; --dunkel: #b98150; --w: #fff8e6; --wr: #2a170b; --s: #2a170b; --sr: #f1dcb4; }
+.g-schach .mini[data-look-farbe="sw"] { --hell: #fff; --dunkel: #9da1a6; --w: #fff; --wr: #111; --s: #111; --sr: #fff; }
+.g-schach .mini i { width: 40px; height: 40px; padding: 2px; background: var(--dunkel); }
+.g-schach .mini i + i { background: var(--hell); }
+
+/* Quer gehalten: Brett links, alles andere rechts */
+@media (orientation: landscape) and (max-height: 620px) {
+  .g-schach .sc { grid-template: "stage head" auto "stage note" auto "stage oben" auto "stage unten" auto "stage foot" minmax(0, 1fr) / minmax(0, 1fr) minmax(290px, 370px); column-gap: 14px; }
+  .g-schach .stage { margin: 0; }
+  .g-schach .pl { min-height: 52px; }
+}
+/* Kurze Handys hochkant */
+@media (orientation: portrait) and (max-height: 700px) {
+  .g-schach .sc { grid-template-rows: auto auto auto minmax(0, calc(100vw * 378 / 390 + 4px)) auto minmax(124px, 1fr); padding-top: calc(6px + env(safe-area-inset-top, 0px)); padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .g-schach .pl { min-height: 46px; }
+  .g-schach .oben { padding-top: 2px; }
+  .g-schach .ic { width: 38px; height: 38px; }
+  .g-schach .ic svg { width: 34px; height: 34px; }
+  .g-schach .nm b { font-size: 17px; }
+  .g-schach .nm small { font-size: 14px; }
+  .g-schach .uhr { font-size: 25px; padding: 6px 10px 7px; min-width: 82px; }
+  .g-schach .foot { gap: 2px; }
+  .g-schach .say { min-height: 42px; }
+  .g-schach .say b { font-size: 18px; }
+  .g-schach .say span { font-size: 15px; }
+  .g-schach .sc .zl { min-height: 28px; }
+  .g-schach .acts { min-height: 46px; }
+  .g-schach .sc button.kb { min-height: 46px; font-size: 17px; }
+  .g-schach .um svg { width: 40px; height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) { .g-schach .fg { transition: none; } }
