@@ -19,7 +19,8 @@ function pages(loss = 0) {
     };
   };
 }
-const wait = async (fn, ms = 8000) => { const t0 = Date.now(); while (!fn()) { assert.ok(Date.now() - t0 < ms, 'zu lange'); await new Promise((r) => setTimeout(r, 10)); } };
+// Verlorenes wiederholt die Seite erst nach 8 s, deshalb deutlich länger warten.
+const wait = async (fn, ms = 20000) => { const t0 = Date.now(); while (!fn()) { assert.ok(Date.now() - t0 < ms, 'zu lange'); await new Promise((r) => setTimeout(r, 10)); } };
 
 test('Testfassung: große Nachrichten kommen in Stücken an, Neue bekommen Aufgehobenes', async () => {
   const page = pages();
