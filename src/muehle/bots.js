@@ -28,6 +28,14 @@ const TAKE = 1 << 10;
 const unpack = (m) => (m & TAKE ? { t: 'nimm', at: m & 31 } : (m >> 5) === BASKET ? { t: 'setz', to: m & 31 } : { t: 'zug', from: m >> 5, to: m & 31 });
 const pack = (a) => (a.t === 'nimm' ? TAKE | a.at : ((a.t === 'setz' ? BASKET : a.from) << 5) | a.to);
 
+// Was wie viel wert ist, beim Setzen und beim Ziehen (ein Stein: 1000). shut: geschlossene Mühle, strong: eine, die sich
+// öffnen kann, open: fehlt nur noch einer, two: davon mehrere, way: freier Weg, stuck: eingesperrter Stein.
+export const W = {
+  threat: 500,
+  setz: { shut: 60, strong: 0, open: 110, two: 160, way: 14, stuck: 14 },
+  zieh: { shut: 60, strong: 90, open: 150, two: 160, way: 24, stuck: 26 },
+};
+
 export class Field {
   constructor(s) {
     this.p = [0, 0];
@@ -96,7 +104,7 @@ export class Field {
     const t = this.turn; const v = this.side(t) - this.side(1 - t);
     if (this.take) return v + STONE * this.take;
     // Wer dran ist und gleich eine Mühle schließen kann, hat so gut wie einen Stein mehr.
-    return v + (this.threat ? 500 : 0) + 8;
+    return v + (this.threat ? W.threat : 0) + 8;
   }
   side(x) {
     const own = this.p[x]; const foe = this.p[1 - x]; const free = ALL & ~(own | foe); const hand = this.hand[x];
@@ -111,11 +119,12 @@ export class Field {
       if (hand || fly || (NEARS[low(hole)] & own & ~m)) { open++; near = true; }
     }
     if (x === this.turn) this.threat = near;
-    v += shut * 60 + strong * 90 + open * (hand ? 110 : 150) + (open > 1 ? 160 : 0);
+    const w = hand ? W.setz : W.zieh;
+    v += shut * w.shut + strong * w.strong + open * w.open + (open > 1 ? w.two : 0);
     if (!fly) {
       let ways = 0; let stuck = 0;
-      for (let m = own; m; m &= m - 1) { const w = NEARS[low(m)]; const f = bits(w & free); ways += f; if (!f) stuck++; else if (hand) ways += bits(w) > 3 ? 1 : 0; }
-      v += ways * (hand ? 14 : 24) - stuck * (hand ? 14 : 26);
+      for (let m = own; m; m &= m - 1) { const f = bits(NEARS[low(m)] & free); ways += f; if (!f) stuck++; }
+      v += ways * w.way - stuck * w.stuck;
     }
     return v;
   }

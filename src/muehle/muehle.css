@@ -1,0 +1,129 @@
+/* Mühle: ein Mühlstein im Getreidefeld, Weizen gegen Roggen. */
+@font-face { font-family: "Caprasimo"; src: url("schrift/caprasimo-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+
+.g-muehle .ms {
+  --ink: #2f3a14; --leaf: #d5e6b8; --poppy: #c93a29; --corn: #ffd84d; --plate: rgba(47,58,20,.12);
+  --face: "Caprasimo", Georgia, serif;
+  position: absolute; inset: 0; overflow: hidden; display: grid;
+  grid-template: "head" auto "note" auto "names" auto "stage" minmax(0, 1fr) "foot" auto / minmax(0, 1fr);
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 12px calc(14px + env(safe-area-inset-bottom, 0px));
+  color: var(--ink); background: var(--leaf); font-size: 16px; line-height: 1.35;
+  user-select: none; -webkit-user-select: none;
+}
+.g-muehle .ms [hidden] { display: none; }
+.g-muehle .ms button { font: inherit; color: inherit; cursor: pointer; }
+.g-muehle .ms button:disabled { cursor: default; }
+.g-muehle .ms button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+/* Kopf */
+.g-muehle .mh { grid-area: head; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.g-muehle .ms .mi { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: var(--ink); color: #fff; display: grid; place-items: center; font-size: 22px; font-weight: 800; line-height: 1; }
+.g-muehle .mi svg { width: 24px; height: 24px; }
+.g-muehle .mt { min-width: 0; text-align: center; }
+.g-muehle .mt b { display: block; font-family: var(--face); font-weight: 400; line-height: 1.1; }
+.g-muehle .rd { display: inline-block; font-size: 15px; line-height: 1.3; border-radius: 9px; }
+.g-muehle .rd.hot { padding: 1px 9px; background: var(--ink); color: #fff; font-weight: 700; }
+.g-muehle .nt { grid-area: note; }
+.g-muehle .nt p { margin: 8px 0 0; padding: 8px 12px; border-radius: 12px; background: var(--ink); color: #fff; line-height: 1.3; text-align: center; }
+.g-muehle .ms .nt button { min-height: 36px; border: 0; background: none; color: #fff; font-weight: 800; text-decoration: underline; }
+.g-muehle .ms .nt button:focus-visible { outline-color: #fff; }
+
+/* Namen, darunter der Korb */
+.g-muehle .ps { grid-area: names; justify-self: center; width: min(100%, 560px); display: flex; gap: 8px; padding-top: 12px; }
+.g-muehle .pl { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; column-gap: 9px; padding: 8px 10px; border-radius: 14px; background: var(--plate); transition: background-color .25s; }
+.g-muehle .pl.on { background: #fff; }
+.g-muehle .pl > svg:first-child { width: 36px; height: 37px; }
+.g-muehle .nm { min-width: 0; line-height: 1.15; }
+.g-muehle .nm b { display: block; font-size: 17px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-muehle .nm span { display: block; font-size: 14px; white-space: nowrap; }
+.g-muehle .pl i { align-self: start; font: 400 20px/1.1 var(--face); }
+.g-muehle .bk { grid-column: 1 / -1; width: 100%; max-width: 170px; height: 18px; margin-top: 5px; }
+
+/* Mühlstein: so groß, wie der Platz es zulässt, auf dem Handy von Rand zu Rand */
+.g-muehle .stage { grid-area: stage; container-type: size; display: grid; place-items: center; margin: 8px -12px 4px; }
+.g-muehle .bd { position: relative; width: min(100cqw, 100cqh * 390 / 402, 640px); aspect-ratio: 390 / 402; touch-action: none; }
+.g-muehle .bd > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.g-muehle .cs button { position: absolute; padding: 0; border: 0; border-radius: 50%; background: none; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.g-muehle .ms .cs button:focus-visible { outline: 4px solid var(--ink); outline-offset: -1px; box-shadow: 0 0 0 6px #fff; }
+.g-muehle .turn { transition: transform .9s cubic-bezier(.3,.1,.2,1); }
+.g-muehle .bands rect { fill: var(--corn); stroke: var(--ink); stroke-width: 3; animation: ms-in .3s both; }
+.g-muehle .trail circle { fill: none; stroke: #fff; stroke-width: 4; }
+.g-muehle .trail .was { fill: #fff; stroke: none; opacity: .75; }
+.g-muehle .trail path { fill: none; stroke: #fff; stroke-width: 7; stroke-linecap: round; opacity: .75; }
+.g-muehle .trail .jump { stroke-width: 5; stroke-dasharray: 1 10; }
+.g-muehle .crumbs g { animation: ms-in .3s .25s both; }
+.g-muehle .marks .can { fill: none; stroke: var(--poppy); stroke-width: 4; }
+.g-muehle .marks .chosen { fill: var(--poppy); stroke: #fff; stroke-width: 3; }
+.g-muehle .marks .sel { fill: var(--corn); stroke: var(--ink); stroke-width: 3; }
+.g-muehle .bun { transition: transform .26s cubic-bezier(.3,.1,.3,1); }
+.g-muehle .bun.held { transition: none; }
+.g-muehle .bun > g { transition: transform .15s; }
+.g-muehle .bun.held > g { transform: scale(1.18); }
+.g-muehle .bun .new { animation: ms-put .24s cubic-bezier(.2,.8,.3,1) both; }
+.g-muehle .bun.gone > g { animation: ms-off .36s ease-in both; }
+.g-muehle .aims .to { fill: var(--corn); stroke: var(--ink); stroke-width: 3; }
+.g-muehle .aims .tip { fill: none; stroke: var(--ink); stroke-width: 4; stroke-dasharray: 7 6; stroke-linecap: round; }
+.g-muehle .aims .tipl { fill: none; stroke: var(--ink); stroke-width: 4; stroke-dasharray: 7 7; stroke-linecap: round; }
+.g-muehle .aims .ghost { opacity: .6; }
+@keyframes ms-in { from { opacity: 0; } }
+@keyframes ms-put { from { transform: scale(1.7); opacity: 0; } }
+@keyframes ms-off { 30% { transform: scale(1.15); opacity: 1; } to { transform: scale(.3); opacity: 0; } }
+
+/* Text und Knöpfe. Feste Höhe, damit der Stein nicht springt. */
+.g-muehle .foot { grid-area: foot; position: relative; min-height: 138px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 10px; }
+.g-muehle .ear { position: absolute; bottom: 44px; width: 84px; height: 100px; pointer-events: none; }
+.g-muehle .ear.l { left: -12px; }
+.g-muehle .ear.r { right: -12px; }
+.g-muehle .say { position: relative; min-height: 72px; max-width: 290px; display: grid; align-content: center; text-align: center; }
+.g-muehle .say b { display: block; font-size: 20px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.g-muehle .say.mill b { font-family: var(--face); font-weight: 400; font-size: 26px; line-height: 1.15; }
+.g-muehle .say span { font-size: 17px; line-height: 1.3; }
+.g-muehle .acts { position: relative; width: min(100%, 460px); min-height: 50px; display: flex; justify-content: center; gap: 8px; }
+.g-muehle .acts p { margin: 0; align-self: center; }
+.g-muehle .acts .mb { flex: 1 1 0; }
+.g-muehle .acts .mb:only-child { flex: 0 1 220px; }
+.g-muehle .acts .mb.red { flex-grow: 1.5; }
+.g-muehle .ms button.mb { min-height: 50px; padding: 0 12px; border: 2px solid var(--ink); border-radius: 14px; background: var(--leaf); color: var(--ink); font-size: 18px; font-weight: 800; line-height: 1.15; }
+.g-muehle .ms button.mb.hot { background: var(--ink); color: #fff; }
+.g-muehle .ms button.mb.red { border-color: var(--poppy); background: var(--poppy); color: #fff; }
+.g-muehle .ms button.mb:disabled { opacity: .5; }
+.g-muehle .mb svg { width: 22px; height: 22px; margin: -4px 5px -5px -4px; padding: 2px; border-radius: 50%; background: var(--ink); }
+
+/* Blätter */
+.g-muehle .lay { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 16px; background: rgba(24,30,10,.6); }
+.g-muehle .sh { width: min(100%, 420px); max-height: 100%; overflow-y: auto; padding: 20px; border-radius: 20px; background: #fff; color: var(--ink); display: grid; gap: 8px; font-size: 17px; line-height: 1.4; }
+.g-muehle .sh h3 { margin: 0; font: 400 26px/1.2 var(--face); }
+.g-muehle .sh h4 { margin: 4px 0 -6px; font-size: 17px; font-weight: 800; }
+.g-muehle .sh p { margin: 0; }
+.g-muehle .sh p + button.mb { margin-top: 8px; }
+.g-muehle .ms .sh button.mb:not(.hot, .red) { background: #fff; }
+
+/* Einstellungen im Warteraum */
+.g-muehle .cfg .seg button { justify-items: center; align-content: center; }
+
+/* Quer gehalten: Stein links, alles andere rechts */
+@media (orientation: landscape) and (max-height: 620px) {
+  .g-muehle .ms { grid-template: "stage head" auto "stage note" auto "stage names" auto "stage foot" minmax(0, 1fr) / minmax(0, 1fr) minmax(280px, 360px); column-gap: 16px; }
+  .g-muehle .stage { margin: 0; }
+  .g-muehle .foot { min-height: 0; padding-top: 8px; justify-content: center; }
+  .g-muehle .ear { display: none; }
+}
+/* Kurze Handys hochkant */
+@media (orientation: portrait) and (max-height: 700px) {
+  .g-muehle .ps { padding-top: 6px; }
+  .g-muehle .pl { padding: 5px 9px; }
+  .g-muehle .pl > svg:first-child { width: 30px; height: 31px; }
+  .g-muehle .bk { margin-top: 2px; height: 16px; }
+  .g-muehle .stage { margin: 4px -12px 0; }
+  .g-muehle .foot { min-height: 116px; gap: 6px; }
+  .g-muehle .say { min-height: 58px; }
+  .g-muehle .say b { font-size: 18px; }
+  .g-muehle .say.mill b { font-size: 22px; }
+  .g-muehle .say span { font-size: 15px; }
+  .g-muehle .ms button.mb { min-height: 46px; }
+  .g-muehle .ear { width: 64px; height: 76px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .g-muehle .turn, .g-muehle .bun, .g-muehle .bun > g { transition: none; }
+  .g-muehle .bun .new, .g-muehle .bun.gone > g, .g-muehle .bands rect, .g-muehle .crumbs g { animation-duration: .01s; animation-delay: 0s; }
+}

@@ -26,7 +26,7 @@ const LIST = [
   game('meme', 'alle', 'Der beste Spruch zum Bild gewinnt', 3, 15, { bots: false, pauses: false, levels: [], ready: false }),
   game('rotz', 'alle', 'Zieh das nervigste Kind groß', 3, 6, { ready: false }),
   game('schach', 'zwei', 'Setz den König matt', 2, 16, { seats: 2, ready: false }),
-  game('muehle', 'zwei', 'Drei in einer Reihe, dann fliegt ein Stein', 2, 16, { seats: 2, ready: false }),
+  game('muehle', 'zwei', 'Drei in einer Reihe, dann fliegt ein Stein', 2, 16, { seats: 2, ready: true }),
   game('schiffe', 'zwei', 'Finde die Flotte des anderen', 2, 16, { seats: 2, ready: false }),
   game('wurf', 'wuerfel', 'Weiterklettern oder lieber sichern', 2, 6, { ready: false }),
   game('maexchen', 'wuerfel', 'Würfeln, verdeckt ansagen, anzweifeln', 2, 8, { ready: false }),
