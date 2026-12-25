@@ -244,6 +244,10 @@ export function makeRules({ now = () => Date.now() } = {}) {
   return rules;
 }
 
+// Läuft einem Menschen, der da ist, die Zeit ab, wird für ihn nur gepasst oder geschoben. Nur wer weg ist, bekommt einen
+// Computer. standIn(platz): spielt dort gerade ein Computer für einen Menschen?
+export const patient = (rules, standIn) => ({ ...rules, bot: (v, lvl, rnd, o) => (v.bots[v.me] || standIn(v.me) ? rules.bot(v, lvl, rnd, o) : rules.safe(v)) });
+
 // Prüft die Form einer Sicht, bevor sie gezeichnet wird: Alles, was ins Bild kommt, ist eine Zahl, ein Ja/Nein oder eine Karte.
 const num = (x) => Number.isInteger(x) && Math.abs(x) < 1e9;
 const row = (n, f) => (a) => Array.isArray(a) && a.length === n && a.every(f);
@@ -259,6 +263,7 @@ export function valid(v) {
     && [v.chips, v.buys, v.bet].every(nums) && [v.bust, v.bots, v.folded, v.dealt, v.ready].every(bools) && [v.open, v.zeig].every(bool)
     && Array.isArray(v.board) && v.board.length <= 5 && v.board.every(isCard) && row(v.n, pair)(v.shown) && pair(v.mine) && some(seat)(v.ask)
     && (v.up === null || num(v.up)) && (v.next === null || row(2, num)(v.next)) && (v.rest === null || Number.isFinite(v.rest))
+    && Array.isArray(v.acts) && v.acts.length < 1000 && v.acts.every((a) => Array.isArray(a) && seat(a[0]) && MOVES.includes(a[1]) && num(a[2]) && num(a[3]))
     && row(v.n, (x) => x === null || (!!x && MOVES.includes(x.t) && num(x.to) && bool(x.all)))(v.last)
     && (v.opt === null || (!!v.opt && num(v.opt.call) && [v.opt.min, v.opt.max].every((x) => x === null || num(x))))
     && (v.res === null || (!!v.res && bool(v.res.fold) && nums(v.res.gain) && Array.isArray(v.res.pots) && v.res.pots.length <= v.n && v.res.pots.every(pot)))
