@@ -1,0 +1,130 @@
+/* Schiffe: Spielzeugboote in der Badewanne, dahinter helle Kacheln. */
+@font-face { font-family: "Chewy"; src: url("schrift/chewy.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+
+.g-schiffe .sv {
+  --ink: #0d3b4f; --tile: #bfeaf0; --joint: #d8f5f8; --red: #c93318; --white: #fff;
+  --face: "Chewy", "Lilita One", "Alegreya Sans", system-ui, sans-serif;
+  position: absolute; inset: 0; overflow: hidden; display: grid;
+  grid-template: "head" auto "note" auto "stage" minmax(0, 1fr) "foot" auto / minmax(0, 1fr);
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  color: var(--ink); font-size: 16px; line-height: 1.35;
+  background: repeating-linear-gradient(90deg, transparent 0 61px, var(--joint) 61px 65px), repeating-linear-gradient(var(--tile) 0 61px, var(--joint) 61px 65px);
+  user-select: none; -webkit-user-select: none;
+}
+.g-schiffe .sv [hidden] { display: none; }
+.g-schiffe .sv button { font: inherit; color: inherit; cursor: pointer; }
+.g-schiffe .sv button:disabled { cursor: default; }
+.g-schiffe .sv button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+/* Kopf */
+.g-schiffe .kh { grid-area: head; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.g-schiffe .sv .ki { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: var(--ink); color: var(--white); display: grid; place-items: center; font-size: 22px; font-weight: 800; line-height: 1; }
+.g-schiffe .ki svg { width: 24px; height: 24px; }
+.g-schiffe .hd { min-width: 0; text-align: center; }
+.g-schiffe .hd b { display: block; font-family: var(--face); font-weight: 400; line-height: 1.1; }
+.g-schiffe .rd { font-size: 16px; line-height: 1.25; font-weight: 700; }
+.g-schiffe .nt { grid-area: note; }
+.g-schiffe .nt p { margin: 8px 0 0; padding: 8px 12px; border-radius: 12px; background: var(--ink); color: var(--white); line-height: 1.3; text-align: center; }
+.g-schiffe .sv .nt button { min-height: 36px; border: 0; background: none; color: var(--white); font-weight: 800; text-decoration: underline; }
+.g-schiffe .sv .nt button:focus-visible { outline-color: var(--white); }
+
+/* Wanne: so groß, wie der Platz es zulässt, auf dem Handy von Rand zu Rand */
+.g-schiffe .stage { grid-area: stage; container-type: size; display: grid; place-items: center; margin: 8px -12px 0; }
+.g-schiffe .tub { position: relative; width: min(100cqw, 100cqh * 390 / 388, 660px); aspect-ratio: 390 / 388; touch-action: none; }
+.g-schiffe .tub > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.g-schiffe .axes text { text-anchor: middle; font: 800 16px "Alegreya Sans", system-ui, sans-serif; fill: var(--ink); }
+.g-schiffe .cells { position: absolute; left: 10.256%; top: 8.763%; width: 84.615%; height: 85.052%; display: grid; grid-template: repeat(10, 1fr) / repeat(10, 1fr); }
+.g-schiffe .cells button { padding: 0; border: 0; border-radius: 6px; background: none; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.g-schiffe .sv .cells button:focus-visible { outline: 4px solid var(--white); outline-offset: -2px; box-shadow: 0 0 0 5px var(--ink); }
+
+.g-schiffe .tub .bo { transition: transform .16s ease-out; }
+.g-schiffe .tub .bo[role="button"] { cursor: grab; }
+.g-schiffe .tub .bo.up { filter: drop-shadow(0 5px 3px rgba(5,40,58,.55)); transition-duration: .07s; }
+.g-schiffe .tub .bo:focus { outline: none; }
+.g-schiffe .tub .bo:focus-visible path:first-child { stroke: #fff; stroke-width: 5; }
+.g-schiffe .bo.low { opacity: .62; }
+.g-schiffe .new { animation: sv-pop .42s cubic-bezier(.2,1.5,.5,1) both; }
+.g-schiffe .halo { animation: sv-halo 1.1s ease-out both; }
+.g-schiffe .mini .halo { animation: sv-blink 1.1s ease-in-out infinite alternate; }
+.g-schiffe .buoy { animation: sv-drop .18s ease-out both; }
+.g-schiffe .tub.wait .buoy { animation: sv-spin 1.4s linear infinite; }
+@keyframes sv-pop { from { transform: scale(.1); } }
+@keyframes sv-halo { from { transform: scale(.5); opacity: 1; } to { transform: scale(2.1); opacity: 0; } }
+@keyframes sv-blink { from { opacity: 1; } to { opacity: .25; } }
+@keyframes sv-drop { from { transform: scale(1.35); opacity: .3; } }
+@keyframes sv-spin { to { transform: rotate(360deg); } }
+
+/* Text und Knöpfe. Feste Höhe, damit die Wanne nicht springt. */
+.g-schiffe .foot { grid-area: foot; justify-self: center; width: min(100%, 520px); display: grid; gap: 10px; }
+.g-schiffe .say { min-height: 72px; align-content: center; justify-self: center; text-align: center; padding: 6px 14px; border-radius: 16px; background: var(--tile); }
+.g-schiffe .say b { display: block; font-size: 21px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.g-schiffe .say span { font-size: 17px; line-height: 1.3; }
+.g-schiffe .say b, .g-schiffe .say span { text-wrap: balance; }
+.g-schiffe .say span { display: block; }
+.g-schiffe .pan { display: flex; gap: 14px; align-items: stretch; }
+.g-schiffe .sv .mini { flex: none; width: 152px; padding: 0; border: 0; border-radius: 12px; background: none; font-weight: 800; line-height: 1.2; display: grid; gap: 3px; align-content: start; }
+.g-schiffe .mini > svg { display: block; width: 100%; height: auto; }
+.g-schiffe .mini span { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
+.g-schiffe .mini span svg { flex: none; width: 16px; height: 16px; }
+.g-schiffe .side { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+.g-schiffe .fl b { display: block; width: fit-content; border-radius: 8px; box-shadow: 0 0 0 3px var(--tile); background: var(--tile); font-weight: 800; line-height: 1.2; margin-bottom: 6px; overflow-wrap: anywhere; }
+.g-schiffe .chips { display: flex; flex-wrap: wrap; gap: 4px 5px; }
+.g-schiffe .chips svg { display: block; overflow: visible; }
+.g-schiffe .chips .gone > :not(:last-child) { opacity: .55; }
+.g-schiffe .acts { flex: 1; display: flex; align-items: end; gap: 8px; }
+.g-schiffe .acts.col { flex-direction: column; align-items: stretch; justify-content: end; }
+.g-schiffe .acts p { margin: 0; }
+.g-schiffe .acts .kb { flex: 1 1 0; }
+.g-schiffe .acts.col .kb { flex: none; }
+.g-schiffe .sv button.kb { min-height: 50px; padding: 0 12px; border: 2px solid var(--ink); border-radius: 14px; background: rgba(255,255,255,.75); color: var(--ink); font-size: 18px; font-weight: 800; line-height: 1.15; }
+.g-schiffe .sv button.kb.hot { border-color: var(--red); background: var(--red); color: var(--white); }
+.g-schiffe .sv button.kb:disabled { opacity: 1; border-color: transparent; background: #8fc4cf; color: #1c5063; }
+.g-schiffe .sv button.kb.bulb { flex: none; width: 54px; padding: 0; display: grid; place-items: center; }
+.g-schiffe .bulb svg { width: 26px; height: 26px; }
+
+/* Blätter */
+.g-schiffe .lay { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 16px; background: rgba(6,32,44,.6); }
+.g-schiffe .sh { width: min(100%, 420px); max-height: 100%; overflow-y: auto; padding: 20px; border-radius: 20px; background: #fff; color: var(--ink); display: grid; gap: 8px; font-size: 17px; line-height: 1.4; }
+.g-schiffe .sh h3 { margin: 0; font: 400 28px/1.2 var(--face); }
+.g-schiffe .sh h4 { margin: 4px 0 -6px; font-size: 17px; font-weight: 800; }
+.g-schiffe .sh p { margin: 0; }
+.g-schiffe .sh p + button.kb { margin-top: 8px; }
+
+/* Quer gehalten: Wanne links, alles andere rechts */
+@media (orientation: landscape) and (max-height: 620px) {
+  .g-schiffe .sv { grid-template: "stage head" auto "stage note" auto "stage foot" minmax(0, 1fr) / minmax(0, 1fr) minmax(300px, 380px); column-gap: 14px; }
+  .g-schiffe .stage { margin: -4px 0; }
+  .g-schiffe .foot { align-content: space-between; }
+  .g-schiffe .say { min-height: 0; padding-block: 6px; }
+  .g-schiffe .sv .mini { width: min(152px, 38vh); }
+}
+/* Kurze Handys hochkant */
+@media (orientation: portrait) and (max-height: 700px) {
+  .g-schiffe .sv { padding-top: calc(6px + env(safe-area-inset-top, 0px)); padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .g-schiffe .stage { margin-top: 4px; }
+  .g-schiffe .foot { gap: 6px; }
+  .g-schiffe .say { min-height: 62px; padding-block: 2px; }
+  .g-schiffe .say b { font-size: 19px; }
+  .g-schiffe .say span { font-size: 16px; line-height: 1.25; }
+  .g-schiffe .sv .mini { width: 124px; font-size: 15px; }
+  .g-schiffe .pan { gap: 12px; }
+  .g-schiffe .fl b { margin-bottom: 4px; }
+  .g-schiffe .chips { gap: 1px 4px; }
+  .g-schiffe .sv button.kb { min-height: 46px; }
+}
+/* Noch kürzer, zum Beispiel im Browser mit Adressleiste: Die Wanne soll groß bleiben. */
+@media (orientation: portrait) and (max-height: 600px) {
+  .g-schiffe .sv .mini { width: 104px; }
+  .g-schiffe .say { min-height: 50px; }
+  .g-schiffe .say b { font-size: 18px; }
+  .g-schiffe .say span { font-size: 15px; line-height: 1.2; }
+  .g-schiffe .foot { gap: 4px; }
+  .g-schiffe .side { gap: 4px; }
+  .g-schiffe .side:has(.col) .fl { display: none; }
+  .g-schiffe .sv button.kb { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .g-schiffe .tub .bo { transition: none; }
+  .g-schiffe .new, .g-schiffe .buoy, .g-schiffe .tub.wait .buoy, .g-schiffe .mini .halo { animation: none; }
+  .g-schiffe .tub .halo { display: none; }
+}
