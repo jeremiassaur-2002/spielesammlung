@@ -312,6 +312,24 @@ test('auch beim Wechsel und beim Neuladen des Spielleiters setzt sich der Fälsc
   t.zu();
 });
 
+test('ein eben angetretener Spielleiter gibt nicht ab, nur weil ihn noch keiner kennt', async () => {
+  const t = tisch(4);
+  await spieleRunde(t);
+  t.netz.online.delete('g0');
+  t.netz.admin = 'g1';
+  await bis(() => t.r.g1.istLeiter, 'g1 tritt an');
+  const { g1 } = t.r; const ep = g1.ep + 40;
+  // Der Fälscher stimmt für sich selbst, der andere folgt noch dem alten Spielleiter.
+  g1.empfange({ from: 'g2', data: { g: 'spiel1', m: 'puls', ep, h: 'g2', n: 9999 }, priv: false });
+  g1.empfange({ from: 'g2', data: { g: 'spiel1', m: 'folge', ep, h: 'g2' }, priv: true });
+  g1.empfange({ from: 'g3', data: { g: 'spiel1', m: 'folge', ep: 1, h: 'g0' }, priv: true });
+  if (g1.zweifel) g1.klaere();
+  assert.equal(g1.fuehrer, 'g1');
+  assert.ok(g1.istLeiter);
+  await bis(() => gleichauf(t, ['g1', 'g2', 'g3']), 'alle bei g1');
+  t.zu();
+});
+
 test('lädt ein Mitspieler neu, während der Fälscher sendet, folgt er am Ende dem echten Spielleiter', async () => {
   const t = tisch(5);
   await spieleRunde(t);

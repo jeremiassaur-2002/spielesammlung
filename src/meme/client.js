@@ -131,7 +131,7 @@ export class Runde {
       case 'folge':
         if (!priv || !this.ids.has(data.h) || !Number.isSafeInteger(data.ep)) break;
         if (!this.leiter) { if (from === this.getHost()) this.segen = data.h; break; }
-        if (this.zweifel) this.zweifel.antworten.set(from, data.h);
+        if (this.zweifel) { if (from !== this.zweifel.wer) this.zweifel.antworten.set(from, data.h); } // die eigene Stimme zählt nicht
         else if (data.h !== this.me && amt(data, this.leiter) > 0) this.zweifle(data.h, data.ep);
         break;
       case 'tu': if (priv && this.leiter && obj(data.a)) this.leiter.wunsch(from, data); break;
@@ -199,8 +199,10 @@ export class Runde {
     }
     this.zweifel = null;
     const zahl = (h) => [...antworten.values()].filter((x) => x === h).length;
-    // Weiß es niemand, gilt die neuere Amtszeit.
-    if (zahl(wer) > zahl(this.me) || (!zahl(wer) && !zahl(this.me) && ep > this.leiter.ep)) {
+    // Antwortet niemand, gilt die neuere Amtszeit. Folgen die anderen noch einem Dritten (eben gewechselt), bleibt der
+    // Spielleiter des Raums dran: Seinen ersten Stand haben sie nur noch nicht gesehen.
+    const neuling = antworten.size > 0 && this.getHost() === this.me;
+    if (zahl(wer) > zahl(this.me) || (!zahl(wer) && !zahl(this.me) && !neuling && ep > this.leiter.ep)) {
       this.leiter = null;
       this.folge(wer, ep);
       this.frage(wer);
