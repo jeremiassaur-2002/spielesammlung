@@ -55,10 +55,13 @@ export function makeRules({ host = null, napping = () => false, now = () => Date
       const more = rnd.int(350);
       if (s.offer) return 1300 + more;
       if (s.phase === 'auction') return (s.auction.open ? 700 : 900) + rnd.int(s.auction.open ? 500 : 1200);
-      const last = s.ev.length ? s.ev[s.ev.length - 1].e : '';
-      if (s.phase === 'card') return 2600 + more;
-      if (s.phase === 'roll') return (last === 'turn' || last === 'again' ? 1000 : 600) + more;
-      if (['main', 'ride'].includes(s.phase) && ['pay', 'get', 'effect', 'taxed', 'sold', 'buy', 'lot', 'mirror'].includes(last)) return 1700 + more;
+      // Erst sollen alle Wurf, Weg und Folgen gesehen haben (ui.js spielt das nacheinander ab).
+      const tail = s.ev.slice(-7).map((e) => e.e); const last = tail[tail.length - 1]; const walk = tail.lastIndexOf('roll');
+      const fresh = walk >= 0 && !tail.slice(walk).some((e) => ['buy', 'pass', 'sold', 'lot', 'free', 'ride', 'build', 'pawn', 'sell', 'redeem', 'turn'].includes(e));
+      if (s.phase === 'card') return 4800 + more;
+      if (fresh) return 2600 + more;
+      if (s.phase === 'roll') return (last === 'turn' || last === 'again' ? 900 : 600) + more;
+      if (['main', 'ride'].includes(s.phase) && ['pay', 'get', 'effect', 'taxed', 'sold', 'lot', 'mirror', 'ride', 'move'].includes(last)) return 1900 + more;
       return 850 + more;
     },
   };
