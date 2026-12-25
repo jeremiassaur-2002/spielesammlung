@@ -39,9 +39,9 @@ import java.util.List;
  * mit demselben Speicher (Name, Archiv) wie bisher. Ist Netz da, holt die App neue Fassungen von selbst.
  */
 public class MainActivity extends Activity {
-    static final String HOME = "https://jeremiassaur-2002.github.io/wizard/";
+    static final String HOME = "https://jeremiassaur-2002.github.io/spielesammlung/";
     static final String HOST = "jeremiassaur-2002.github.io";
-    static final String PATH = "/wizard/";
+    static final String PATH = "/spielesammlung/";
     private static final int ASK_HOTSPOT = 1;
     private static final int PICK_FILE = 2;
 

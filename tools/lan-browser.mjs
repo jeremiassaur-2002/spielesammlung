@@ -14,7 +14,7 @@ import { startLan } from './lan.mjs';
 const { chromium } = createRequire('/')('playwright');
 const S = process.env.S; const GAME = process.env.GAME || 'wizard'; const ROOT = process.env.ROOT || process.cwd();
 const NAMES = ['Ben', 'Cleo', 'Dilan', 'Emma', 'Finn', 'Greta', 'Hugo', 'Ida', 'Jonas'].slice(0, Number(process.env.GUESTS || 2));
-const HOME = 'https://jeremiassaur-2002.github.io/wizard/';
+const HOME = 'https://jeremiassaur-2002.github.io/spielesammlung/';
 const T = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', woff2: 'font/woff2', webmanifest: 'application/json' };
 const ip = Object.values(networkInterfaces()).flat().find((a) => a.family === 'IPv4' && !a.internal).address;
 const problems = [];
@@ -60,7 +60,7 @@ async function open(n, url, host, size = { width: 390, height: 844 }, web = fals
   await c.route('**/*', async (r) => {
     const u = new URL(r.request().url());
     if ((host || web) && u.href.startsWith(HOME)) {
-      const p = u.pathname.slice('/wizard/'.length) || 'index.html';
+      const p = u.pathname.slice('/spielesammlung/'.length) || 'index.html';
       if (p === '__lan') { await r.fulfill({ body: app.state(), contentType: 'application/json' }); return; }
       const f = join(ROOT, p);
       if (!existsSync(f)) { bad(n, '404', p); await r.fulfill({ status: 404 }); return; }
@@ -82,7 +82,7 @@ async function open(n, url, host, size = { width: 390, height: 844 }, web = fals
     });
     await p.addInitScript(() => {
       window.ZstAndroid = {
-        share() {}, lanState() { const x = new XMLHttpRequest(); x.open('GET', '/wizard/__lan', false); x.send(); return x.responseText; },
+        share() {}, lanState() { const x = new XMLHttpRequest(); x.open('GET', '/spielesammlung/__lan', false); x.send(); return x.responseText; },
         lanStart: (m, v) => { window.__lan('start', m, v); }, lanStop: () => { window.__lan('stop'); }, lanJoin: () => { window.__lan('join'); }, lanSend: (t) => { window.__lan('send', t); },
       };
     });

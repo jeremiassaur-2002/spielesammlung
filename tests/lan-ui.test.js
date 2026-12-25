@@ -82,7 +82,7 @@ test('Mitspieler: erkennt die Seite vom Handy des Spielleiters, ohne App', () =>
 });
 
 test('Einladen: im WLAN direkt zu diesem Handy, im Internet der Link, Test-App warnt vor der alten Fassung', () => {
-  const link = 'https://jeremiassaur-2002.github.io/wizard/#ABCDE';
+  const link = 'https://jeremiassaur-2002.github.io/spielesammlung/#ABCDE';
   const { w, lan } = fake({ state: { ...UP, mode: 'wlan', ips: ['192.168.178.23', '10.0.0.7'], test: true } });
   const html = (tab, l = lan) => inviteHTML({ code: 'ABCDE', link, tab, lan: l });
   assert.match(html('wlan'), /data-qr="http:\/\/192\.168\.178\.23:8377\/#ABCDE".*<b>192\.168\.178\.23:8377<\/b>.*data-ip/s);

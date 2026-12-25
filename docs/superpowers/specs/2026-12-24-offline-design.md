@@ -49,7 +49,7 @@ einen eigenen leeren Raum und konnte nur Computer dazunehmen.
 - Auch im Internet sagt der Warteraum nach ein paar Sekunden, wenn unter einem eingegebenen Code niemand ist.
 - Die Test-App warnt vor Link und Code (`test` im Zustand), solange im Internet eine andere Fassung liegt.
 
-Die Seite des Spielleiters läuft weiter unter `https://jeremiassaur-2002.github.io/wizard/`, nur kommen die Dateien aus der App. So
+Die Seite des Spielleiters läuft weiter unter `https://jeremiassaur-2002.github.io/spielesammlung/`, nur kommen die Dateien aus der App. So
 bleiben Name, Archiv und Statistik dieselben. Mit dem Server spricht sie über die Brücke `ZstAndroid` (`lanState`, `lanStart`, `lanStop`,
 `lanJoin`, `lanSend`; Antworten über `window.zstLanState` und `window.zstLanText`).
 

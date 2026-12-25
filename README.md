@@ -1,9 +1,15 @@
-# Zauberstich
+# Zauberstich, die Spielesammlung
 
-Ein Stichspiel nach den Regeln von **Wizard**, gespielt online mit Freunden, jeder am eigenen Handy.
-Vor jeder Runde sagst du an, wie viele Stiche du machst. Triffst du genau, gibt es Punkte, sonst Abzug.
+Spiele für Freunde, jeder am eigenen Handy: ohne Konto, ohne Werbung und ohne eigenen Server. Fehlen Leute, spielt in den
+meisten Spielen der Computer mit.
 
-**Spielen:** <https://jeremiassaur-2002.github.io/wizard/>
+**Spielen:** <https://jeremiassaur-2002.github.io/spielesammlung/>
+
+Alle 27 Spiele laufen online, gegen Computer und auch [ohne Internet](#ohne-internet-spielen), wenn ihr beieinander seid.
+
+> **Die Adresse ist neu.** Bis zum 25. Dezember 2026 endete sie auf `/wizard/`. Alte Links, QR-Codes und Symbole auf dem
+> Home-Bildschirm funktionieren nicht mehr. Wer die Android-App hat, installiert [zauberstich.apk](zauberstich.apk) einmal
+> neu über die alte. Name, Archiv und Statistik bleiben dabei erhalten.
 
 <p align="center">
   <img src="docs/bilder/start.jpg" width="220" alt="Startseite">
@@ -13,17 +19,72 @@ Vor jeder Runde sagst du an, wie viele Stiche du machst. Triffst du genau, gibt 
 
 ## Inhalt
 
+- [Die Spielesammlung](#die-spielesammlung)
 - [So kommst du ins Spiel](#so-kommst-du-ins-spiel)
 - [Eine Partie starten](#eine-partie-starten)
 - [Ohne Internet spielen](#ohne-internet-spielen)
-- [Was die App kann](#was-die-app-kann)
-- [Regeln und Einstellungen](#regeln-und-einstellungen)
-- [Computer-Spieler](#computer-spieler)
+- [Wizard: was es kann](#wizard-was-es-kann)
+- [Wizard: Regeln und Einstellungen](#wizard-regeln-und-einstellungen)
+- [Wizard: Computer-Spieler](#wizard-computer-spieler)
 - [Fair Play und Datenschutz](#fair-play-und-datenschutz)
 - [Technik](#technik)
 - [Entwickeln](#entwickeln)
 - [Projektaufbau](#projektaufbau)
 - [Hinweis zu Wizard](#hinweis-zu-wizard)
+
+## Die Spielesammlung
+
+<p align="center">
+  <img src="docs/bilder/sammlung.jpg" width="150" alt="Startbildschirm mit 27 Spielen">
+  <img src="docs/bilder/planet.jpg" width="150" alt="Planetensiedler">
+  <img src="docs/bilder/buden.jpg" width="150" alt="Budenbesitzer">
+  <img src="docs/bilder/wurf.jpg" width="150" alt="Noch ein Wurf">
+  <img src="docs/bilder/kugel.jpg" width="150" alt="Kugelschieber">
+  <img src="docs/bilder/poker.jpg" width="150" alt="Poker">
+</p>
+
+Auf dem Startbildschirm liegen alle Spiele auf einen Blick. Nach links gewischt sind sie nach Gruppen sortiert.
+
+| Spiel | Worum es geht | Spieler | Computer |
+|---|---|---|---|
+| **Karten** | | | |
+| Wizard | Stiche ansagen und genau treffen | 3 bis 6 | sechs Stufen |
+| Uno | Klassisch, Flip, Extreme, No Mercy und weitere Versionen | 2 bis 16 | vier Stufen |
+| Zehnter Stock | zehn Aufgaben, mit jeder ein Stockwerk höher | 2 bis 6 | ja |
+| Poker | setzen, bluffen, aussteigen | 2 bis 8 | ja |
+| Skat | reizen, drücken, stechen | 3 | ja |
+| Doppelkopf | herausfinden, wer dein Partner ist | 4 | ja |
+| Durak | angreifen, schlagen, nicht der Dumme sein | 2 bis 6 | ja |
+| Schummler | verdeckt ablegen und dabei lügen | 3 bis 8 | ja |
+| Arschloch | Karten loswerden und König werden | 3 bis 8 | ja |
+| **Große Spielpläne** | | | |
+| Planetensiedler | Tunnel und Kuppeln bauen, Rohstoffe tauschen | 2 bis 6 | ja |
+| Budenbesitzer | Buden kaufen, Lichterketten aufhängen, Eintritt kassieren | 2 bis 6 | ja |
+| Ländereroberer | Gebiete auf der Weltkarte besetzen, geheime Aufträge erfüllen | 2 bis 6 | ja |
+| **Würfel** | | | |
+| Noch ein Wurf | weiterklettern oder lieber sichern | 2 bis 6 | ja |
+| Wurmklau | Teller mit Würmern sichern oder klauen | 2 bis 7 | ja |
+| Mäxchen | würfeln, verdeckt ansagen, anzweifeln | 2 bis 8 | ja |
+| Flunkerfuchs | höher bieten oder anzweifeln | 2 bis 8 | ja |
+| **Zu zweit** | | | |
+| Schach | den König matt setzen, mit oder ohne Uhr | 2 | ja |
+| Mühle | drei in einer Reihe, dann fliegt ein Stein | 2 | ja |
+| Schiffe versenken | die Flotte des anderen finden | 2 | ja |
+| Vier Murmeln | vier in einer Reihe | 2 | ja |
+| Tic Tac Toe | klassisch oder in der großen Fassung | 2 | ja |
+| Kugelschieber | Pinguine gegen Walrosse auf dem Eis | 2 | ja |
+| **Für die große Runde** | | | |
+| Werwolf | Wer im Dorf ist ein Wolf? | 5 bis 16 | nein |
+| Meme-Runde | der beste Spruch zum Bild gewinnt | 3 bis 15 | nein |
+| Rotzlöffel | das nervigste Kind großziehen | 3 bis 6 | ja |
+| Galgenmännchen | Wörter raten, bevor das Männchen hängt | 2 bis 16 | ja |
+| Achtung, die Kurve! | lenken, Lücken finden, übrig bleiben | 2 bis 6 | nein |
+
+Wo nichts anderes steht, gibt es die Computer in drei Stufen: Leicht, Mittel und Schwer. In den Spielen für zwei und bei Skat
+und Doppelkopf dürfen bis zu 16 in den Raum, die übrigen schauen zu.
+
+Alle Namen stehen in einer einzigen Datei, `src/namen.js`. Wer dort einen Namen ändert, ändert ihn überall. Viele Spiele haben eine
+eigene Beschreibung mit Regeln und Quellen in `src/<Kennung>/README.md`.
 
 ## So kommst du ins Spiel
 
@@ -38,12 +99,12 @@ Spielarchiv, Statistik).
 
 ## Eine Partie starten
 
-1. Namen eingeben, **Raum erstellen**. Du bist jetzt Spielleiter.
+1. Spiel antippen, Namen eingeben, **Raum erstellen**. Du bist jetzt Spielleiter.
 2. Den fünfstelligen **Code** an die anderen schicken. Sie geben ihn ein und tippen **Beitreten**. Oder auf **Einladen**
    tippen: Wer bei dir ist, scannt den QR-Code, allen anderen schickst du den Link.
 3. Fehlen Leute, nimm **Computer** dazu und wähle ihre Stufe.
-4. Unter **Regeln einstellen** wählst du Spielart, Ausgabe und Regeln. Die Sitzordnung lässt sich ändern.
-5. **Start**. Gespielt wird zu dritt bis zu sechst (Wizard Extreme: drei bis fünf).
+4. Unter **Regeln einstellen** stellst du das Spiel ein, zum Beispiel Varianten und Zugzeit. Die Sitzordnung lässt sich ändern.
+5. **Start**. Wie viele mitspielen können, steht in der Tabelle oben (Wizard Extreme: drei bis fünf).
 
 Verliert jemand die Verbindung, können die anderen mit einem Tipp den Computer für ihn spielen lassen (die
 **Vertretung**); mit Zugzeit übernimmt der Computer nach Ablauf von selbst. Kommt er zurück, holt sein Handy den
@@ -75,7 +136,7 @@ Gut zu wissen:
   wird per Knopf. Name, Spielarchiv und eigene Memes vom Spielen im Netz sind dort ebenfalls nicht da.
 - Bekannte Meme-Vorlagen aus dem Netz fehlen ohne Internet.
 
-## Was die App kann
+## Wizard: was es kann
 
 - **Echter Spieltisch:** Karten fächern sich auf, Stiche wandern zum Gewinner, Punkteblock wie auf Papier.
 - **Alle Ausgaben:** Klassik, 20 Jahre, 25 Jahre, 30 Jahre, jeweils mit ihren Sonderkarten.
@@ -96,7 +157,7 @@ Gut zu wissen:
 - **Aussehen:** Holztisch oder „Magisch bei Kerzenlicht“, dazu sieben Kartendesigns (Klassik, Porzellan,
   Silber, Perlmutt, Obsidian, Figuren, Edel). Alle Bilder sind eigene Zeichnungen.
 
-## Regeln und Einstellungen
+## Wizard: Regeln und Einstellungen
 
 Die Grundregeln stehen in der App unter **Regeln ansehen**. Der Spielleiter kann einstellen:
 
@@ -119,7 +180,7 @@ je nach Ausgabe. Halte im Spiel eine Karte gedrückt, dann erklärt die App ihre
 **Wertung Extreme:** übrige Farbchips 2, schwarze Chips 3, weiße Chips 4 Strafpunkte; wer am Ende die wenigsten
 hat, gewinnt.
 
-## Computer-Spieler
+## Wizard: Computer-Spieler
 
 Alle Stufen außer Allwissend spielen **fair**: Sie kennen nur, was ein Mensch an ihrem Platz auch weiß, also die eigene Hand,
 die gespielten Karten, die Ansagen bzw. Chips und wer welche Farbe nicht bedienen konnte. Ein Test tauscht
@@ -272,4 +333,5 @@ docs/superpowers/     Spezifikation und Umsetzungspläne aller Ausbaustufen
 
 Wizard ist ein Spiel von Ken Fisher, erschienen bei AMIGO. Zauberstich ist ein privates Fanprojekt ohne
 Verbindung zu AMIGO und verwendet keine Original-Grafiken, Logos oder Texte der Spielschachtel. Die
-Hauskarten sind eigene Erfindungen.
+Hauskarten sind eigene Erfindungen. Auch die übrigen Spiele verwenden eigene Zeichnungen und Texte (die Meme-Runde dazu freie Bilder) und haben keine
+Verbindung zu den Verlagen ihrer Vorbilder.
