@@ -20,7 +20,7 @@ const LIST = [
   game('skat', 'karten', 'Reizen, drücken, stechen', 3, 16, { seats: 3, ready: false }),
   game('durak', 'karten', 'Angreifen, schlagen, nicht der Dumme sein', 2, 6, { ready: false }),
   game('schummler', 'karten', 'Verdeckt ablegen und dabei lügen', 3, 8, { ready: false }),
-  game('doppelkopf', 'karten', 'Finde heraus, wer dein Partner ist', 4, 16, { seats: 4, ready: false }),
+  game('doppelkopf', 'karten', 'Finde heraus, wer dein Partner ist', 4, 16, { seats: 4, ready: true }),
   game('arschloch', 'karten', 'Karten loswerden und König werden', 3, 8, { ready: false }),
   game('werwolf', 'alle', 'Wer im Dorf ist ein Wolf?', 5, 16, { ready: false }),
   game('meme', 'alle', 'Der beste Spruch zum Bild gewinnt', 3, 15, { bots: false, pauses: false, levels: [], ready: false }),
