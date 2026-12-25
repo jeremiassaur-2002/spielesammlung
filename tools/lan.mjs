@@ -35,6 +35,7 @@ export const startFiles = (...args) => new Promise((resolve) => {
 export async function startLan({ dir = root, port = 0 } = {}) {
   const p = spawn('java', ['-cp', build(), 'de.zauberstich.app.LanProbe', dir, String(port)], { stdio: ['pipe', 'pipe', 'pipe'] });
   p.stderr.on('data', (d) => { const t = String(d).split('\n').filter((l) => l && !l.startsWith('Picked up')).join('\n'); if (t) console.error(t); });
+  p.stdin.on('error', () => {}); // Nach dem Schließen darf der Spielleiter noch etwas schicken wollen.
   p.stdout.setEncoding('utf8');
   const host = { onText: () => {}, send: (t) => p.stdin.write(esc(t) + '\n'), join: () => p.stdin.write('!join\n') };
   let rest = '';

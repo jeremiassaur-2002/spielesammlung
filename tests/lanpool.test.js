@@ -108,7 +108,7 @@ test('Ganze Partie Wizard über den Server der App, mit Funkloch bei einem Mitsp
   t.after(() => lan.close());
   const wire = [];
   const ga = guestLink(lan); const gb = guestLink(lan);
-  const host = new RoomClient(roomOpts('host0001', 'Anna', appLink(bridgeOf(lan))));
+  const host = new RoomClient(roomOpts('host0001', 'Anna-Lena', appLink(bridgeOf(lan))));
   t.after(() => host.close());
   await host.connect();
   await until(() => host.isAdmin && host.settled !== undefined);
@@ -123,7 +123,7 @@ test('Ganze Partie Wizard über den Server der App, mit Funkloch bei einem Mitsp
   const b = await mk('gast0002', 'Ben', ga);
   const c = await mk('gast0003', 'Cleo', gb);
   const all = [host, b, c];
-  await until(() => all.every((r) => r.lobby.length === 3 && r.adminId === 'host0001'), 20000, 'Warteraum');
+  await until(() => all.every((r) => r.lobby.filter((e) => e.online).length === 3 && r.adminId === 'host0001'), 20000, 'Warteraum');
   assert.equal(host.startGame(), true, String(host.startProblem));
   await until(() => all.every((r) => r.game), 20000, 'Start');
   let cut = false;
@@ -144,7 +144,9 @@ test('Ganze Partie Wizard über den Server der App, mit Funkloch bei einem Mitsp
   assert.ok(ga.socks.length > 1, 'hat neu verbunden');
   assert.deepEqual(b.game.state.totals, host.host.state.totals);
   // Was über die Leitung ging, verrät nichts: keine Karten, kein Startwert, nicht einmal der Raum-Code.
+  // Der Bindestrich im Namen und die Grenze vor dem Code sind Absicht: In Millionen verschlüsselter Zeichen steht „Anna“ auch mal zufällig.
   const text = wire.join('\n');
   assert.ok(wire.length > 100);
-  for (const secret of ['"hand"', '"seed"', '"k":', 'TEST7', 'Anna']) assert.equal(text.includes(secret), false, secret);
+  for (const secret of ['"hand"', '"seed"', '"k":', 'Anna-Lena']) assert.equal(text.includes(secret), false, secret);
+  assert.equal(/(^|[^A-Za-z0-9+])TEST7/.test(text), false, 'Raum-Code');
 });
