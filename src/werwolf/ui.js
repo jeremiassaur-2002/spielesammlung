@@ -4,7 +4,7 @@ import { nameOf } from '../names.js';
 import { nightMove, secretOf, targetsOf } from './rules.js';
 import { CLAW, ICON, SKY, badge, house, portrait } from './art.js';
 import { layout, seatOrder } from './layout.js';
-import { ROLLEN, chronicle, didWin, esc, goalText, headline, mmss, panel, readAloud, roleText, rulesHTML } from './text.js';
+import { ROLLEN, chronicle, didWin, esc, goalText, headline, mmss, panel, readAloud, roleText, rulesHTML, voteList } from './text.js';
 
 // Dunkel ist es nachts und dann, wenn die Werwölfe gewonnen haben.
 const dark = (v) => ['rolle', 'nacht', 'hexe'].includes(v.phase) || (v.phase === 'ende' && v.win === 'wolf');
@@ -13,6 +13,15 @@ const CLOSE = '<button type="button" class="ww-k" data-ui="close">Schließen</bu
 // Kürzel für die Stimmen über den Häusern: so kurz wie möglich, aber eindeutig.
 export function shorts(names) {
   return names.map((n, i) => { const g = [...n]; const same = (k) => names.some((m, j) => j !== i && [...m].slice(0, k).join('').toLowerCase() === g.slice(0, k).join('').toLowerCase()); return (same(1) ? g.slice(0, 2) : g.slice(0, 1)).join('') || '?'; });
+}
+
+// Lange Namen werden erst kleiner geschrieben und dann gekürzt.
+let pen = null;
+export function fitSize(name, room) {
+  if (pen === null) pen = globalThis.document ? document.createElement('canvas').getContext('2d') : false;
+  if (pen) pen.font = '800 16px "Alegreya Sans", sans-serif';
+  const w = pen ? pen.measureText(name).width : name.length * 8;
+  return Math.max(11, Math.min(16, Math.floor((32 * (room - 1)) / Math.max(1, w)) / 2));
 }
 
 // Was an einem Haus zu sehen ist. Nutzt nur die eigene Sicht.
@@ -98,8 +107,10 @@ export class Village {
       if (old) this.sounds(old);
     } else if (!this.want && (v.phase === 'nacht' || v.phase === 'hexe') && x.d) Object.assign(this.ui, { z: x.z, y: x.y, h: !!x.h, sent: x.z });
     this.render();
+    if (this.votesOpen) { if (voteList(v).length) this.lage.firstElementChild.firstElementChild.innerHTML = this.votesHTML(); else this.close(); }
     this.sync();
   }
+  votesHTML() { return `<h3>Wer gegen wen?</h3>${voteList(this.v).map((k) => `<h4>${esc(k.titel)}</h4><p>${esc(k.wer)}</p>`).join('')}`; }
   sounds(old) {
     const { v } = this;
     if (v.phase === 'nacht' || v.phase === 'tag' || v.phase === 'stich') sfx.turn();
@@ -132,7 +143,7 @@ export class Village {
     const t = panel(v, x, ui, this.boss); this.t = t;
     const tell = v.me !== null && v.me === v.teller;
     const loud = tell ? readAloud(v) : '';
-    const missing = tell && x.offen && x.offen.length && v.phase !== 'rolle' ? `Es fehlen: ${x.offen.map((i) => v.p[i].name).join(', ')}.` : '';
+    const missing = tell && x.offen && x.offen.length && v.phase !== 'rolle' ? (x.offen.length > 6 ? `${x.offen.length} fehlen noch.` : `Es ${x.offen.length > 1 ? 'fehlen' : 'fehlt'}: ${x.offen.map((i) => v.p[i].name).join(', ')}.`) : '';
     const lines = t.lines.map((l) => `<p class="ww-gross">${esc(l.text)}</p>${l.role ? `<p>${esc(l.role)}</p>` : ''}`).join('');
     this.set('.ww-sag', loud ? `<p class="ww-klein">Lies vor:</p><p class="ww-vor">${esc(loud)}</p>${missing || v.phase === 'rolle' ? `<p>${esc(missing || t.small)}</p>` : ''}`
       : `${t.big ? `<p class="ww-gross">${esc(t.big)}</p>` : ''}${lines}${t.small ? `<p>${esc(t.small)}</p>` : ''}${t.note && v.phase !== 'tag' && v.phase !== 'stich' ? `<p class="ww-klein">${esc(t.note)}</p>` : ''}`);
@@ -175,13 +186,14 @@ export class Village {
       let b = this.nodes[i];
       if (!b) { b = this.nodes[i] = document.createElement('button'); b.type = 'button'; b.className = 'ww-haus'; b.dataset.seat = i; this.dorf.append(b); }
       const s = houseState(v, x, i, ui); const pos = L.slots[k]; const me = i === v.me; const p = v.p[i]; const tap = !card && open && can.includes(i);
-      b.style.cssText = `left:${(pos.x - L.cell / 2).toFixed(1)}px;top:${(pos.y - L.h).toFixed(1)}px;width:${L.cell.toFixed(1)}px;--hw:${L.w.toFixed(1)}px;--hh:${L.h.toFixed(1)}px`;
+      b.style.cssText = `left:${(pos.x - L.cell / 2).toFixed(1)}px;top:${(pos.y - L.h).toFixed(1)}px;width:${L.cell.toFixed(1)}px;--hw:${L.w.toFixed(1)}px;--hh:${L.h.toFixed(1)}px;--fs:${me ? 16 : fitSize(p.name, L.cell - 14)}px`;
       b.classList.toggle('tot', s.tot); b.classList.toggle('ich', me); b.classList.toggle('wahl', s.picked); b.classList.toggle('geht', tap); b.classList.toggle('neu', s.fresh); b.classList.toggle('offen', s.pending); b.classList.toggle('zu', !!v.tied && v.phase === 'stich' && !v.tied.includes(i));
       b.disabled = !tap;
       const off = m && m.away[i] === 'offline';
       const role = p.role ? ROLLEN[p.role].name : '';
-      const votes = s.from.length ? `<span class="ww-st${s.from.length > 5 ? ' viele' : ''}">${s.from.map((q) => `<i>${esc(q === v.me ? 'Du' : short[q])}</i>`).join('')}</span>` : s.count ? `<span class="ww-st"><i>${s.count}</i></span>` : '';
-      const html = `<span class="ww-bau">${house(i, s)}${s.claw ? `<span class="ww-kralle">${CLAW}</span>` : ''}${s.marks.length ? `<span class="ww-marken">${s.marks.join('')}</span>` : ''}${votes}</span><span class="ww-schild">${s.voted ? '<svg class="ww-ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.500 8.500 6.500 12.500 13.500 4" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}<b>${esc(me ? 'Du' : p.name)}</b></span>${off ? '<span class="ww-weg">offline</span>' : ''}`;
+      const full = s.from.length > Math.max(2, Math.floor((L.cell + 2) / 21)); // Passen die Kürzel nicht nebeneinander, steht dort nur die Zahl.
+      const votes = s.from.length && !full ? `<span class="ww-st">${s.from.map((q) => `<i>${esc(q === v.me ? 'Du' : short[q])}</i>`).join('')}</span>` : s.from.length || s.count ? `<span class="ww-st"><i class="zahl">${s.from.length || s.count}</i></span>` : '';
+      const html = `<span class="ww-bau">${house(i, s)}${s.claw ? `<span class="ww-kralle">${CLAW}</span>` : ''}${s.marks.length ? `<span class="ww-marken">${s.marks.join('')}</span>` : ''}${votes}</span><span class="ww-schild">${s.voted ? '<svg class="ww-ok" viewBox="-9 -9 18 18" aria-hidden="true"><circle r="9" fill="#fff"/><circle r="7.500" fill="#2f7a3f"/><path d="M-3.700.300-1 3 4-2.700" fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}<b>${esc(me ? 'Du' : p.name)}</b></span>${off ? '<span class="ww-weg">offline</span>' : ''}`;
       if (b._h !== html) { b._h = html; b.innerHTML = html; }
       const label = [me ? 'Dein Haus' : p.name, s.tot ? 'tot' : '', role, s.picked ? 'ausgewählt' : '', s.from.length ? `Stimmen von ${s.from.map((q) => (q === v.me ? 'dir' : v.p[q].name)).join(', ')}` : '', s.voted ? 'hat gestimmt' : '', off ? 'offline' : ''].filter(Boolean).join(', ');
       if (b.getAttribute('aria-label') !== label) b.setAttribute('aria-label', label);
@@ -245,6 +257,7 @@ export class Village {
       case 'again': this.act({ t: 'neu' }); break;
       case 'card': this.open(`${this.cardHTML()}${CLOSE}`, 'ww-nurkarte'); break;
       case 'log': this.open(`<h3>Was ist passiert?</h3>${chronicle(v).map((k) => `<h4>${esc(k.titel)}</h4>${k.zeilen.map((z) => `<p>${esc(z)}</p>`).join('')}`).join('')}${CLOSE}`); break;
+      case 'votes': this.open(`<div class="ww-liste">${this.votesHTML()}</div>${CLOSE}`); this.votesOpen = true; break;
       case 'menu': this.menu(); break;
       case 'rules': this.open(rulesHTML(v.cfg, v.p.length) + CLOSE); break;
       case 'close': this.close(); break;
@@ -267,6 +280,7 @@ export class Village {
   }
   open(html, cls = '') {
     if (this.lage.hidden) this.from = document.activeElement;
+    this.votesOpen = false;
     this.lage.innerHTML = `<div class="ww-blatt ${cls}" role="dialog" aria-modal="true">${html}</div>`;
     this.lage.hidden = false;
     this.lage.querySelector('button').focus({ preventScroll: true });
@@ -274,6 +288,7 @@ export class Village {
   }
   close() {
     this.flip(null);
+    this.votesOpen = false;
     this.lage.hidden = true;
     this.lage.innerHTML = '';
     if (this.from && this.from.isConnected) this.from.focus({ preventScroll: true });

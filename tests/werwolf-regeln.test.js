@@ -126,6 +126,8 @@ test('Abstimmung: Mehrheit, Stichwahl, Enthaltung, umentscheiden', () => {
   g = start();
   for (let i = 0; i < 7; i++) g.do(i, { t: 'wahl', z: i ? 0 : 1 });
   const { until } = g.s; g.clock.t += 2000; g.do(3, { t: 'wahl', z: 1 }); assert.equal(g.s.until, until + 2000);
+  for (let k = 0; k < 9; k++) { g.clock.t += 1500; g.do(3, { t: 'wahl', z: k % 2 }); }
+  assert.equal(g.s.until, until - 4000 + 12000, 'ständiges Umwählen hält den Tag nicht auf');
   g.no(3, { t: 'wahl', z: 3 }).no(3, { t: 'wahl', z: '1' }).no(3, { t: 'wahl', z: null }).no(3, { t: 'wahl' }).no(3, { t: 'wahl', z: 99 });
 });
 

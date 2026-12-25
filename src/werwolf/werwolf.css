@@ -13,7 +13,15 @@
 .g-werwolf .ww button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .g-werwolf .ww button:disabled { cursor: default; }
 .g-werwolf .ww button:focus-visible, .g-werwolf .ww-karte:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
-.g-werwolf .ww-himmel { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 1.4s; }
+.g-werwolf .ww-himmel { position: absolute; inset: 0; overflow: hidden; pointer-events: none; transition: opacity 1.4s; }
+.g-werwolf .ww-tags { background: linear-gradient(#6fb4dc, #ffe0a6 50%); }
+.g-werwolf .ww-n { background: linear-gradient(#0f1736, #34508c 60%); }
+.g-werwolf .ww-himmel > * { position: absolute; display: block; }
+.g-werwolf .ww-huegel { inset: 0; width: 100%; height: 100%; }
+.g-werwolf .ww-mond { left: 47%; bottom: 70.3%; width: min(40%, 18.5vh, 240px); height: auto; }
+.g-werwolf .ww-sonne { left: 11%; top: 14.5%; width: min(21.5%, 10vh, 120px); aspect-ratio: 1; border-radius: 50%; background: #fff3c0; }
+.g-werwolf .ww-wolke { left: 59%; top: 12%; width: min(23%, 150px); height: auto; opacity: .9; }
+.g-werwolf .ww-wolke.zwei { left: 74%; top: 20%; width: min(15%, 100px); }
 .g-werwolf .ww[data-zeit="tag"] .ww-n { opacity: 0; }
 
 /* Kopf */
@@ -32,9 +40,9 @@
 .g-werwolf .ww-haus { position: absolute; padding: 0; border: 0; background: none; display: flex; flex-direction: column; align-items: center; transition: left .4s, top .4s, opacity .4s; }
 .g-werwolf .ww-bau { position: relative; display: block; width: var(--hw); height: var(--hh); }
 .g-werwolf .ww-bau > svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.g-werwolf .ww-schild { position: relative; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 3px; max-width: calc(100% - 4px); min-width: min(58px, calc(100% - 4px)); height: 23px; padding: 0 7px; border-radius: 6px; background: var(--papier); color: var(--ink); font-size: 16px; line-height: 23px; }
+.g-werwolf .ww-schild { position: relative; box-sizing: border-box; display: flex; align-items: center; justify-content: center; max-width: calc(100% - 4px); min-width: min(58px, calc(100% - 4px)); height: 23px; padding: 0 5px; border-radius: 6px; background: var(--papier); color: var(--ink); font-size: var(--fs, 16px); line-height: 23px; }
 .g-werwolf .ww-schild b { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.g-werwolf .ww-ok { width: 13px; height: 13px; flex: none; color: #2f7a3f; }
+.g-werwolf .ww-ok { position: absolute; left: -4px; top: -14px; width: 17px; height: 17px; }
 .g-werwolf .tot .ww-schild { background: #5d6275; color: #fff; }
 .g-werwolf .ich .ww-schild { background: var(--gold); }
 .g-werwolf .ich.tot .ww-schild { background: #8a7a48; }
@@ -54,8 +62,7 @@
 .g-werwolf .ww-st { position: absolute; left: 50%; top: -9px; transform: translateX(-50%); display: flex; }
 .g-werwolf .ww-st i { min-width: 24px; height: 24px; box-sizing: border-box; padding: 0 3px; border: 2px solid #fff; border-radius: 12px; background: var(--rot); color: #fff; font-style: normal; font-weight: 800; font-size: 14px; line-height: 20px; text-align: center; }
 .g-werwolf .ww-st i + i { margin-left: -4px; }
-.g-werwolf .ww-st.viele i { min-width: 18px; padding: 0; font-size: 11px; height: 20px; line-height: 16px; }
-.g-werwolf .ww-st.viele i + i { margin-left: -6px; }
+.g-werwolf .ww-st .zahl { min-width: 30px; height: 28px; border-radius: 14px; font-size: 18px; line-height: 24px; font-variant-numeric: lining-nums; }
 .g-werwolf .ww-weg { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); padding: 0 6px; border-radius: 6px; background: var(--ink); color: #fff; font-size: 13px; line-height: 18px; }
 .g-werwolf .neu .ww-bau { animation: ww-wackel .6s ease-in-out .3s; }
 
@@ -105,6 +112,7 @@
 .g-werwolf .ww-blatt h3 { font: 400 23px/1.15 var(--face); color: inherit; }
 .g-werwolf .ww-blatt h4 { margin-top: 4px; font: 800 18px/1.2 "Alegreya Sans", sans-serif; color: inherit; }
 .g-werwolf .ww-blatt p { font-size: 17px; line-height: 1.3; }
+.g-werwolf .ww-liste { display: grid; gap: 4px; }
 .g-werwolf .ww .ww-blatt .ww-k { flex: none; }
 .g-werwolf .ww-nurkarte { max-width: 330px; align-items: center; background: none; padding: 0; }
 .g-werwolf .ww-nurkarte .ww-karte { width: 280px; max-width: 100%; height: min(460px, 100vh - 130px); }
@@ -113,6 +121,8 @@
 /* Quer und breit: Feld rechts neben dem Dorf */
 @media (min-aspect-ratio: 1/1) {
   .g-werwolf .ww { grid-template: "kopf unten" auto "warn unten" auto "dorf unten" minmax(0, 1fr) / minmax(0, 1fr) clamp(290px, 36vw, 420px); }
+  .g-werwolf .ww-himmel { right: clamp(290px, 36vw, 420px); }
+  .g-werwolf .ww-mond { left: 64%; }
   .g-werwolf .ww-unten { min-height: 0; overflow-y: auto; padding-right: calc(12px + env(safe-area-inset-right, 0px)); }
   .g-werwolf .ww-kopf { padding-left: calc(12px + env(safe-area-inset-left, 0px)); }
 }

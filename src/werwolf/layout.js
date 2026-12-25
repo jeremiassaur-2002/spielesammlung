@@ -6,10 +6,10 @@ const GAP = 9;
 // Ergebnis: { s: Maßstab, slots: [{ x, y }] } mit Mitte und Unterkante der Häuser (ohne Schild). slots[0] gehört mir (own)
 // oder dem ersten Platz, danach geht es links herum weiter.
 export function layout(n, W, H, own = true) {
-  let best = null;
+  let best = null; const cap = Math.min(1.7, Math.max(1.15, W / 430)); // größte Häuser
   for (let rows = 1; rows <= Math.min(5, n); rows++) {
     const cols = Math.ceil(n / rows);
-    const s = Math.min(1.12, (W - 12) / cols / (HOUSE.w + 4), (H - 6) / rows / HOUSE.h - (LABEL + GAP) / HOUSE.h);
+    const s = Math.min(cap, (W - 12) / cols / (HOUSE.w + 4), (H - 6) / rows / HOUSE.h - (LABEL + GAP) / HOUSE.h);
     // Breite Namensschilder sind wichtiger als etwas größere Häuser.
     const score = s * Math.min(1, (W - 12) / cols / 72) * (1 - 0.05 * rows);
     if (!best || score > best.score + 0.001) best = { s, rows, score };

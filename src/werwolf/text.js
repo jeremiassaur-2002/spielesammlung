@@ -77,6 +77,15 @@ export function voteLine(v) {
   return [...top, ...(r.ab ? [`enthalten ${r.ab}`] : [])].join(', ');
 }
 
+// Offene Wahl: wer gegen wen gestimmt hat, die meisten Stimmen zuerst. [{ titel, wer }]
+export function voteList(v) {
+  const list = v.votes && v.cfg.wahl === 'offen' ? v.votes : v.phase === 'bericht' && v.kind === 'urteil' && v.res ? v.res.votes : null;
+  if (!list) return [];
+  const by = new Map();
+  list.forEach((z, i) => { if (z !== null) by.set(z, [...(by.get(z) || []), i === v.me ? 'Du' : nm(v, i)]); });
+  return [...by].sort((a, b) => (a[0] < 0) - (b[0] < 0) || b[1].length - a[1].length).map(([z, wer]) => ({ titel: `${z < 0 ? 'Enthalten' : z === v.me ? 'Gegen dich' : `Gegen ${nm(v, z)}`}: ${wer.length}`, wer: wer.join(', ') }));
+}
+
 // ---------- Aufforderung im unteren Feld ----------
 // ui: { z: angetipptes Haus, y: zweites (Amor) oder Giftziel (Hexe), h: retten }, reiner Text, noch nicht maskiert.
 // Knöpfe: { do, label, kind, off }
@@ -95,7 +104,7 @@ export function panel(v, x, ui, boss) {
   if (v.phase === 'nacht' || v.phase === 'hexe') return night(v, x, ui, { out, up, z, y, n, b, ghost, fehlen });
   if (v.phase === 'bericht') {
     const lines = newsLines(v);
-    return { ...out, big: reportTitle(v), lines, small: v.kind === 'urteil' ? voteLine(v) : '', buttons: boss ? [b('go', 'Weiter', 'plain')] : [] };
+    return { ...out, big: reportTitle(v), lines, small: v.kind === 'urteil' ? voteLine(v) : '', buttons: boss ? [b('go', 'Weiter', 'plain')] : [], tools: voteList(v).length ? [b('votes', 'Wer gegen wen?', 'link')] : [] };
   }
   if (v.phase === 'schuss') {
     if (v.jaeger !== me) return { ...out, big: `${nm(v, v.jaeger)} war der Jäger.`, small: 'Er greift noch einmal zum Gewehr.' };
@@ -114,7 +123,8 @@ export function panel(v, x, ui, boss) {
       else if (!can.length) out.small = 'Du stehst zur Wahl und kannst dich nur enthalten.';
       out.buttons = [b('vote', z >= 0 ? `${nm(v, z)} anklagen` : 'Haus antippen', 'hot', z < 0 || z === mine), b('abstain', 'Enthalten', 'plain', mine === -1)];
     }
-    if (boss) out.tools = [...(v.phase === 'tag' && v.left !== null && !v.soon ? [b('more', 'Eine Minute länger', 'link')] : []), b('count', 'Jetzt auszählen', 'link')];
+    out.tools = voteList(v).length ? [b('votes', 'Wer gegen wen?', 'link')] : [];
+    if (boss) out.tools = [...out.tools, ...(v.phase === 'tag' && v.left !== null && !v.soon ? [b('more', 'Eine Minute länger', 'link')] : []), b('count', 'Jetzt auszählen', 'link')];
     return out;
   }
   return { ...out, ...endPanel(v), buttons: [b('log', 'Was ist passiert?', 'plain')], boss };
@@ -132,7 +142,7 @@ function night(v, x, ui, { out, up, z, y, n, b, ghost, fehlen }) {
     return { ...out, big: hour ? 'Du schläfst weiter.' : r === 'wolf' ? (z >= 0 ? `Ihr holt ${nm(v, z)}.` : 'Heute Nacht holt ihr niemanden.') : 'Fertig für heute Nacht.', small: wait };
   }
   if (hour) {
-    if (r !== 'hexe') return { ...out, big: 'Die Hexe ist wach.', small: vision && x.neu ? vision : 'Du schläfst. Tippe irgendein Haus an.', note: 'Es passiert nichts, aber so fällt die Hexe nicht auf.', buttons: ready('Weiterschlafen') };
+    if (r !== 'hexe') return { ...out, big: 'Die Hexe ist wach.', small: `${vision && x.neu ? vision : 'Du schläfst.'} Tippe irgendein Haus an.`, note: 'Es passiert nichts, aber so fällt die Hexe nicht auf.', buttons: ready('Weiterschlafen') };
     const o = x.opfer; const can = targetsOf(v, x); const row = [];
     if (x.trank.heil && o >= 0) row.push(b('heal', ui.h ? `${o === v.me ? 'Du wirst' : nm(v, o) + ' wird'} gerettet` : `${o === v.me ? 'Dich' : nm(v, o)} retten`, ui.h ? 'on' : 'plain'));
     if (x.trank.gift) row.push(b('poison', y >= 0 ? `Gift für ${nm(v, y)}` : z >= 0 && can.includes(z) ? `${nm(v, z)} vergiften` : 'Vergiften', y >= 0 ? 'on' : 'plain', y < 0 && (z < 0 || (ui.h && z === o))));
@@ -164,8 +174,9 @@ function endPanel(v) {
 }
 export function noseLine(v) {
   const max = Math.max(0, ...v.spur);
-  if (!max) return '';
-  const who = v.spur.map((n, i) => [n, i]).filter((x) => x[0] === max).map((x) => (x[1] === v.me ? 'du' : nm(v, x[1])));
+  const top = v.spur.map((n, i) => [n, i]).filter((x) => x[0] === max);
+  if (!max || top.length > 3) return '';
+  const who = top.map((x) => (x[1] === v.me ? 'du' : nm(v, x[1])));
   return `Beste Spürnase: ${und(who)}, ${max} Mal richtig gelegen.`.replace(': du', ': Du');
 }
 // Rückblick: [{ titel, zeilen }]

@@ -14,7 +14,7 @@ export default {
     // Nur in der Testfassung und nur, wenn man allein ist: Testspieler füllen das Dorf.
     if (ctx.solo) {
       c = { ...ctx, roster: [...ctx.roster, ...PROBE_NAMEN.map((name, i) => ({ id: 'probe-' + i, name, bot: true }))] };
-      rules = { ...rules, bot: probe, think: (s, i, rnd) => (s.phase === 'tag' ? 1500 : 500) + rnd.int(1100) };
+      rules = { ...rules, bot: probe, think: (s, i, rnd) => (s.phase === 'tag' ? 900 + rnd.int(900) : 200 + rnd.int(500)) };
     }
     const dorf = new Village(container, c);
     const mine = { dorf, p: null };

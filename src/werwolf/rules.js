@@ -183,7 +183,9 @@ export function rulesFor(hostId, now = () => Date.now()) {
   const settle = (s) => {
     const ready = !waiting(s).length && !quarrel(s);
     const vote = s.phase === 'tag' || s.phase === 'stich';
-    if (ready && (!s.soon || vote)) s.until = Math.min(s.limit ?? Infinity, now() + SOON[s.phase]);
+    if (ready && !s.soon) s.voll = now();
+    // Wer immer wieder umwählt, kann den Tag nicht endlos aufhalten.
+    if (ready && (!s.soon || vote)) s.until = Math.min(s.limit ?? Infinity, now() + SOON[s.phase], s.voll + 12000);
     if (!ready) s.until = s.limit;
     s.soon = ready;
   };
