@@ -207,12 +207,12 @@ export class Board {
     if (!this.mine) return '';
     if (v.phase === 'sagen') return this.shaking ? '' : this.picker('say', 'ansagen');
     if (v.phase !== 'wahl') return '';
-    if (this.blind) return `${this.picker('pass', 'ungesehen ansagen')}<button type="button" class="mx-l" data-ui="unblind">Doch nicht</button>`;
+    if (this.blind) return `${this.picker('pass', v.my ? 'ansagen' : 'ungesehen ansagen')}<button type="button" class="mx-l" data-ui="unblind">Doch nicht</button>`;
     return `<button type="button" class="mx-b mx-hot" data-ui="doubt" ${this.dis}>${this.cur === TOP ? 'Nachsehen' : 'Glaub ich nicht!'}</button>${this.cur === TOP ? `<button type="button" class="mx-b" data-ui="trust" ${this.dis}>Glauben, ein Leben weg</button>` : ''}`;
   }
   moreHTML() {
     const { v } = this;
-    return this.mine && v.phase === 'wahl' && v.cfg.blind && !this.blind && this.cur !== TOP ? `<button type="button" class="mx-l" data-ui="blind" ${this.dis}>Ungesehen weitergeben</button>` : '';
+    return this.mine && v.phase === 'wahl' && v.cfg.blind && !this.blind && this.cur !== TOP ? `<button type="button" class="mx-l" data-ui="blind" ${this.dis}>${v.my ? 'Becher so weitergeben' : 'Ungesehen weitergeben'}</button>` : '';
   }
   // Schütteln oder Knopf. Als Antwort auf eine Ansage heißt Würfeln: Ich glaube es.
   renderAsk() {
@@ -232,10 +232,10 @@ export class Board {
     if (!b || !this.v) { if (e.target === this.layEl) this.close(); return; }
     switch (b.dataset.ui) {
       case 'value': this.sel = Number(b.dataset.v); this.redraw(b); break;
-      case 'kind': { this.pairs = !this.pairs; const l = valueRows(this.cur, this.pairs)[0]; const has = this.v.phase === 'sagen' ? valueOf(this.v.my) : null; this.sel = l.includes(has) ? has : l[0]; this.redraw(b); break; }
+      case 'kind': { this.pairs = !this.pairs; const l = valueRows(this.cur, this.pairs)[0]; const has = this.v.my ? valueOf(this.v.my) : null; this.sel = l.includes(has) ? has : l[0]; this.redraw(b); break; }
       case 'say': this.act({ t: 'sag', v: this.sel }); break;
       case 'pass': this.act({ t: 'blind', v: this.sel }); break;
-      case 'blind': this.blind = true; this.choose(startValue(this.cur, null)); this.render(); break;
+      case 'blind': this.blind = true; this.choose(startValue(this.cur, this.v.my ? valueOf(this.v.my) : null)); this.render(); break;
       case 'unblind': this.blind = false; this.render(); break;
       case 'doubt': this.act({ t: 'zweifel' }); break;
       case 'trust': this.act({ t: 'glaub' }); break;

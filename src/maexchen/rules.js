@@ -80,7 +80,7 @@ const acts = {
     mine(s, i, ['wahl'], 'Es gibt noch keine Ansage');
     if (!s.cfg.blind) no('Ungesehen weitergeben ist ausgeschaltet');
     checkValue(s, a.v);
-    claim(s, i, a.v, true);
+    claim(s, i, a.v, i !== s.roller); // wer selbst gewürfelt hat, kennt den Wurf noch
   },
   zweifel(s, i) {
     mine(s, i, ['wahl'], 'Gerade gibt es nichts anzuzweifeln');

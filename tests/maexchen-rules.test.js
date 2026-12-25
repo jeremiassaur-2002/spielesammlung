@@ -104,6 +104,8 @@ test('Ungesehen weitergeben: nur wenn eingeschaltet, höher als vorher, dieselbe
   assert.equal(rules.view(s, 1).my, null, 'wer weitergibt, hat nichts gesehen'); assert.deepEqual(rules.view(s, 0).my, [6, 5]);
   act(s, 2, Z);
   assert.equal(s.res.loser, 2); assert.equal(s.res.who, 1);
+  const t = table(2, { blind: true }); go(t, 0, [6, 5], 43); act(t, 1, { t: 'blind', v: 51 }); act(t, 0, { t: 'blind', v: 65 });
+  assert.deepEqual(t.claims[2], { seat: 0, v: 65 }, 'wer selbst gewürfelt hat, hat nachgesehen');
   const m = table(2, { blind: true }); go(m, 0, [6, 6], 21); no(m, 1, { t: 'blind', v: 21 }, /mehr/);
 });
 
