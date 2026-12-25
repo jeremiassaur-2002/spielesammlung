@@ -175,8 +175,8 @@ export class Table {
     const v = this.v;
     const away = v.me !== null && v.away[v.me];
     let h = '';
-    if (this.lost) h = 'Der Spielleiter ist gerade nicht da. Das Spiel wartet so lange.';
-    else if (away) h = 'Ein Computer spielt gerade für dich. <button type="button" class="wm-l" data-ui="back">Selbst weiterspielen</button>';
+    if (this.lost) h = 'Der Spielleiter ist weg. Das Spiel wartet.';
+    else if (away) h = 'Ein Computer spielt für dich. <button type="button" class="wm-l" data-ui="back">Selbst weiterspielen</button>';
     else if (v.me === null) h = 'Du schaust zu.';
     this.set('warn', h);
     this.warnEl.hidden = !h;
