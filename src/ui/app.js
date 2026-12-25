@@ -519,7 +519,7 @@ function renderLobby() {
   else if (room.match && room.match.mySeat === null) note = 'In diesem Raum läuft schon ein Spiel ohne dich.';
   else if (room.match) note = 'Die Partie wird geladen. Dafür muss der Spielleiter da sein.';
   else if (!game.ready) note = game.name + ' kommt bald.';
-  else if (admin) note = room.alone && !game.bots ? 'Allein spielen drei simulierte Mitspieler mit.' : count < min ? (SOLO && !page ? 'Nimm noch Computer dazu.' : need + (game.bots ? 'Lade Freunde ein oder nimm Computer dazu.' : 'Lade Freunde ein.')) : count > game.max ? `Höchstens ${game.max} Spieler: Die ersten ${game.max} spielen mit.` : game.seats && count > game.seats ? `Es spielen immer ${game.seats}: ${seatNames(lob, game)} fangen an, die anderen schauen zu. Ändern kannst du das unter „Plätze ändern“.` : 'Alle da? Dann los.';
+  else if (admin) note = room.alone && !game.bots ? 'Allein spielen simulierte Mitspieler mit.' : count < min ? (SOLO && !page ? 'Nimm noch Computer dazu.' : need + (game.bots ? 'Lade Freunde ein oder nimm Computer dazu.' : 'Lade Freunde ein.')) : count > game.max ? `Höchstens ${game.max} Spieler: Die ersten ${game.max} spielen mit.` : game.seats && count > game.seats ? `Es spielen immer ${game.seats}: ${seatNames(lob, game)} fangen an, die anderen schauen zu. Ändern kannst du das unter „Plätze ändern“.` : 'Alle da? Dann los.';
   else note = leader ? 'Warte, bis ' + leader.name + ' das Spiel startet.' : 'Verbinde …';
   $('#lobbyNote').textContent = note;
   const canBot = admin && game.bots && lob.length < game.max;
