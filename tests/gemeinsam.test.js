@@ -37,8 +37,8 @@ test('Namen stehen nur in der Namensdatei', () => {
 
 test('Startbildschirm: alle Kacheln auf einen Blick, auf jedem Schirm groß genug', () => {
   for (const [W, H] of [[320, 534], [360, 606], [390, 778], [430, 898], [844, 356], [1280, 686]]) {
-    const rows = rowsFor(25, W, H);
-    assert.equal(rows.reduce((a, b) => a + b), 25);
+    const rows = rowsFor(HOME_ORDER.length, W, H);
+    assert.equal(rows.reduce((a, b) => a + b), HOME_ORDER.length);
     const k = Math.max(...rows);
     assert.ok(W / k >= 78, `${W}: ${W / k} breit`);
     assert.ok(H / rows.length >= 58, `${H}: ${H / rows.length} hoch`);
