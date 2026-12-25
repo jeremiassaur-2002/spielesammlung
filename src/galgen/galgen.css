@@ -1,0 +1,207 @@
+/* Wörterraten an der Tafel: Kreide auf Schiefer. */
+@font-face { font-family: "Kreideskizze"; src: url("schrift/kreideskizze-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
+.g-galgen .gm {
+  --weiss: #f4f1e6; --gelb: #ffd76a; --rot: #ffa08e; --dunkel: #26383a; --schatten: rgba(0,0,0,.24); --kreide: "Kreideskizze", "Alegreya Sans", sans-serif;
+  position: absolute; inset: 0; overflow: hidden; display: grid;
+  grid-template: "kopf" auto "warn" auto "leute" auto "mitte" minmax(0, 1fr) "zeile" auto "wort" auto "tasten" auto "fuss" auto / minmax(0, 1fr);
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  color: var(--weiss); line-height: 1.25; user-select: none; -webkit-user-select: none; font-variant-numeric: lining-nums;
+  background: radial-gradient(80% 40% at 30% 30%, #4d6264, transparent), radial-gradient(70% 40% at 80% 70%, #465a5c, transparent), #3a4c4e;
+}
+.g-galgen .gm > * { width: 100%; max-width: 620px; justify-self: center; }
+.g-galgen [hidden] { display: none !important; }
+.g-galgen .gm p, .g-galgen .gm h2, .g-galgen .gm h3 { margin: 0; }
+.g-galgen .gm button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.g-galgen .gm button:disabled { cursor: default; }
+.g-galgen .gm button:focus-visible, .g-galgen .gm input:focus-visible { outline: 3px solid var(--gelb); outline-offset: 2px; }
+
+/* Kopf */
+.g-galgen .gm-kopf { grid-area: kopf; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.g-galgen .gm .gm-ico { width: 44px; height: 44px; flex: none; padding: 0; border: 0; border-radius: 12px; background: rgba(0,0,0,.28); display: grid; place-content: center; font-size: 22px; font-weight: 800; line-height: 1; }
+.g-galgen .gm-ico svg { width: 24px; height: 24px; }
+.g-galgen .gm-titel { text-align: center; }
+.g-galgen .gm-titel b { display: block; font: 700 28px/1.1 var(--kreide); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; -webkit-text-stroke: .6px currentColor; }
+.g-galgen .gm-titel span { display: block; font-size: 17px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; text-wrap: balance; }
+.g-galgen .gm-warn { grid-area: warn; }
+.g-galgen .gm-warn p { margin-top: 8px; padding: 8px 12px; border-radius: 12px; background: var(--weiss); color: var(--dunkel); text-align: center; }
+.g-galgen .gm .gm-warn button { border: 0; background: none; padding: 6px 4px; font-weight: 800; text-decoration: underline; }
+
+/* Mitspieler */
+.g-galgen .gm-leute { grid-area: leute; display: grid; grid-template-columns: repeat(var(--sp, 3), minmax(0, 1fr)); gap: 6px; padding-top: 10px; scrollbar-width: none; }
+.g-galgen .gm-leute::-webkit-scrollbar { display: none; }
+.g-galgen .gm .gm-wer { position: relative; display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 38px; padding: 5px 7px; border: 0; border-radius: 10px; background: var(--schatten); font-size: 17px; font-weight: 800; transition: background-color .25s, color .25s; }
+.g-galgen .gm .gm-wer.an { background: var(--weiss); color: var(--dunkel); }
+.g-galgen .gm-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-galgen .gm-wer b { flex: none; }
+.g-galgen .gm-stift { flex: none; width: 15px; height: 15px; color: var(--gelb); }
+.g-galgen .an .gm-stift { color: #9a6b00; }
+.g-galgen .gm-stift svg { display: block; }
+.g-galgen .gm-wer em { flex: none; font-style: normal; color: var(--gelb); }
+.g-galgen .gm-wer small { position: absolute; right: 2px; top: -7px; padding: 0 5px; border-radius: 7px; background: var(--dunkel); color: #fff; font-size: 12px; line-height: 16px; }
+/* Vier nebeneinander: Punkte unter dem Namen, damit der Name Platz hat */
+.g-galgen .eng .gm-wer { display: grid; grid-template-columns: auto auto; gap: 0 6px; line-height: 1.12; padding-block: 4px; }
+.g-galgen .eng .gm-name { grid-column: 1 / 3; text-align: center; font-size: 15.5px; }
+.g-galgen .eng .gm-wer b:last-of-type:not(:has(+ em)) { grid-column: 1 / 3; text-align: center; }
+.g-galgen .eng .gm-wer b:has(+ em) { text-align: right; }
+.g-galgen .eng .gm-stift { position: absolute; left: 4px; bottom: 5px; width: 13px; height: 13px; }
+/* Ab neun Mitspielern eine Zeile zum Schieben */
+.g-galgen .gm-leute:has(.gm-wer:nth-child(9)) { display: flex; overflow-x: auto; }
+.g-galgen .gm-leute:has(.gm-wer:nth-child(9)) .gm-wer { flex: 0 0 auto; max-width: 132px; }
+
+/* Bild */
+.g-galgen .gm-mitte { grid-area: mitte; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 6px 0; }
+.g-galgen .gm-bild { height: 100%; flex: 0 1 auto; display: grid; place-items: center; }
+.g-galgen .gm-bild svg { display: block; height: 100%; max-height: 300px; width: auto; max-width: 100%; overflow: visible; }
+.g-galgen .gm-rest { flex: 0 0 104px; display: flex; flex-direction: column; font-size: 18px; line-height: 1.15; }
+.g-galgen .gm-rest:empty { display: none; }
+.g-galgen .gm-rest b { font: 700 58px/.95 var(--kreide); color: var(--gelb); }
+.g-galgen .gm-rest small { margin-top: 9px; font-size: 16px; }
+.g-galgen .gm-uhr { color: var(--gelb); font-size: 18px; }
+.g-galgen .gm-neu { stroke-dasharray: 1; stroke-dashoffset: 1; animation: gm-zieh .65s ease-out forwards; }
+.g-galgen .gm-ein { animation: gm-ein .4s .15s both; }
+.g-galgen .gm-frage { transform-origin: 0 -5px; animation: gm-frage 2.4s ease-in-out infinite; }
+@keyframes gm-zieh { to { stroke-dashoffset: 0; } }
+@keyframes gm-ein { from { opacity: 0; } }
+@keyframes gm-frage { 50% { transform: rotate(9deg) scale(1.06); } }
+
+/* Was zuletzt war, und das Wort */
+.g-galgen .gm-zeile { grid-area: zeile; min-height: 27px; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 14px; font-size: 18px; font-weight: 700; text-align: center; }
+.g-galgen .gm-zeile span { overflow-wrap: anywhere; }
+.g-galgen .gm-zeile .falsch { color: var(--rot); }
+.g-galgen .gm-zeile .gut { color: var(--gelb); }
+.g-galgen .gm-wort { grid-area: wort; padding: 4px 0 14px; container-type: inline-size; min-height: 58px; }
+.g-galgen .gm-slots { --g: clamp(2px, calc((17 - var(--n)) * 1px), 4px); --w: min(30px, calc((100cqw - 4px) / var(--n) - var(--g))); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 20px; }
+.g-galgen .gm-teil { display: flex; gap: var(--g); }
+.g-galgen .gm-slot, .g-galgen .gm-fest { width: var(--w); text-align: center; font-size: calc(var(--w) * 1.05 + 3px); font-weight: 800; line-height: 1.2; }
+.g-galgen .gm-slot { border-bottom: 4px solid rgba(244,241,230,.5); }
+.g-galgen .gm-slot.zu { border-color: var(--gelb); color: var(--gelb); }
+.g-galgen .gm-slot.geheim { opacity: .75; font-weight: 500; }
+.g-galgen .gm-slot.neu { animation: gm-auf .45s cubic-bezier(.3,1.7,.5,1) both; }
+@keyframes gm-auf { from { transform: translateY(-9px) scale(1.35); opacity: .2; } }
+
+/* Tasten */
+.g-galgen .gm-tasten { grid-area: tasten; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.g-galgen .gm .gm-tasten button { position: relative; height: clamp(38px, 5.6dvh, 50px); padding: 0; border: 2px solid rgba(244,241,230,.55); border-radius: 10px; background: rgba(244,241,230,.1); font-size: 22px; font-weight: 800; line-height: 1; transition: opacity .2s; }
+.g-galgen .gm-tasten svg { display: none; position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px; }
+.g-galgen .gm .gm-tasten .ja { border-color: var(--gelb); background: rgba(255,215,106,.2); color: var(--gelb); }
+.g-galgen .gm .gm-tasten .nein { border-color: transparent; background: none; color: #b9c4c2; }
+.g-galgen .gm-tasten .nein svg { display: block; }
+.g-galgen .gm:not(.dran) .gm-tasten button:not(.ja, .nein) { opacity: .5; }
+@media (hover: hover) { .g-galgen .gm .gm-tasten button:not(:disabled):hover { background: rgba(244,241,230,.24); } }
+.g-galgen .gm .gm-tasten button:not(:disabled):active { background: var(--weiss); color: var(--dunkel); }
+
+/* Fuß */
+.g-galgen .gm-fuss { grid-area: fuss; padding-top: 12px; }
+.g-galgen .gm-fuss:empty { display: none; }
+.g-galgen .gm-knoepfe { display: flex; gap: 8px; }
+.g-galgen .gm .gm-btn { flex: 1 1 0; min-height: 52px; padding: 4px 12px; border: 0; border-radius: 14px; background: rgba(0,0,0,.3); font-size: 18px; font-weight: 800; line-height: 1.1; }
+.g-galgen .gm .gm-btn.hot { background: var(--gelb); color: var(--dunkel); }
+.g-galgen .gm .gm-btn:disabled { opacity: .5; }
+.g-galgen .gm-warte { min-height: 52px; display: grid; place-items: center; text-align: center; font-size: 18px; font-weight: 700; }
+
+/* Blatt anstelle der Tasten: Auflösung, Ergebnis, Wort ausdenken */
+.g-galgen .gm-blatt { grid-area: tasten; display: none; }
+.g-galgen .gm:is(.p-wort, .p-offen, .p-ende) .gm-tasten { display: none; }
+.g-galgen .gm:is(.ich-denke, .p-offen, .p-ende) .gm-blatt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; min-height: 0; }
+.g-galgen .gm-blatt h2 { font: 700 36px/1.05 var(--kreide); -webkit-text-stroke: .7px currentColor; text-wrap: balance; overflow-wrap: anywhere; }
+.g-galgen .gm-blatt p { font-size: 18px; text-wrap: balance; }
+.g-galgen .p-offen .gm-blatt { min-height: 128px; }
+.g-galgen .gm-plus { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; font-size: 18px; }
+.g-galgen .gm-plus b { color: var(--gelb); }
+.g-galgen .p-wort .gm-wort, .g-galgen .p-wort .gm-zeile, .g-galgen .p-offen .gm-zeile, .g-galgen .p-ende :is(.gm-wort, .gm-zeile, .gm-mitte, .gm-leute) { display: none !important; }
+.g-galgen .p-wort .gm-bild svg { max-height: 220px; }
+.g-galgen .p-ende .gm-blatt { grid-area: leute / 1 / tasten / 2; }
+.g-galgen .gm-liste { list-style: none; margin: 8px 0 0; padding: 0; width: min(100%, 440px); min-height: 0; overflow-y: auto; display: grid; gap: 6px; }
+.g-galgen .gm-liste li { display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-radius: 12px; background: var(--schatten); font-size: 18px; text-align: left; }
+.g-galgen .gm-liste .erster { background: var(--gelb); color: var(--dunkel); }
+.g-galgen .gm-liste b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-galgen .gm-liste small { font-size: 16px; white-space: nowrap; }
+
+/* Wort ausdenken: oben, damit die Bildschirmtastatur nichts verdeckt */
+.g-galgen .ich-denke .gm-mitte { display: none; }
+.g-galgen .gm.ich-denke .gm-blatt { grid-area: mitte / 1 / tasten / 2; justify-content: flex-start; padding-top: 14px; }
+.g-galgen .gm-form, .g-galgen .gm-raten { width: min(100%, 460px); display: grid; gap: 7px; text-align: left; }
+.g-galgen .gm-form h2 { text-align: center; margin-bottom: 6px; }
+.g-galgen .gm label { font-size: 17px; font-weight: 700; }
+.g-galgen .gm .gm-feld { width: 100%; height: 54px; padding: 0 14px; border: 2px solid var(--weiss); border-radius: 12px; background: rgba(0,0,0,.22); color: var(--weiss); font: 800 24px/1 "Alegreya Sans", sans-serif; text-transform: uppercase; letter-spacing: .04em; user-select: text; -webkit-user-select: text; }
+.g-galgen .gm .gm-feld.klein { height: 48px; font-size: 18px; font-weight: 500; text-transform: none; letter-spacing: 0; }
+.g-galgen .gm .gm-feld::placeholder { color: #c3cecb; opacity: 1; }
+.g-galgen .gm .gm-hilfe { min-height: 23px; font-size: 17px; text-wrap: wrap; }
+.g-galgen .gm-hilfe.schlecht { color: var(--rot); font-weight: 700; }
+
+/* Blätter darüber */
+.g-galgen .gm .gm-lay { position: absolute; inset: 0; z-index: 5; max-width: none; display: grid; place-items: center; padding: 16px; background: rgba(18,28,29,.72); }
+.g-galgen .gm-sheet { width: min(100%, 440px); max-height: 100%; overflow-y: auto; padding: 20px; border-radius: 20px; background: #2c3c3e; box-shadow: inset 0 0 0 2px rgba(244,241,230,.35); display: grid; gap: 9px; font-size: 17px; line-height: 1.38; }
+.g-galgen .gm-sheet.oben { align-self: start; margin-top: calc(env(safe-area-inset-top, 0px) + 4px); }
+.g-galgen .gm-sheet h3 { font: 700 30px/1.05 var(--kreide); }
+.g-galgen .gm-raten { container-type: inline-size; }
+.g-galgen .gm-raten .gm-slots { padding: 4px 0 8px; }
+
+/* Kurze Handys */
+@media (orientation: portrait) and (max-height: 740px) {
+  .g-galgen .gm { padding-top: calc(4px + env(safe-area-inset-top, 0px)); padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .g-galgen .gm-titel b { font-size: 24px; }
+  .g-galgen .gm-titel span { font-size: 16px; }
+  .g-galgen .gm-leute { padding-top: 6px; gap: 5px; }
+  .g-galgen .gm .gm-wer { min-height: 34px; font-size: 16px; padding: 3px 5px; }
+  .g-galgen .gm-rest { font-size: 16px; }
+  .g-galgen .gm-rest b { font-size: 44px; }
+  .g-galgen .gm-rest small { margin-top: 5px; font-size: 15px; }
+  .g-galgen .gm-zeile { font-size: 16px; min-height: 22px; }
+  .g-galgen .gm-wort { padding: 2px 0 9px; min-height: 48px; }
+  .g-galgen .gm-tasten { gap: 5px; }
+  .g-galgen .gm-fuss { padding-top: 8px; }
+  .g-galgen .gm .gm-btn, .g-galgen .gm-warte { min-height: 46px; }
+  .g-galgen .gm-blatt h2 { font-size: 30px; }
+}
+@media (orientation: portrait) and (max-height: 600px) {
+  .g-galgen .gm .gm-tasten button { height: 34px; font-size: 19px; }
+  .g-galgen .gm-tasten svg { width: 32px; height: 32px; margin: -16px; }
+  .g-galgen .gm-tasten { gap: 4px; }
+  .g-galgen .gm-mitte { padding: 3px 0; }
+  .g-galgen .gm-rest b { font-size: 36px; }
+  .g-galgen .gm-rest small { display: none; }
+  .g-galgen .gm-wort { padding-bottom: 6px; min-height: 40px; }
+  .g-galgen .gm-slots { --w: min(23px, calc((100cqw - 4px) / var(--n) - var(--g))); gap: 2px 14px; }
+}
+/* Breit: mehr Tasten nebeneinander */
+@media (min-width: 600px) { .g-galgen .gm-tasten { grid-template-columns: repeat(10, minmax(0, 1fr)); } }
+/* Quer: links Bild und Wort, rechts Mitspieler und Tasten */
+@media (orientation: landscape) and (max-height: 620px) {
+  .g-galgen .gm { grid-template: "kopf kopf" auto "warn warn" auto "mitte leute" auto "mitte tasten" minmax(0, 1fr) "zeile tasten" auto "wort fuss" auto / minmax(0, 1fr) minmax(0, 1fr); column-gap: 18px; padding: calc(5px + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px)) calc(7px + env(safe-area-inset-bottom, 0px)) calc(12px + env(safe-area-inset-left, 0px)); }
+  .g-galgen .gm > .gm-kopf, .g-galgen .gm > .gm-warn { max-width: none; }
+  .g-galgen .gm-titel { display: flex; align-items: baseline; gap: 14px; }
+  .g-galgen .gm-titel b { font-size: 23px; }
+  .g-galgen .gm .gm-ico { height: 38px; }
+  .g-galgen .gm-leute { padding-top: 4px; gap: 5px; }
+  .g-galgen .gm .gm-wer { min-height: 32px; font-size: 16px; padding: 3px 5px; }
+  .g-galgen .gm-mitte { padding: 2px 0; }
+  .g-galgen .gm-tasten { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; align-content: center; }
+  .g-galgen .gm .gm-tasten button { height: clamp(30px, 9.8dvh, 46px); font-size: 20px; }
+  .g-galgen .gm-tasten svg { width: 32px; height: 32px; margin: -16px; }
+  .g-galgen .gm-fuss { padding-top: 5px; align-self: end; }
+  .g-galgen .gm .gm-btn, .g-galgen .gm-warte { min-height: 44px; }
+  .g-galgen .gm-zeile { min-height: 23px; font-size: 16px; }
+  .g-galgen .gm-wort { padding: 0 0 4px; min-height: 40px; align-self: end; }
+  .g-galgen .gm-slots { --w: min(26px, calc((100cqw - 4px) / var(--n) - var(--g))); gap: 2px 16px; }
+  .g-galgen .gm-blatt h2 { font-size: 28px; }
+  .g-galgen .p-wort .gm-mitte { grid-area: mitte / 1 / wort / 3; }
+  .g-galgen .p-wort .gm-leute { grid-area: leute / 1 / leute / 3; justify-self: center; }
+  .g-galgen .p-wort:not(.ich-denke) .gm-mitte { grid-row: 4 / 6; }
+  .g-galgen .p-wort .gm-fuss { grid-column: 1 / 3; }
+  .g-galgen .gm.ich-denke .gm-blatt { grid-area: 4 / 1 / 7 / 3; padding-top: 4px; }
+  .g-galgen .p-ende .gm-blatt { grid-area: 3 / 1 / 6 / 3; }
+  .g-galgen .p-ende .gm-fuss { grid-area: 6 / 1 / 7 / 3; }
+  .g-galgen .gm-liste { width: 100%; grid-template-columns: 1fr 1fr; }
+  .g-galgen .gm-form { width: min(100%, 720px); grid-template-columns: 1fr 1fr; gap: 4px 14px; grid-auto-flow: row; }
+  .g-galgen .gm-form :is(h2, .gm-hilfe, .gm-knoepfe) { grid-column: 1 / 3; margin: 0; }
+  .g-galgen .gm-form label[for="gm-w"] { grid-area: 2 / 1; } .g-galgen .gm-form #gm-w { grid-area: 3 / 1; height: 46px; }
+  .g-galgen .gm-form label[for="gm-h"] { grid-area: 2 / 2; } .g-galgen .gm-form #gm-h { grid-area: 3 / 2; height: 46px; }
+}
+/* Wo die Höhe fehlt, stehen fünf und mehr Mitspieler in einer Zeile zum Schieben */
+@media (max-height: 600px) {
+  .g-galgen .gm-leute:has(.gm-wer:nth-child(5)) { display: flex; overflow-x: auto; }
+  .g-galgen .gm .gm-leute:has(.gm-wer:nth-child(5)) .gm-wer { display: flex; flex: 1 0 auto; max-width: 132px; }
+  .g-galgen .gm .gm-leute:has(.gm-wer:nth-child(5)) .gm-stift { position: static; }
+}
