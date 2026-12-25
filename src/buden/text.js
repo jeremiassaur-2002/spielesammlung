@@ -10,6 +10,7 @@ export const nameAt = (v, i) => (v.players[i] ? v.players[i].name : '?');
 const who = (v, i) => (i === v.me ? 'Du' : nameAt(v, i));
 const dat = (v, i) => (i === v.me ? 'dir' : nameAt(v, i));
 const verb = (v, i, you, they) => `${who(v, i)} ${i === v.me ? you : they}`;
+const cap = (t) => t[0].toUpperCase() + t.slice(1);
 export const lister = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} und ${a[a.length - 1]}`);
 
 // ---------- Felder ----------
@@ -102,7 +103,7 @@ export const EVENTS = {
   voucher: (e, v) => `${verb(v, e.seat, 'hast', 'hat')} beim Elektriker eine Lichterkette gut.`,
   taxed: (e, v) => `Die Kassenprüfung nimmt ${dat(v, e.seat)} ${taler(e.n)} ab.`,
   effect: (e) => (e.k === 'motto' ? `Mottotag! ${groupName(e.g)}: Der Eintritt kostet das Doppelte.` : { regen: 'Es regnet. Alle Buden kosten nur den halben Eintritt.', ausfall: 'Der Strom ist weg. Keine Lichterkette zählt.', andrang: 'Riesenandrang! Alle Buden kosten das Doppelte.' }[e.k]),
-  auction: (e) => `${quoted(e.f).replace(/^d/, 'D')} wird versteigert.`,
+  auction: (e) => `${cap(quoted(e.f))} wird versteigert.`,
   bid: (e, v) => (e.n ? `${verb(v, e.seat, 'bietest', 'bietet')} ${taler(e.n)}.` : `${verb(v, e.seat, 'steigst', 'steigt')} aus.`),
   sold: (e, v) => (e.seat < 0 ? `Niemand will ${quoted(e.f)}. Sie bleibt frei.` : `${verb(v, e.seat, 'ersteigerst', 'ersteigert')} ${quoted(e.f)} für ${taler(e.n)}.`),
   offer: (e, v) => `${verb(v, e.seat, 'machst', 'macht')} ${dat(v, e.to)} ein Angebot.`,
@@ -112,6 +113,7 @@ export const EVENTS = {
   buy: (e, v) => `${verb(v, e.seat, 'kaufst', 'kauft')} ${quoted(e.f)} für ${taler(e.n)}.`,
   pass: (e, v) => `${verb(v, e.seat, 'lässt', 'lässt')} ${quoted(e.f)} stehen.`,
   free: (e, v) => `${verb(v, e.seat, 'zeigst', 'zeigt')} ${dat(v, e.to)} eine Freikarte und ${e.seat === v.me ? 'zahlst' : 'zahlt'} nichts.`,
+  closed: (e, v) => `${cap(quoted(e.f))} ist verpfändet. ${verb(v, e.seat, 'zahlst', 'zahlt')} hier nichts.`,
   lot: (e, v) => `${verb(v, e.seat, 'ziehst', 'zieht')} ${e.lots[e.pick] === LOTS[2] ? `den Hauptgewinn: ${taler(LOTS[2])}!` : e.lots[e.pick] ? `einen Trostpreis: ${taler(e.lots[e.pick])}.` : 'eine Niete.'}`,
   ride: (e, v) => `${verb(v, e.seat, 'fährst', 'fährt')} mit der Festbahn weiter.`,
   build: (e, v) => `${e.l === ZELT ? `${verb(v, e.seat, 'stellst', 'stellt')} bei „${FIELDS[e.f].name}“ ein Festzelt auf.` : `${verb(v, e.seat, 'hängst', 'hängt')} bei „${FIELDS[e.f].name}“ die ${['erste', 'zweite', 'dritte'][e.l - 1]} Lichterkette auf.`}${e.n ? '' : ' Der Elektriker macht es umsonst.'}`,

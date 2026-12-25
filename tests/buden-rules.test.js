@@ -115,6 +115,12 @@ test('Freikarte: einsetzen oder aufheben', () => {
   const t = game(2); deals(t, 1, 23); t.tickets[0] = 1; goTo(t, 23); act(t, 'ticket'); assert.equal(t.cash[0], 1073); assert.equal(t.tickets[0], 1);
 });
 
+test('Verpfändete fremde Bude: kein Eintritt, keine Frage nach der Freikarte', () => {
+  const s = game(2); deals(s, 1, 10); s.pawn[10] = true; s.tickets[0] = 1;
+  goTo(s, 10); assert.equal(s.phase, 'main'); assert.equal(s.tickets[0], 1); assert.equal(s.cash[0], 1100); assert.equal(last(s, 'closed').f, 10);
+  act(s, 'end'); const t = game(2); deals(t, 1, 27); t.pawn[27] = true; goTo(t, 27); assert.equal(t.phase, 'ride', 'mitfahren darf man trotzdem');
+});
+
 test('Ausbauen: erst mit allen dreien, Stufe für Stufe, Gutschein, nichts bei Verpfändetem', () => {
   const s = game(2); deals(s, 0, 1, 2);
   assert.throws(() => act(s, 'build', { f: 1 }), /alle drei/);

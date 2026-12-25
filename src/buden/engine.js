@@ -165,6 +165,7 @@ function land(s) {
     const o = s.own[f];
     if (o === p) { after(s); return; }
     if (o < 0) { s.phase = 'buy'; return; }
+    if (!rent(s, f)) { say(s, 'closed', { seat: p, to: o, f }); after(s); return; }
     if (s.tickets[p]) { s.phase = 'ticket'; return; }
     charge(s, o, rent(s, f), x.k === 'halt' ? 'fahrt' : 'eintritt', f);
     return;
