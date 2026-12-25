@@ -14,7 +14,7 @@ import android.webkit.WebViewClient;
 
 /** Hülle um die Spielseite auf GitHub Pages: Updates kommen über die Seite, ohne Neuinstallation. */
 public class MainActivity extends Activity {
-    static final String HOME = "https://jeremiassaur-2002.github.io/wizard/";
+    static final String HOME = "https://jeremiassaur-2002.github.io/spielesammlung/";
     static final String HOST = "jeremiassaur-2002.github.io";
 
     private WebView web;
