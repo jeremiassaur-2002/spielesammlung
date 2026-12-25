@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { nameOf } from '../src/names.js';
-import { claim, namesOf, eventText, caughtText, pointsText, cardsText, rulesHTML } from '../src/schummler/text.js';
+import { claim, namesOf, eventText, finalText, caughtText, pointsText, cardsText, rulesHTML } from '../src/schummler/text.js';
 import { headSVG, faceSVG } from '../src/schummler/art.js';
 import { settings, formHTML, applyInput } from '../src/schummler/settings.js';
 import { normalize } from '../src/schummler/config.js';
@@ -20,6 +20,18 @@ test('Ansagen und Sätze zum Spielverlauf', () => {
   assert.equal(namesOf(['h9', 'rA']), 'Herz-9 und Karo-Ass');
   assert.deepEqual([caughtText(0), caughtText(2), pointsText(1, 'erster'), pointsText(0, 'erster'), pointsText(1, 'letzter'), pointsText(2, 'letzter'), cardsText(1)],
     ['nie erwischt', '2-mal erwischt', '1 Sieg', '0 Siege', '1 Strich', '2 Striche', 'eine Karte']);
+});
+
+test('Überschrift am Ende der Partie', () => {
+  const at = (points, end, me = 0) => finalText(points, end, me, name);
+  assert.equal(at([2, 1, 0], 'erster'), 'Du gewinnst!');
+  assert.equal(at([2, 1, 0], 'erster', 1), 'Anna gewinnt!');
+  assert.equal(at([1, 0, 1], 'erster'), 'Clara und du gewinnt!');
+  assert.equal(at([1, 0, 1], 'erster', null), 'Anna und Clara gewinnen!');
+  assert.equal(at([1, 1, 1], 'erster'), 'Unentschieden!');
+  assert.equal(at([0, 2, 1], 'letzter'), 'Du gewinnst!');
+  const many = (me) => finalText([0, 3, 0, 0], 'letzter', me, (i) => ['Anna', 'Ben', 'Clara', 'Emil'][i]);
+  assert.deepEqual([many(0), many(1)], ['Ben hat die meisten Striche!', 'Du hast die meisten Striche!']);
 });
 
 test('Regeltext folgt der Auswahl, der Name kommt aus der Namensdatei', () => {

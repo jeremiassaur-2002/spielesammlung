@@ -31,6 +31,18 @@ export function eventText(e, v, name) {
   }
 }
 
+// Überschrift am Ende der Partie. Bei Strichen gewinnen oft viele auf einmal, dann steht dort, wer am häufigsten übrig blieb.
+export function finalText(points, end, me, name) {
+  const max = Math.max(...points); const min = Math.min(...points);
+  if (max === min) return 'Unentschieden!';
+  const at = (n) => points.map((x, i) => (x === n ? i : -1)).filter((i) => i >= 0);
+  const win = at(end === 'erster' ? max : min); const many = end !== 'erster' && win.length > 2;
+  const who = many ? at(max) : win; const I = who.includes(me); const more = who.length > 1;
+  const names = upper(listText([...who.filter((i) => i !== me).map(name), ...(I ? ['du'] : [])]));
+  const verb = (du, er, ihr, sie) => (I ? (more ? ihr : du) : more ? sie : er);
+  return many ? `${names} ${verb('hast', 'hat', 'habt', 'haben')} die meisten Striche!` : `${names} ${verb('gewinnst', 'gewinnt', 'gewinnt', 'gewinnen')}!`;
+}
+
 export function rulesHTML(cfg, deck) {
   const any = cfg.doubt === 'jeder'; const first = cfg.end === 'erster';
   const li = (l) => `<ul>${l.filter(Boolean).map((t) => `<li>${t}</li>`).join('')}</ul>`;

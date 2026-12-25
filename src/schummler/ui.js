@@ -6,7 +6,7 @@ import { Hand, fanLayout, cardSVG, backSVG } from '../ui/karten.js';
 import { sfx, soundOn, setSound } from '../ui/sound.js';
 import { ranksOf, MAX } from './config.js';
 import { INK, ICON, BACK, BACK_PARTS, headSVG, faceSVG } from './art.js';
-import { esc, GAME, word, upper, plural, claim, cardsText, countText, caughtText, pointsText, listText, namesOf, eventText, rulesHTML } from './text.js';
+import { esc, GAME, word, upper, plural, claim, cardsText, countText, caughtText, pointsText, listText, namesOf, eventText, finalText, rulesHTML } from './text.js';
 
 const calm = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const THEME = { rim: INK, felt: '#8a5fd3', line: '#b294e6', plate: INK, ink: '#fff', onPlate: '#fff', onInk: INK };
@@ -347,17 +347,9 @@ export class Table {
   renderEnd() {
     const v = this.v; const final = v.phase === 'aus'; const me = v.me; const first = v.cfg.end === 'erster';
     if (this.lay && this.lay !== 'end') return;
-    const best = (first ? Math.max : Math.min)(...v.points); const win = v.points.map((x, i) => (x === best ? i : -1)).filter((i) => i >= 0);
     const one = v.gain.indexOf(1);
     let head;
-    if (final) {
-      // Bei Strichen gewinnen oft viele auf einmal, dann steht oben, wer am häufigsten übrig geblieben ist.
-      const most = Math.max(...v.points); const many = !first && win.length > 2;
-      const who = many ? v.points.map((x, i) => (x === most ? i : -1)).filter((i) => i >= 0) : win;
-      const names = esc(listText([...who.filter((i) => i !== me).map((i) => this.name(i)), ...(who.includes(me) ? ['du'] : [])]));
-      const verb = (du, er, ihr, sie) => (who.includes(me) ? (who.length > 1 ? ihr : du) : who.length > 1 ? sie : er);
-      head = best === most ? 'Unentschieden!' : many ? `${upper(names)} ${verb('hast', 'hat', 'habt', 'haben')} die meisten Striche!` : `${upper(names)} ${verb('gewinnst', 'gewinnt', 'gewinnt', 'gewinnen')}!`;
-    }
+    if (final) head = esc(finalText(v.points, v.cfg.end, me, (i) => this.name(i)));
     else head = one < 0 ? 'Unentschieden!' : first ? (one === me ? 'Du bist zuerst fertig!' : `${esc(this.name(one))} ist zuerst fertig!`) : one === me ? 'Du bleibst übrig!' : `${esc(this.name(one))} bleibt übrig!`;
     const wait = v.ready.map((x, i) => (!x && !this.ctx.roster[i].bot && !this.m.away[i] && i !== me ? this.name(i) : null)).filter(Boolean);
     let foot;
