@@ -59,6 +59,10 @@ final class LanHost {
         }
     };
 
+    {
+        self.owner = true;
+    }
+
     void listen(Listener l) {
         listener = l;
     }
@@ -191,6 +195,8 @@ final class LanHost {
         try {
             o.put("up", server != null);
             o.put("hotspot", canHotspot());
+            // Test-App: Die Seite im Internet ist noch eine andere Fassung, der Link dorthin hilft niemandem.
+            if (!BuildConfig.UPDATES) o.put("test", true);
             if (error != null) o.put("error", error);
             if (server != null) {
                 o.put("mode", mode);

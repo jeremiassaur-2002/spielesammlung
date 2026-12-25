@@ -36,7 +36,7 @@ export class RoomClient {
     this.name = o.name;
     this.urls = o.brokers || DEFAULT_BROKERS;
     this.lib = o.mqttLib;
-    this.rounds = o.rounds; // wie langsam die Ableitung aus dem Raum-Code ist, sonst der Standard aus net.js
+    this.findKeys = o.keys || (() => roomKeys(this.code)); // Mitspieler im WLAN bekommen den Schlüssel vom Spielleiter
     this.botDelay = o.botDelay || [700, 1400];
     this.thinkMs = o.thinkMs ?? THINK_MS;
     this.hbMs = o.hbMs || 4000;
@@ -205,7 +205,8 @@ export class RoomClient {
   }
 
   async connect() {
-    const { topic, key } = await roomKeys(this.code, this.rounds);
+    const { topic, key, bits } = await this.findKeys();
+    if (this.closed) return;
     this.T = topic;
     this.key = key;
     const saved = this.store.get('ident');
@@ -217,7 +218,7 @@ export class RoomClient {
     const will = { topic: topic + '/p', payload: await this.pack({ k: 'hb', id: this.deviceId, off: true }) };
     if (this.closed) return;
     this.pool = this.makePool({
-      scope: topic,
+      scope: topic, code: this.code, bits,
       urls: this.urls, mqttLib: this.lib, clientId: 'zst-' + randomId(5), will,
       onMessage: (t, p) => this.onRaw(t, p),
       onStatus: () => {

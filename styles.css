@@ -679,7 +679,7 @@ table.rank tr.me td { background: #fff3cf; }
 .awards small { display: block; color: #6b5d48; font-size: 12.5px; }
 
 /* ---------- Ohne Internet spielen (ui/lan.js) ---------- */
-.sheet .lan-pick .btn.ghost { background: #fffaf0; color: #2a1d08; border-color: #b89a52; }
+.sheet .lan-pick .btn.ghost, .lan-box .btn.ghost { background: #fffaf0; color: #2a1d08; border-color: #b89a52; }
 .sheet .lan-pick .hint { margin: 6px 2px 4px; }
 .sheet > .linkbtn, .lan-box .linkbtn { color: #6b4a10; width: 100%; }
 .sheet .lan-err { color: #9c241c; font-weight: 700; }

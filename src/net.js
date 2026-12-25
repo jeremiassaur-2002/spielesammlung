@@ -36,13 +36,13 @@ export function randomUint32() {
   return a[0];
 }
 
-function toB64(u8) {
+export function toB64(u8) {
   let s = '';
   for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
   return btoa(s);
 }
 
-function fromB64(str) {
+export function fromB64(str) {
   const s = atob(str);
   const u8 = new Uint8Array(s.length);
   for (let i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i);
@@ -54,8 +54,12 @@ function fromB64(str) {
 export async function roomKeys(code, iterations = 600000) {
   const base = await (await subtle()).importKey('raw', enc.encode(code.trim().toUpperCase()), 'PBKDF2', false, ['deriveBits']);
   const bits = new Uint8Array(await (await subtle()).deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('spielesammlung/raum/v2'), iterations }, base, 512));
+  return keysFrom(bits);
+}
+// bits: So bekommen Mitspieler im WLAN den fertigen Schlüssel (door.js), statt selbst lange zu rechnen.
+export async function keysFrom(bits) {
   const key = await (await subtle()).importKey('raw', bits.slice(0, 32), { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
-  return { topic: 'zst2/' + hex(bits.slice(32, 44)), key };
+  return { topic: 'zst2/' + hex(bits.slice(32, 44)), key, bits };
 }
 
 export async function seal(key, obj) {
@@ -150,7 +154,9 @@ export function payloadText(payload) {
 }
 
 export class BrokerPool {
-  constructor({ urls, mqttLib, clientId, will, onMessage, onStatus }) {
+  // fresh(): Liste [Thema, Text], die ein Vermittler beim Verbinden bekommt. Dann staut sich für getrennte nichts an.
+  constructor({ urls, mqttLib, clientId, will, onMessage, onStatus, fresh = null }) {
+    this.fresh = fresh;
     this.urls = urls;
     this.lib = mqttLib;
     this.clientId = clientId;
@@ -176,9 +182,11 @@ export class BrokerPool {
       });
       c.on('connect', () => {
         for (const t of this.subs) c.subscribe(t, { qos: 0 });
+        if (this.fresh) for (const [t, x] of this.fresh()) c.publish(t, x, { qos: 0, retain: true });
         this.onStatus();
       });
-      c.on('message', (topic, payload) => this.onMessage(topic, payload));
+      // drittes Feld: lag schon beim Vermittler, bevor wir kamen
+      c.on('message', (topic, payload, packet) => this.onMessage(topic, payload, !!(packet && packet.retain)));
       c.on('close', () => this.onStatus());
       c.on('error', () => {});
       return c;
@@ -191,7 +199,7 @@ export class BrokerPool {
   }
 
   publish(topic, text, retain = false) {
-    for (const c of this.clients) c.publish(topic, text, { qos: 0, retain });
+    for (const c of this.clients) if (!this.fresh || c.connected) c.publish(topic, text, { qos: 0, retain });
   }
 
   connectedCount() {

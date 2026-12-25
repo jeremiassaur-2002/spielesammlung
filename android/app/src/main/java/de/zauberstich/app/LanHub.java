@@ -28,6 +28,8 @@ final class LanHub {
 
     abstract static class Client {
         final Set<String> subs = new HashSet<>();
+        /** Die Seite des Spielleiters. Nur sie darf den Schlüssel zum Raum hinterlegen (Themen auf /key). */
+        boolean owner;
         String id;
         String willTopic;
         String willText;
@@ -74,6 +76,7 @@ final class LanHub {
         String topic = cut < 0 ? msg.substring(1) : msg.substring(1, cut);
         if (topic.isEmpty() || topic.length() > MAX_TOPIC) return false;
         String text = cut < 0 ? "" : msg.substring(cut + 1);
+        if (op != 'S' && !c.owner && topic.endsWith("/key")) return true;
         switch (op) {
             case 'I':
                 replace(c, topic);

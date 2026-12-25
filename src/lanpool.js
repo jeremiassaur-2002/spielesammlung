@@ -30,8 +30,9 @@ export const appLink = (bridge) => (on) => {
 // keep: { get(), set(x) } merkt sich auf dem Gerät des Spielleiters, was der Vermittler aufheben soll. Beendet Android die App,
 // ist der Vermittler weg; nach dem Neustart hat der Raum damit wieder alles, auch die laufende Partie.
 export class LanPool {
-  constructor({ link, will, onMessage, onStatus, scope = '', keep = null, deadMs = DEAD_MS }) {
+  constructor({ link, will, onMessage, onStatus, scope = '', keep = null, deadMs = DEAD_MS, clears = false }) {
     this.deadMs = deadMs;
+    this.clears = clears; // auch melden, wenn etwas Aufgehobenes geleert wird
     this.link = link;
     this.will = will;
     this.onMessage = onMessage;
@@ -87,7 +88,7 @@ export class LanPool {
     if (cut < 0 || (t[0] !== 'P' && t[0] !== 'R')) return;
     const text = t.slice(cut + 1);
     if (t[0] === 'R' && this.mine.has(topic) && this.mine.get(topic) !== text) { this.mine.delete(topic); this.remember(); } // jemand anderes hat es neu gesetzt
-    if (text) this.onMessage(topic, text);
+    if (text || this.clears) this.onMessage(topic, text, t[0] === 'R');
   }
 
   hello(server) {

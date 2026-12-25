@@ -36,6 +36,7 @@ final class LanProbe {
                 // die eigene Seite bleibt verbunden
             }
         };
+        me.owner = true;
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
         for (String l; (l = in.readLine()) != null; ) {
             if (l.equals("!join")) {

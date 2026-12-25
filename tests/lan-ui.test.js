@@ -1,7 +1,7 @@
 // Oberfläche für das Spielen ohne Internet: Angaben der App, Texte der beiden QR-Codes, Blätter, Bedienung über die Brücke.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Lan, cleanState, wifiText, lanUrl, openHTML, helpHTML, boxHTML, qrSVG, LAN_ERRORS } from '../src/ui/lan.js';
+import { Lan, cleanState, wifiText, lanUrl, openHTML, helpHTML, boxHTML, inviteHTML, qrSVG, LAN_ERRORS } from '../src/ui/lan.js';
 
 const UP = { up: true, hotspot: true, mode: 'hotspot', port: 8377, ips: ['192.168.43.1', '10.0.0.7'], ssid: 'AndroidShare_1', pass: 'geheim' };
 function fake({ guest = false, state = { up: false, hotspot: true } } = {}) {
@@ -79,4 +79,39 @@ test('Mitspieler: erkennt die Seite vom Handy des Spielleiters, ohne App', () =>
   const { lan } = fake({ guest: true });
   assert.equal(lan.guest, true); assert.equal(lan.app, null);
   lan.stop();
+});
+
+test('Einladen: im WLAN direkt zu diesem Handy, im Internet der Link, Test-App warnt vor der alten Fassung', () => {
+  const link = 'https://jeremiassaur-2002.github.io/wizard/#ABCDE';
+  const { w, lan } = fake({ state: { ...UP, mode: 'wlan', ips: ['192.168.178.23', '10.0.0.7'], test: true } });
+  const html = (tab, l = lan) => inviteHTML({ code: 'ABCDE', link, tab, lan: l });
+  assert.match(html('wlan'), /data-qr="http:\/\/192\.168\.178\.23:8377\/#ABCDE".*<b>192\.168\.178\.23:8377<\/b>.*data-ip/s);
+  lan.pick = 1; assert.match(html('wlan'), /data-qr="http:\/\/10\.0\.0\.7:8377/);
+  assert.match(html('netz'), /alte Fassung.*ABCDE/s);
+  assert.ok(!html('netz').includes('data-qr') && !html('netz').includes('data-share'));
+  w.ZstAndroid.lanState = () => JSON.stringify({ up: false, hotspot: true, error: 'wlan' }); lan.refresh();
+  assert.match(html('wlan'), /in keinem WLAN.*data-again/s);
+  assert.ok(html('netz').includes(`data-qr="${link}"`) && html('netz').includes('data-share'));
+  lan.busy = true; assert.match(html('wlan'), /Einen Moment/);
+  // Ohne Android-App gibt es nur den Weg über das Internet, auch wenn jemand anderes verlangt.
+  const web = { app: null, state: { up: false }, pick: 0 };
+  assert.ok(html('wlan', web).includes(`data-qr="${link}"`) && !html('wlan', web).includes('data-tab'));
+});
+
+test('Einladen in einen offenen Raum ist etwas anderes als einen Raum öffnen', () => {
+  const { w, lan } = fake();
+  lan.start('wlan', 'v', true); assert.equal(lan.adds, true);
+  w.zstLanState({ ...UP, mode: 'wlan' }); assert.equal(lan.adds, true);
+  lan.start('hotspot', 'v'); assert.equal(lan.adds, false);
+});
+
+test('Spielleiter hinterlegt den Schlüssel zum Raum, sobald sein Vermittler da ist', async () => {
+  const { w, lan, calls } = fake({ state: UP });
+  const pool = lan.makePool({ scope: 'zst2/r', code: 'ABCDE', bits: new Uint8Array(64), onMessage() {} });
+  pool.connect(); w.zstLanText(['Heins']);
+  const sent = () => calls.filter(([c]) => c === 'send').map(([, t]) => t);
+  const end = Date.now() + 5000;
+  while (!sent().some((t) => /^Rzst2\/[0-9a-f]{24}\/key\n/.test(t)) && Date.now() < end) await new Promise((r) => { setTimeout(r, 20); });
+  assert.ok(sent().some((t) => /^Rzst2\/[0-9a-f]{24}\/key\n/.test(t)));
+  pool.close();
 });

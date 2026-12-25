@@ -12,7 +12,8 @@ import { levelChipHTML, levelSheetHTML } from './levelview.js';
 import { isSolo, showApkLink } from './mode.js';
 import { PagePool } from '../pagepool.js';
 import { randomId } from '../net.js';
-import { Lan, LAN_ROUNDS, openHTML, waitHTML, helpHTML, drawBox, watchLink } from './lan.js';
+import { Lan, openHTML, waitHTML, helpHTML, drawBox, inviteHTML, qrSVG, watchLink } from './lan.js';
+import { DuoPool } from '../duopool.js';
 import { stayAwake } from './wach.js';
 import { moved, swapped, shuffled, versionMismatch } from '../seating.js';
 import { normalizeCfg, cfgChips, EDITIONS } from '../config.js';
@@ -113,13 +114,33 @@ function startMsg(t) { $('#startMsg').textContent = t || ''; }
 
 // ---------- Ohne Internet spielen (Hotspot der Android-App, siehe ui/lan.js) ----------
 const lan = new Lan(window, store, (st) => {
+  if (lan.adds) { // Einladen in einen Raum, der schon offen ist
+    if (!room || lanRoom) { lan.stop(0); return; }
+    if (st.up) addLan();
+    renderLobby();
+    drawInvite();
+    return;
+  }
   const code = lanWas();
   if (!st.up) { openLan(); return; }
   if (room && lanRoom) { closeSheet(); renderLobby(); invite(); return; } // Raum wieder offen: neue Codes zeigen
   closeSheet();
+  // Im selben WLAN ist der Raum zugleich im Internet offen, dann gilt auch der Code allein. Der Hotspot kommt ohne aus.
+  if (st.mode === 'wlan' && !code) { enterRoom(newCode(), pickedGame, false, true); inviteTab = 'wlan'; invite(); return; }
   enterRoom(code || newCode(), code ? null : pickedGame, true);
 });
 let lanRoom = false; // der offene Raum läuft ohne Internet
+let duo = null; // Verbindung eines Raums in der App: Internet, auf Wunsch zugleich das WLAN
+let door = null; // Mitspieler ohne Internet: wartet auf den Schlüssel vom Handy des Spielleiters
+let doorState = null;
+const version = () => new URL(import.meta.url).searchParams.get('v') || '';
+let withLan = false; // auch im WLAN offen, sobald Raum und Server so weit sind
+function addLan() {
+  withLan = true;
+  if (!duo || duo.lan || !lan.state.up) return;
+  duo.openLan((o) => lan.makePool(o));
+  store.set('room', { ...store.get('room'), wlan: 1 });
+}
 // Raum, der schon einmal offen war (jetzt gerade oder vor einem Neustart der App).
 function lanWas() { const s = store.get('room'); return room && lanRoom ? room.code : !room && s && s.lan ? s.code : null; }
 const lanBroken = () => !!room && lanRoom && !!lan.app && !lan.state.up && !lan.busy;
@@ -132,13 +153,14 @@ function openLan() {
       if (mode === 'leave') { leaveRoom(); return; }
       if (!checkName()) { closeSheet(); return; }
       openSheet(waitHTML(mode), null, { keep: true });
-      lan.start(mode, new URL(import.meta.url).searchParams.get('v') || '');
+      lan.start(mode, version());
     }));
   }, { keep: true });
 }
 $('#offBtn').addEventListener('click', openLan);
 const lanConn = (conn) => (conn ? `<span class="dot"></span>${lan.app ? 'Offen für alle in deinem WLAN' : 'Verbunden mit dem Handy des Spielleiters'}` : `<span class="dot off"></span>${lan.app ? 'Verbinde …' : 'Suche das Handy des Spielleiters. Bist du noch in seinem WLAN?'}`);
-if (lan.guest) watchLink(window, () => !room || !room.pool || room.pool.connectedCount() > 0);
+if (lan.guest) watchLink(window, () => !room || (room.pool ? room.pool.connectedCount() > 0 : !!doorState));
+const duoConn = () => (duo.net.connectedCount() ? 'Offen im WLAN und im Internet' : 'Offen in deinem WLAN, gerade ohne Internet');
 // Die Android-App hat eine neue Fassung geladen: gleich übernehmen, wenn gerade nichts läuft.
 window.zstUpdated = () => { if (!room && !lan.busy && $('#overlay').hidden && active('home')) location.reload(); };
 
@@ -251,7 +273,8 @@ $('#archiveBtn').addEventListener('click', openArchive);
 $('#statsBtn').addEventListener('click', () => openSheet(statsHTML(computeStats(archiveList(), deviceId)) + '<button type="button" class="btn" data-close>Schließen</button>'));
 $('#lookBtn').addEventListener('click', () => openLook());
 
-async function enterRoom(code, game = null, offline = lan.guest) {
+// open: Das WLAN ist schon offen oder kommt gleich dazu.
+async function enterRoom(code, game = null, offline = lan.guest, open = false) {
   unlockAudio();
   startMsg('');
   // Testfassung: kurz warten, ob die Seite andere Geräte erreichen kann.
@@ -260,14 +283,22 @@ async function enterRoom(code, game = null, offline = lan.guest) {
   if (room) { room.close(); room = null; }
   const saved = store.get('room');
   const joinTs = saved && saved.code === code ? saved.joinTs : Date.now();
-  const keep = (t) => store.set('room', { code, joinTs: t, ...(offline ? { lan: 1 } : {}) });
+  const keep = (t) => store.set('room', { code, joinTs: t, ...(offline ? { lan: 1 } : open || (duo && duo.lan) ? { wlan: 1 } : {}) });
+  duo = null; withLan = open; inviteTab = null;
   keep(joinTs);
   lanRoom = offline;
-  if (!offline) lan.stop();
+  if (door) door.close();
+  door = null; doorState = null;
+  if (!offline && !open) lan.stop();
   const opts = { code, deviceId, name: store.get('name', 'Gast'), mqttLib: window.mqtt, joinTs, cfg: store.get('cfg', null), store, game, joining: !game && !(saved && saved.code === code) };
   if (testBroker) { opts.brokers = [testBroker]; opts.botDelay = [250, 500]; }
   if (SOLO) { opts.brokers = []; opts.solo = true; if (page) opts.makePool = (o) => new PagePool(page, o.scope, o); }
-  if (offline) { opts.makePool = (o) => lan.makePool(o); opts.rounds = LAN_ROUNDS; }
+  if (lan.app && !SOLO) opts.makePool = (o) => { duo = new DuoPool(o); if (withLan) addLan(); return duo; };
+  if (offline) opts.makePool = (o) => lan.makePool(o);
+  if (lan.guest) {
+    door = lan.knock(code, (s) => { doorState = s === 'weg' ? null : s; renderLobby(); });
+    opts.keys = () => door.keys;
+  }
   // ?ts=0.1 (nur zum Testen): Zugzeit verkürzt
   const ts = Number(params.get('ts'));
   if (ts > 0 && ts < 1) { opts.timerScale = ts; opts.timerGraceMs = 300; table.timerScale = ts; }
@@ -493,6 +524,8 @@ function leaveRoom() {
   closeSheet();
   closePlugin();
   if (room) { room.leave(); room = null; }
+  if (door) door.close();
+  door = null; duo = null;
   lan.stop();
   lanRoom = false;
   table.attach(null);
@@ -513,13 +546,22 @@ function confirmLeave() {
   }
   const m = room && room.match;
   const inGame = !!m && m.mySeat !== null && !(room.game && room.game.state && room.game.state.phase === 'over');
-  openSheet(`<h3>${inGame ? 'Spiel verlassen?' : 'Raum verlassen?'}</h3><p>${inGame ? `Mit dem Code ${room.code} kommst du jederzeit zurück. ${room.isHost && gameOf(m.game).pauses ? 'Du leitest das Spiel: Solange du weg bist, pausiert es für alle.' : 'Solange du weg bist, geht es ohne dich weiter.'}` : 'Du kannst mit dem Code jederzeit wieder beitreten.'}</p>
+  openSheet(`<h3>${inGame ? 'Spiel verlassen?' : 'Raum verlassen?'}</h3>${duo && duo.lan ? '<p>Wer über dein WLAN mitspielt, wird dabei getrennt.</p>' : ''}<p>${inGame ? `Mit dem Code ${room.code} kommst du jederzeit zurück. ${room.isHost && gameOf(m.game).pauses ? 'Du leitest das Spiel: Solange du weg bist, pausiert es für alle.' : 'Solange du weg bist, geht es ohne dich weiter.'}` : 'Du kannst mit dem Code jederzeit wieder beitreten.'}</p>
     <div class="choice"><button type="button" data-close>Bleiben</button><button type="button" id="reallyLeave">Verlassen</button></div>`, (sh) => {
     sh.querySelector('#reallyLeave').addEventListener('click', leaveRoom);
   });
 }
 
 // ---------- Warteraum ----------
+// Mit Code beigetreten, verbunden, und nach ein paar Sekunden ist immer noch niemand da.
+const nobody = () => room.joining && !room.match && !!room.upAt && Date.now() - room.upAt > 6000 && room.lobby.length <= 1;
+const noNet = () => !SOLO && !lanRoom && !!room.pool && !room.upAt && Date.now() - room.connectedAt > 8000;
+// Beides hängt nur an der Zeit: Der Warteraum würde es sonst erst beim nächsten Ereignis zeigen.
+let noteWas = '';
+setInterval(() => {
+  const now = room && active('lobby') ? `${nobody()} ${noNet()}` : '';
+  if (now !== noteWas) { noteWas = now; if (now) renderLobby(); }
+}, 1000);
 function rnd() { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] / 4294967296; }
 
 function renderLobby() {
@@ -530,7 +572,8 @@ function renderLobby() {
   $('#inviteBtn').hidden = SOLO || lanRoom;
   $('#lanBox').hidden = !lanRoom || !lan.app;
   if (lanRoom && lan.app) drawBox($('#lanBox'), lan, room.code);
-  $('#lobbyConn').innerHTML = lanRoom ? lanConn(conn) : paged() ? '<span class="dot"></span>Testfassung: Geräte mit dieser Seite können beitreten' : SOLO ? '<span class="dot"></span>Ohne Netz: Mitspieler sind ' + (game.bots ? 'Computer' : 'simuliert')
+  const missing = doorState === 'fehlt' && !room.pool;
+  $('#lobbyConn').innerHTML = missing ? '<span class="dot off"></span>Diesen Raum gibt es hier nicht' : lanRoom ? lanConn(conn || (doorState ? 1 : 0)) : duo && duo.lan && duo.lan.connectedCount() ? `<span class="dot"></span>${duoConn()}` : paged() ? '<span class="dot"></span>Testfassung: Geräte mit dieser Seite können beitreten' : SOLO ? '<span class="dot"></span>Ohne Netz: Mitspieler sind ' + (game.bots ? 'Computer' : 'simuliert')
     : conn ? `<span class="dot"></span>Verbunden (${conn} von ${room.urls.length} Servern)` : '<span class="dot off"></span>Verbinde …';
   const lob = room.lobby;
   const admin = room.isAdmin;
@@ -567,7 +610,11 @@ function renderLobby() {
   let note;
   const min = room.minPlayers(game);
   const need = `Es braucht mindestens ${min} Spieler. `;
-  if (room.error === 'lost') note = 'Die laufende Partie lässt sich auf diesem Gerät nicht fortsetzen. Starte eine neue.';
+  if (missing) note = `Der Code ${room.code} passt zu keinem Raum auf dem Handy des Spielleiters. Schau dort noch einmal nach.`;
+  else if (nobody() && SOLO) note = `Unter dem Code ${room.code} ist niemand. Stimmt der Code? Das andere Gerät muss diese Seite auch gerade offen haben.`;
+  else if (nobody()) note = `Unter dem Code ${room.code} ist niemand. Stimmt der Code? Dann hat das andere Handy eine andere Fassung oder ist nicht im Internet. Seid ihr im selben WLAN, tippt der Spielleiter in der App auf „Einladen“, und du scannst den QR-Code.`;
+  else if (noNet()) note = lan.app && room.isAdmin ? 'Keine Verbindung zum Internet. Wer im selben WLAN ist, kommt über „Einladen“ dazu.' : 'Keine Verbindung zum Internet. Seid ihr im selben WLAN, tippt der Spielleiter in der App auf „Einladen“, und du scannst den QR-Code.';
+  else if (room.error === 'lost') note = 'Die laufende Partie lässt sich auf diesem Gerät nicht fortsetzen. Starte eine neue.';
   else if (room.match && room.match.mySeat === null) note = 'In diesem Raum läuft schon ein Spiel ohne dich.';
   else if (room.match) note = 'Die Partie wird geladen. Dafür muss der Spielleiter da sein.';
   else if (!game.ready) note = game.name + ' kommt bald.';
@@ -709,10 +756,31 @@ function copyText(t) {
   } catch { return false; }
 }
 
-async function invite() {
+let inviteTab = null;
+function invite() {
   if (!room) return;
   if (lanRoom) { openSheet('<h3>Mitspielen</h3><div class="lan-box" id="lanSheet"></div><button type="button" class="btn" data-close>Schließen</button>', (sh) => drawBox(sh.querySelector('#lanSheet'), lan, room.code)); return; }
-  const url = location.origin + location.pathname + '#' + room.code;
+  if (lan.app) lan.refresh();
+  if (!inviteTab) inviteTab = lan.app && (lan.state.test || !duo || !duo.net.connectedCount()) ? 'wlan' : 'netz';
+  openSheet('<h3>Einladen</h3><div class="lan-box" id="inviteBox"></div><button type="button" class="linkbtn" data-close>Schließen</button>');
+  drawInvite();
+}
+function drawInvite() {
+  const el = $('#inviteBox');
+  if (!el || !room) return;
+  // Das WLAN geht erst auf, wenn jemand den Code dafür sehen will.
+  if (lan.app && inviteTab === 'wlan') { if (lan.state.up) addLan(); else if (!lan.busy && !lan.state.error) lan.start('wlan', version(), true); }
+  const link = location.origin + location.pathname + '#' + room.code;
+  el.innerHTML = inviteHTML({ code: room.code, link, tab: inviteTab, lan });
+  el.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { inviteTab = b.dataset.tab; drawInvite(); }));
+  const on = (s, fn) => { const b = el.querySelector(s); if (b) b.addEventListener('click', fn); };
+  on('[data-ip]', () => { lan.pick++; drawInvite(); });
+  on('[data-again]', () => { if (lan.state.error === 'fassung') { location.reload(); return; } lan.state = { ...lan.state, error: null }; drawInvite(); });
+  on('[data-share]', () => share(link));
+  const qr = el.querySelector('[data-qr]');
+  if (qr) qrSVG(qr.dataset.qr).then((svg) => { qr.innerHTML = svg; }).catch((e) => console.error(e));
+}
+async function share(url) {
   const text = 'Spiel ' + gameOf(room.gameId).name + ' mit mir! Raum-Code: ' + room.code;
   if (window.ZstAndroid && window.ZstAndroid.share) { window.ZstAndroid.share(text + '\n' + url); return; }
   if (navigator.share) {
@@ -923,7 +991,11 @@ if (hashCode && (!saved || saved.code !== hashCode)) {
   openInvite(hashCode);
   if (store.get('name')) $('#joinBtn').focus(); else nameInput.focus();
 } else if (saved && saved.code && store.get('name')) {
-  if (!saved.lan || lan.guest) enterRoom(saved.code);
+  if (saved.wlan && lan.app) {
+    // Der Raum war zugleich im WLAN offen: gleich wieder öffnen, die anderen suchen ihn schon.
+    enterRoom(saved.code, null, false, true);
+    if (!lan.state.up) lan.start('wlan', version(), true);
+  } else if (!saved.lan || lan.guest) enterRoom(saved.code);
   else if (lan.state.up) enterRoom(saved.code, null, true);
   else openLan();
 } else if (lan.guest) goHome();

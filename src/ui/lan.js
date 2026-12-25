@@ -1,5 +1,6 @@
 // Spielen ohne Internet: Verbindung zur Android-App (Hotspot und Server auf dem Handy des Spielleiters), Texte und QR-Codes.
 import { LanPool, wsLink, appLink } from '../lanpool.js';
+import { door, knock } from '../door.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -9,7 +10,7 @@ export function cleanState(x) {
   if (!x || typeof x !== 'object') return OFF;
   const text = (v) => (typeof v === 'string' && v ? v.slice(0, 100) : null);
   return {
-    up: x.up === true, hotspot: x.hotspot === true, error: text(x.error), mode: text(x.mode), ssid: text(x.ssid), pass: text(x.pass),
+    up: x.up === true, hotspot: x.hotspot === true, test: x.test === true, error: text(x.error), mode: text(x.mode), ssid: text(x.ssid), pass: text(x.pass),
     port: Number.isInteger(x.port) ? x.port : 0, ips: Array.isArray(x.ips) ? x.ips.filter((i) => /^\d{1,3}(\.\d{1,3}){3}$/.test(i)).slice(0, 8) : [],
   };
 }
@@ -20,10 +21,6 @@ export function wifiText(ssid, pass) {
   return pass ? `WIFI:T:WPA;S:${q(ssid)};P:${q(pass)};;` : `WIFI:T:nopass;S:${q(ssid)};;`;
 }
 export const lanUrl = (st, code, i = 0) => `http://${st.ips[i % st.ips.length]}:${st.port}/#${code}`;
-
-// Online schützt die langsame Ableitung vor Fremden, die am öffentlichen Vermittler Codes durchprobieren. Hier hört nur mit,
-// wer im WLAN ist und den Code ohnehin sieht; ohne crypto.subtle würde sie auf älteren Handys mehrere Sekunden dauern.
-export const LAN_ROUNDS = 60000;
 
 export class Lan {
   // store: { get(k), set(k, v) } auf diesem Gerät
@@ -36,12 +33,13 @@ export class Lan {
     this.app = w.ZstAndroid && w.ZstAndroid.lanStart ? w.ZstAndroid : null;
     this.oldApp = !!w.ZstAndroid && !this.app; // Android-App von vor dem Spielen ohne Internet
     this.busy = false; // Raum wird gerade geöffnet
+    this.adds = false; // nur zum Einladen in einen Raum, der schon im Internet offen ist
     this.pick = 0; // welche der möglichen Adressen
     this.step = 1;
     this.bridge = { onText: () => {}, onDown: () => {}, up: () => this.state.up, lanJoin: () => this.app.lanJoin(), lanSend: (t) => this.app.lanSend(t) };
     this.state = OFF;
     if (!this.app) return;
-    try { this.state = cleanState(JSON.parse(this.app.lanState())); } catch { /* bleibt aus */ }
+    this.refresh();
     w.zstLanText = (list) => { for (const t of list) this.bridge.onText(t); };
     w.zstLanState = (x) => {
       const was = this.state;
@@ -53,14 +51,23 @@ export class Lan {
     };
   }
 
+  // Adressen ändern sich, wenn das Handy das WLAN wechselt.
+  refresh() { try { this.state = cleanState(JSON.parse(this.app.lanState())); } catch { /* bleibt, wie es war */ } }
+
   makePool(o) {
-    const { host } = this.w.location;
-    return new LanPool({ ...o, ...(this.guest ? { link: wsLink(`ws://${host}/lan`) } : { link: appLink(this.bridge), keep: this.keep }) });
+    if (this.guest) return new LanPool({ ...o, link: wsLink(`ws://${this.w.location.host}/lan`) });
+    const pool = new LanPool({ ...o, link: appLink(this.bridge), keep: this.keep });
+    if (o.bits) door(o.code, o.bits).then(([topic, text]) => pool.publish(topic, text, true)).catch((e) => console.error(e));
+    return pool;
   }
 
-  start(mode, version) {
+  // Mitspieler: den Schlüssel zum Raum vom Handy des Spielleiters holen.
+  knock(code, onState) { return knock(code, (o) => this.makePool(o), { onState }); }
+
+  start(mode, version, adds = false) {
     clearTimeout(this.closing);
     this.busy = true;
+    this.adds = adds;
     this.step = mode === 'hotspot' ? 1 : 2;
     this.app.lanStart(mode, version);
   }
@@ -162,4 +169,29 @@ export function drawBox(el, lan, code) {
   if (ip) ip.addEventListener('click', () => { lan.pick++; drawBox(el, lan, code); });
   const qr = el.querySelector('[data-qr]');
   if (qr) qrSVG(qr.dataset.qr).then((svg) => { qr.innerHTML = svg; }).catch((e) => console.error(e));
+}
+
+// Blatt „Einladen“ in einem Raum im Internet. v: { code, link, tab: 'wlan' | 'netz', lan }. In der App geht es auch ohne
+// Umweg über das Internet: Der Code führt dann direkt zu diesem Handy.
+export function inviteHTML({ code, link, tab, lan }) {
+  const st = lan.state;
+  const near = !!lan.app && tab === 'wlan';
+  const b = (id, t) => `<button type="button" data-tab="${id}" aria-pressed="${tab === id}">${t}</button>`;
+  const room = `<p class="lan-data">Raum-Code <b>${esc(code)}</b></p>`;
+  let body;
+  if (near && st.up && st.ips.length) {
+    const url = lanUrl(st, code, lan.pick);
+    body = `<div class="lan-qr" data-qr="${esc(url)}"></div><p>Wer im selben WLAN ist, scannt den Code mit der Kamera, auch mit dem iPhone. Das Spiel öffnet sich im Browser.</p>
+      <p class="lan-data">Ohne Kamera im Browser eintippen: <b>${esc(url.replace(/^http:\/\/|\/#.*$/g, ''))}</b><br>dann den Raum-Code <b>${esc(code)}</b></p>
+      <details><summary>Klappt nicht?</summary><ul><li>Prüfen, ob beide Handys im selben WLAN sind. Dann beim Mitspieler die mobilen Daten kurz ausschalten.</li><li>In einem Gast-WLAN dürfen sich Handys oft nicht sehen. Dann hilft der Hotspot: Raum verlassen, „Ohne Internet spielen“ und „Hotspot öffnen“.</li>${st.ips.length > 1 ? '<li><button type="button" class="linkbtn" data-ip>Andere Adresse probieren</button></li>' : ''}</ul></details>`;
+  } else if (near) {
+    body = lan.busy ? '<p>Einen Moment …</p>' : `<p class="lan-err" role="alert">${esc(st.error === 'wlan' ? 'Dieses Handy ist in keinem WLAN. Verbinde dich mit dem WLAN der anderen.' : LAN_ERRORS[st.error] || LAN_ERRORS.server)}</p>
+      <button type="button" class="btn ghost" data-again>${st.error === 'fassung' ? 'Neu laden' : 'Noch einmal versuchen'}</button>`;
+  } else if (st.test) {
+    body = `<p>Im Internet liegt noch die alte Fassung, sie passt nicht zu dieser Test-App. Der Raum-Code gilt deshalb nur auf Handys, die auch die Test-App haben: dort ein Spiel öffnen und den Code eintippen.</p>${room}`;
+  } else {
+    body = `<div class="lan-qr" data-qr="${esc(link)}"></div><p>Wer bei dir ist, scannt den Code mit der Kamera. Allen anderen schickst du den Link.</p>${room}
+      <button type="button" class="btn" data-share>Link verschicken</button>`;
+  }
+  return `${lan.app ? `<div class="lan-tabs">${b('wlan', 'Im selben WLAN')}${b('netz', 'Über das Internet')}</div>` : ''}${body}`;
 }

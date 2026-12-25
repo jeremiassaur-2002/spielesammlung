@@ -39,8 +39,8 @@ Spielarchiv, Statistik).
 ## Eine Partie starten
 
 1. Namen eingeben, **Raum erstellen**. Du bist jetzt Spielleiter.
-2. Den fünfstelligen **Code** an die anderen schicken (oder über **Einladen** teilen). Sie geben ihn ein und
-   tippen **Beitreten**.
+2. Den fünfstelligen **Code** an die anderen schicken. Sie geben ihn ein und tippen **Beitreten**. Oder auf **Einladen**
+   tippen: Wer bei dir ist, scannt den QR-Code, allen anderen schickst du den Link.
 3. Fehlen Leute, nimm **Computer** dazu und wähle ihre Stufe.
 4. Unter **Regeln einstellen** wählst du Spielart, Ausgabe und Regeln. Die Sitzordnung lässt sich ändern.
 5. **Start**. Gespielt wird zu dritt bis zu sechst (Wizard Extreme: drei bis fünf).
@@ -59,7 +59,10 @@ auch auf dem iPhone.
 2. Die anderen scannen den Code **1. WLAN** und verbinden sich, danach den Code **2. Spiel**. Das Spiel öffnet sich im Browser.
 3. Namen eingeben, **Beitreten**, los.
 
-Seid ihr sowieso im gleichen WLAN, oder hast du deinen Hotspot selbst eingeschaltet, nimm **Schon im selben WLAN**.
+**Im selben WLAN, ohne Hotspot:** Tippe auf **Schon im selben WLAN**, oder in jedem Raum der Android-App auf **Einladen** und
+**Im selben WLAN**. Die anderen scannen einen einzigen QR-Code und bekommen das Spiel direkt von deinem Handy. Ist das Internet
+da, gilt zugleich der Raum-Code: Wer nicht bei euch ist, kommt mit ihm in denselben Raum. In Gast-WLANs dürfen sich Handys oft
+nicht sehen, dann hilft nur der Hotspot.
 
 Gut zu wissen:
 
@@ -222,7 +225,7 @@ Werkzeuge in `tools/`:
 | `decide.mjs` | Entscheidungs-Duell: vergleicht einzelne Züge mit dem Experten (wenig Streuung) |
 | `browser.mjs` | zwei Handys im Browser mit lokalem Broker: Raum, Beitritt, Start, Bilder |
 | `lan.mjs` | startet den Server der Android-App am Computer (braucht Java): `node tools/lan.mjs`, dann von einem Handy im selben WLAN öffnen |
-| `lan-browser.mjs` | mehrere Handys im Browser ganz ohne Internet: Beitritt per QR-Code, Partie, Hotspot-Ausfall, Neustart der App |
+| `lan-browser.mjs` | mehrere Handys im Browser ganz ohne Internet: Beitritt per QR-Code, Partie, Hotspot-Ausfall, Neustart der App; mit `WAY=wlan` im selben WLAN, einer per QR-Code und einer per Raum-Code |
 | `solo.mjs` | baut eine Fassung nur gegen Computer, ohne Netz (`node tools/solo.mjs <Zielordner>`) |
 
 **Ausliefern:** Tests grün, `node tools/stamp.mjs`, dann auf `main` pushen. GitHub Pages veröffentlicht den
