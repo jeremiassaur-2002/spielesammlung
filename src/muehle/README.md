@@ -41,8 +41,9 @@ Je 30 Partien, Schwer dabei mit nur 40 000 Stellungen je Zug (etwa 0,04 Sekunden
 | Schwer gegen Mittel | 26 zu 3 | 1 |
 | Schwer gegen Leicht | 30 zu 0 | 0 |
 
-Gleich starke Computer gewinnen etwa gleich oft. Nachmessen: `node tests/muehle-messen.mjs` (Angaben stehen oben in der
-Datei).
+Zwischen zwei gleich starken Computern gewinnen beide Plätze etwa gleich oft. Schwer gegen Schwer gewinnt aber meist, wer als
+Zweiter legt: 19 von 20 entschiedenen Partien mit 8000 Stellungen je Zug, 10 weitere endeten unentschieden. Deshalb wechselt
+der Anfang jede Runde. Nachmessen: `node tests/muehle-messen.mjs` (Angaben stehen oben in der Datei).
 
 ## Dateien
 
