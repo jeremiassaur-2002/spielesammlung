@@ -1,3 +1,6 @@
+Dorfschrift ist eine verkleinerte Fassung der unten genannten Schrift. Sie heißt anders, weil der ursprüngliche Name geschützt ist.
+Dorfschrift is a modified (subset) version of the font below, renamed because of the Reserved Font Name.
+
 Copyright (c) 2011 by Brian J. Bonislawsky DBA Astigmatic (AOETI) (astigma@astigmatic.com), with Reserved Font Name "Uncial Antiqua"
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

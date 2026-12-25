@@ -1,8 +1,8 @@
 /* Werwolf: ein Dorf am Hang, nachts unter dem Vollmond, am Tag in der Sonne. */
-@font-face { font-family: "Uncial Antiqua"; src: url("schrift/uncial-antiqua-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Dorfschrift"; src: url("schrift/dorfschrift-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 
 .g-werwolf .ww {
-  --ink: #141b38; --papier: #fff6df; --rot: #d4202c; --gold: #ffd45e; --feld: #142c33; --fg: #fff; --leise: #c9d4f2; --face: "Uncial Antiqua", "Alegreya Sans", serif;
+  --ink: #141b38; --papier: #fff6df; --rot: #d4202c; --gold: #ffd45e; --feld: #142c33; --fg: #fff; --leise: #c9d4f2; --face: "Dorfschrift", "Alegreya Sans", serif;
   position: absolute; inset: 0; overflow: hidden; display: grid; grid-template: "kopf" auto "warn" auto "dorf" minmax(0, 1fr) "unten" auto / minmax(0, 1fr);
   background: #142c33; color: var(--fg); font-family: "Alegreya Sans", system-ui, sans-serif; font-size: 17px; line-height: 1.3;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
