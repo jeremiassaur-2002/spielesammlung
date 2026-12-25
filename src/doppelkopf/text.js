@@ -56,6 +56,7 @@ function sidesText(v, name) {
 
 // Kurze Meldung auf dem Tisch. Der Fuchs wird nur gemeldet, nicht bewertet: Ob er beim Gegner landet, bleibt offen.
 export function newsText(e, v, name) {
+  if (e.seat === undefined) return '';
   const I = e.seat === v.me; const who = I ? 'Du' : name(e.seat);
   switch (e.t) {
     case 'ansage': return `${who}: ${levelText(e.l, e.p)}!`;

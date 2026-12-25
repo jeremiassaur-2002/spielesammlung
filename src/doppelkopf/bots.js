@@ -8,6 +8,7 @@ import { holders } from './who.js';
 
 const WORLDS = { mittel: 14, schwer: 90 };
 const LIMIT_MS = 420; // länger rechnet Schwer nie an einer Karte
+const PACE_MS = 450; // so lange dauert jede Entscheidung am Tisch, auch die leichte: Das Tempo soll nichts verraten
 
 // ---------- Lage aus der Sicht ----------
 export function situation(v, mode = v.mode) {
@@ -188,15 +189,15 @@ function* think(v, lvl, rnd, limit) {
   return { t: 'leg', c: v.hand.find((h) => base(h) === base(ALL[c])) };
 }
 // Ohne o wird in einem Stück gerechnet (Tests). Mit o macht der Computer Pausen, damit die Anzeige flüssig bleibt.
+const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 export function decide(v, lvl, rnd, o) {
   const g = think(v, lvl, rnd, o ? LIMIT_MS : 0);
   if (!o) { let s = g.next(); while (!s.done) s = g.next(); return s.value; }
   return (async () => {
-    let t = Date.now();
-    for (let s = g.next(); ; s = g.next()) {
-      if (s.done) return s.value;
-      if (Date.now() - t > 12) { await new Promise((r) => { setTimeout(r, 0); }); if (o.stop && o.stop()) return null; t = Date.now(); }
-    }
+    const from = Date.now(); let t = from; let s = g.next();
+    for (; !s.done; s = g.next()) if (Date.now() - t > 12) { await wait(0); if (o.stop && o.stop()) return null; t = Date.now(); }
+    await wait(Math.max(0, from + (o.pace ?? PACE_MS) - Date.now()));
+    return s.value;
   })();
 }
 export function safeMove(v) {

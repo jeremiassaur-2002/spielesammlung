@@ -248,7 +248,7 @@ export const rules = {
   free: (a) => a.t === 'bereit' || a.t === 'ansage',
   situation: (s) => [s.deal, s.phase, s.turn, s.log.length, s.trick.length],
   // Bedenkzeiten hängen nie von den Karten oder Parteien ab.
-  think: (s, seat, rnd) => (s.phase === 'melden' ? 500 : 750) + rnd.int(700),
+  think: (s, seat, rnd) => (s.phase === 'melden' ? 150 : 350) + rnd.int(650),
   clock: (s) => (s.phase === 'stich' || s.phase === 'ende' ? 0 : s.cfg.timer),
   bot: (v, lvl, rnd, o) => decide(v, lvl, rnd, o),
   safe: (v) => safeMove(v),
