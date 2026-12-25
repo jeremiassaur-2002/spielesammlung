@@ -30,7 +30,7 @@ export const NAMEN = {
 
   // Würfel
   wurf: "Noch ein Wurf",
-  wurm: "Wurmgrill",
+  wurm: "Wurmklau",
   fuchs: "Flunkerfuchs",
   maexchen: "Mäxchen",
 

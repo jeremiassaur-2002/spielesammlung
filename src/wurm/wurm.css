@@ -1,0 +1,217 @@
+/* Eine Vorratskammer unter der Wiese: oben Himmel und Tiere, darunter Erde mit Tellern und Würfeln. Gelb ist immer das,
+   was gerade geht. Himmel und Gras zeichnet das Bild der Kammer (art.js), es liegt hinter allem. */
+@font-face { font-family: "Bungee"; src: url("schrift/bungee-400.woff2") format("woff2"); font-display: swap; }
+
+.g-wurm .wm {
+  --bg: #74482c; --deep: #2c160c; --mid: #4a2816; --go: #ffd04a; --paper: #fff6dd; --soft: #efd6b0; --red: #e4392b;
+  --roll-bg: var(--go); --roll-ink: var(--deep); --top: calc(12px + env(safe-area-inset-left, 0px));
+  position: absolute; inset: 0; overflow: hidden; isolation: isolate; display: grid; gap: 8px;
+  grid-template: "head" max-content "chips" max-content "shop" minmax(118px, calc((100vw - 24px) * .528)) "tray" max-content "dice" minmax(84px, 1fr) "say" max-content "acts" max-content / minmax(0, 1fr);
+  padding: calc(8px + var(--safe-t)) calc(12px + env(safe-area-inset-right, 0px)) calc(12px + var(--safe-b)) var(--top);
+  background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='110'%3E%3Cg fill='%23825436'%3E%3Cellipse cx='22' cy='18' rx='7' ry='5'/%3E%3Cellipse cx='96' cy='34' rx='10' ry='7'/%3E%3Cellipse cx='52' cy='72' rx='5' ry='4'/%3E%3Cellipse cx='130' cy='88' rx='6' ry='5'/%3E%3C/g%3E%3C/svg%3E");
+  color: #fff; font-family: "Alegreya Sans", system-ui, sans-serif;
+  user-select: none; -webkit-user-select: none; touch-action: manipulation;
+}
+.g-wurm .wm [hidden] { display: none; }
+.g-wurm .wm button { font: inherit; color: inherit; cursor: pointer; }
+.g-wurm .wm button:disabled { cursor: default; }
+.g-wurm .wm button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.g-wurm .wm h1, .g-wurm .wm h2, .g-wurm .wm h3 { font-family: Bungee, "Alegreya Sans", system-ui, sans-serif; font-weight: 400; margin: 0; }
+.g-wurm .wm text { font-family: Bungee, sans-serif; }
+.g-wurm .wm-left { display: contents; }
+
+/* ---------- Kopf ---------- */
+.g-wurm .wm-h { grid-area: head; color: var(--deep); display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 8px; text-align: center; }
+.g-wurm .wm-h h1 { font-size: clamp(17px, 6.4vw, 25px); line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-wurm .wm-h p { margin: 0; font-size: 15px; line-height: 1.2; font-variant-numeric: lining-nums; }
+.g-wurm .wm .wm-i { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: var(--deep); color: #fff; display: grid; place-items: center; font: 400 20px/1 Bungee, sans-serif; }
+.g-wurm .wm-i svg { width: 22px; height: 22px; }
+/* Hinweise decken den Titel zu, dann verschiebt sich darunter nichts. */
+.g-wurm .wm-warn { grid-area: head; z-index: 1; margin: 0 52px; padding: 2px 8px; border-radius: 12px; background: var(--deep); display: grid; place-content: center; text-align: center; font-size: 15px; line-height: 1.15; font-weight: 700; }
+.g-wurm .wm .wm-l { border: 0; background: none; padding: 2px 4px 4px; text-decoration: underline; color: var(--go); font-weight: 800; }
+
+/* ---------- Tiere am Tisch ---------- */
+.g-wurm .wm-chips { grid-area: chips; display: grid; gap: 6px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.g-wurm .wm-chips[data-n="2"], .g-wurm .wm-chips[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.g-wurm .wm-chips[data-n="7"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.g-wurm .wm .wm-who { min-width: 0; height: 50px; padding: 2px 5px 2px 3px; border: 2px solid transparent; border-radius: 12px; background: rgba(255, 255, 255, .5); color: var(--deep); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px; text-align: left; line-height: 1.05; }
+.g-wurm .wm-who .wm-pet { width: 44px; height: 40px; }
+.g-wurm .wm-n { min-width: 0; }
+.g-wurm .wm-n b, .g-wurm .wm-n small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: lining-nums; }
+.g-wurm .wm-n b { font-size: 17px; font-weight: 800; }
+.g-wurm .wm-n small { font-size: 14px; }
+.g-wurm .wm-top { width: 32px; height: 44px; }
+.g-wurm .wm-top .wm-plate { width: 100%; height: 100%; }
+.g-wurm .wm-top:empty { width: 26px; height: 15px; align-self: end; margin-bottom: 4px; border: 2px dashed #7d9aa3; border-radius: 4px; }
+.g-wurm .wm .wm-who.wm-on { background: #fff; border-color: var(--deep); }
+.g-wurm .wm .wm-who.wm-gone { border: 2px dashed #7d9aa3; }
+.g-wurm .wm-who.wm-gone b { opacity: .6; }
+.g-wurm .wm .wm-who.wm-rob { border-color: var(--deep); background: var(--go); animation: wmRob .8s ease-in-out infinite alternate; }
+@keyframes wmRob { to { box-shadow: 0 0 0 4px rgba(255, 208, 74, .7); } }
+.g-wurm .wm-new { animation: wmPop .25s .5s ease-out both; }
+@keyframes wmPop { from { opacity: 0; transform: scale(.4); } }
+.g-wurm .wm-fly { position: absolute; left: 0; top: 0; z-index: 4; width: 44px; height: 63px; pointer-events: none; }
+.g-wurm .wm-mini { display: none; }
+/* Enge Karten: oben Tier und Teller, darunter Name und Zahl der Würmer. */
+@media (max-width: 480px) and (orientation: portrait), (max-height: 430px) and (orientation: landscape) {
+  .g-wurm .wm .wm-chips:not([data-n="2"]):not([data-n="4"]) .wm-who { grid-template: "g t" 31px "n n" 17px / minmax(0, 1fr) auto; gap: 0; height: 54px; padding: 1px 6px; }
+  .g-wurm .wm-chips:not([data-n="2"]):not([data-n="4"]) .wm-pet { width: 34px; height: 31px; }
+  .g-wurm .wm-chips:not([data-n="2"]):not([data-n="4"]) .wm-top { width: 24px; height: 31px; }
+  .g-wurm .wm-chips:not([data-n="2"]):not([data-n="4"]) .wm-top:empty { width: 22px; height: 13px; margin-bottom: 1px; }
+  .g-wurm .wm-chips:not([data-n="2"]):not([data-n="4"]) .wm-n { grid-area: n; display: flex; justify-content: space-between; gap: 3px; }
+  .g-wurm .wm-chips:not([data-n="2"]):not([data-n="4"]) b { font-size: 15px; }
+  .g-wurm .wm-chips:not([data-n="2"]):not([data-n="4"]) small { flex: none; font-size: 15px; font-weight: 700; }
+  .g-wurm .wm-chips:not([data-n="2"]):not([data-n="4"]) small span { display: none; }
+  .g-wurm .wm-chips:not([data-n="2"]):not([data-n="4"]) .wm-mini { display: inline-block; width: 8px; height: 14px; margin-left: 2px; vertical-align: -2px; }
+}
+
+/* ---------- Vorratskammer ---------- */
+.g-wurm .wm-shop { grid-area: shop; min-height: 0; position: relative; z-index: -1; }
+.g-wurm .wm-pantry { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.g-wurm .wm-glow { opacity: 0; transition: opacity .2s; }
+.g-wurm .wm-hit .wm-glow { opacity: .85; }
+.g-wurm .wm-hit .wm-in { animation: wmHop .7s ease-in-out infinite alternate; }
+@keyframes wmHop { to { transform: translateY(-5px); } }
+
+/* ---------- Würfel ---------- */
+.g-wurm .wm-tray { grid-area: tray; min-height: 46px; padding: 6px 6px 6px 10px; border-radius: 12px; background: var(--mid); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.g-wurm .wm-tray:empty { visibility: hidden; }
+.g-wurm .wm-kept { flex: 1; min-width: 0; max-width: 330px; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+.g-wurm .wm-kept i { aspect-ratio: 1; display: block; }
+.g-wurm .wm-kept .die { width: 100%; height: 100%; }
+.g-wurm .wm-hole { border: 2px dashed #8a5f43; border-radius: 7px; }
+.g-wurm .wm-ghost { animation: wmGhost .7s ease-in-out infinite alternate; }
+@keyframes wmGhost { from { opacity: .95; } to { opacity: .5; } }
+.g-wurm .wm-sum { margin: 0; flex: none; min-width: 58px; height: 38px; padding: 0 8px; border-radius: 9px; background: var(--go); color: var(--deep); display: grid; place-items: center; font: 400 24px/1 Bungee, sans-serif; }
+.g-wurm .wm-sum.wm-noworm { background: var(--deep); color: #fff; }
+.g-wurm .wm-dice { grid-area: dice; min-height: 0; display: grid; place-items: center; }
+.g-wurm .wm-cup { --die: clamp(38px, 11.6vw, 54px); max-width: calc(var(--die) * 4 + 40px); }
+.g-wurm .wm-cup .die-box { display: block; }
+.g-wurm .wm-cup.wm-wait, .g-wurm .wm-cup.wm-idle { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.g-wurm .wm-idle { opacity: .35; }
+.g-wurm .wm-wait .die-box { animation: wmShake .28s linear infinite; }
+.g-wurm .wm-wait .die-box:nth-child(even) { animation-direction: reverse; }
+@keyframes wmShake { 0%, 100% { transform: translate(-3px, 2px) rotate(-9deg); } 50% { transform: translate(3px, -3px) rotate(9deg); } }
+.g-wurm .wm-groups { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 8px; }
+.g-wurm .wm .wm-pick { padding: 5px; border: 3px solid var(--soft); border-radius: 15px; background: none; }
+.g-wurm .wm .wm-pick.wm-on { border-color: var(--go); background: var(--go); }
+.g-wurm .wm .wm-pick.wm-no { border-color: transparent; opacity: .4; }
+.g-wurm .wm-g { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.g-wurm .wm-g i { width: min(var(--d), 14vw); aspect-ratio: 1; display: block; }
+
+/* ---------- Text und Knöpfe ---------- */
+.g-wurm .wm-say { grid-area: say; min-height: 50px; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+.g-wurm .wm-say p { margin: 0; line-height: 1.2; font-variant-numeric: lining-nums; text-wrap: balance; }
+.g-wurm .wm-big { font-size: 20px; font-weight: 800; }
+.g-wurm .wm-small { min-height: 1.2em; font-size: 16px; }
+.g-wurm .wm-acts { grid-area: acts; position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; gap: 8px; min-height: 52px; }
+/* Platz für den Hinweis zum Schütteln, damit nichts springt, wenn man drankommt. */
+@media (orientation: portrait) { .g-wurm .wm-touch .wm-acts { min-height: 96px; } }
+.g-wurm .wm-go { gap: 4px; }
+.g-wurm .wm-take { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.g-wurm .wm .wm-b, .g-wurm .wm .roll-btn { min-height: 52px; width: 100%; max-width: none; padding: 4px 10px; border: 2px solid var(--go); border-radius: 14px; background: var(--go); color: var(--deep); font-size: 18px; line-height: 1.1; font-weight: 800; }
+.g-wurm .wm .wm-buy { background: var(--paper); border-color: var(--paper); font-variant-numeric: lining-nums; }
+.g-wurm .wm-buy span, .g-wurm .wm-buy small { display: block; }
+.g-wurm .wm-buy { min-width: 0; }
+.g-wurm .wm-buy span, .g-wurm .wm-buy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-wurm .wm-buy small { font-size: 14px; font-weight: 700; }
+.g-wurm .wm-take .wm-buy:not(:only-child) { min-height: 46px; }
+.g-wurm .wm .wm-line { background: none; color: #fff; }
+.g-wurm .wm .wm-b:disabled, .g-wurm .wm .roll-btn:disabled { opacity: .45; }
+.g-wurm .roll-hint { min-height: 34px; font-size: 16px; line-height: 1.1; gap: 6px; }
+.g-wurm .roll-hint svg { width: 38px; flex: none; }
+.g-wurm .wm .roll-link { min-height: 40px; }
+.g-wurm .wm-time { position: absolute; left: 0; right: 0; top: -6px; height: 4px; border-radius: 4px; overflow: hidden; }
+.g-wurm .wm-time span { display: block; height: 100%; border-radius: inherit; background: var(--go); transform-origin: 0 50%; animation: wmTime var(--ms) linear both; }
+@keyframes wmTime { from { transform: scaleX(var(--from)); } to { transform: scaleX(0); } }
+
+/* ---------- Blätter und Ergebnis ---------- */
+.g-wurm .wm-lay, .g-wurm .wm-end { position: absolute; inset: 0; z-index: 5; display: grid; background: rgba(28, 13, 6, .76); padding: calc(16px + var(--safe-t)) 14px calc(14px + var(--safe-b)); }
+.g-wurm .wm-lay { z-index: 6; align-items: end; justify-items: center; }
+.g-wurm .wm-end { place-items: center; animation: wmIn .3s ease-out; }
+@keyframes wmIn { from { opacity: 0; } }
+.g-wurm .wm-sh, .g-wurm .wm-ec { width: 100%; max-width: 460px; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 18px; border-radius: 18px; background: var(--paper); color: var(--deep); display: flex; flex-direction: column; gap: 10px; font-size: 17px; line-height: 1.35; user-select: text; -webkit-user-select: text; font-variant-numeric: lining-nums; }
+.g-wurm .wm-sh h3, .g-wurm .wm-ec h2 { font-size: 22px; line-height: 1.15; }
+.g-wurm .wm-sh h3 .wm-pet { width: 40px; height: 36px; vertical-align: -9px; }
+.g-wurm .wm-sh p, .g-wurm .wm-ec p { margin: 0; }
+.g-wurm .wm-sh ol { margin: 0; padding-left: 22px; display: grid; gap: 7px; }
+.g-wurm .wm-sh .wm-log { padding-left: 0; list-style: none; gap: 5px; }
+.g-wurm .wm .wm-sh .wm-b, .g-wurm .wm .wm-ec .wm-b { flex: none; background: var(--mid); border-color: var(--mid); color: #fff; }
+.g-wurm .wm .wm-sh .wm-line, .g-wurm .wm .wm-ec .wm-line { background: none; color: var(--deep); }
+.g-wurm .wm .wm-sh button:focus-visible, .g-wurm .wm .wm-ec button:focus-visible { outline-color: var(--red); }
+.g-wurm .wm-pile { display: flex; flex-wrap: wrap; gap: 6px; }
+.g-wurm .wm-pile .wm-plate { width: 44px; height: 63px; }
+.g-wurm .wm-mn { display: grid; gap: 6px; }
+.g-wurm .wm .wm-mn button { min-height: 48px; padding: 0 14px; border: 0; border-radius: 12px; background: #efdfbe; text-align: left; font-size: 18px; font-weight: 700; }
+.g-wurm .wm-ec { text-align: center; }
+.g-wurm .wm-eb { position: sticky; bottom: -18px; margin: 0 -18px -18px; padding: 8px 18px 18px; background: inherit; display: grid; gap: 8px; }
+.g-wurm .wm-ef { display: flex; justify-content: center; gap: 8px; }
+.g-wurm .wm-ef .wm-pet { width: 110px; height: 100px; }
+.g-wurm .wm table { width: 100%; border-collapse: collapse; font-size: 16px; font-variant-numeric: lining-nums tabular-nums; }
+.g-wurm .wm th { font-size: 14px; font-weight: 700; text-align: center; padding: 4px 3px; line-height: 1.1; }
+.g-wurm .wm td { padding: 5px 3px; border-top: 1px solid #e6d5b1; text-align: center; }
+.g-wurm .wm th:first-child, .g-wurm .wm td:first-child { text-align: left; width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-wurm .wm tr.wm-w td { font-weight: 800; background: #ffe08a; }
+.g-wurm .wm td .wm-pet { width: 28px; height: 25px; vertical-align: -6px; }
+
+/* ---------- Kleine und breite Schirme ---------- */
+@media (max-height: 720px) and (orientation: portrait) {
+  .g-wurm .wm { gap: 5px; grid-template-rows: repeat(2, max-content) minmax(118px, calc((100vw - 24px) * .528)) max-content minmax(116px, 1fr) max-content max-content; }
+  .g-wurm .wm .wm-who { height: 44px; }
+  .g-wurm .wm-who .wm-pet { height: 34px; }
+  .g-wurm .wm-top { height: 38px; }
+  .g-wurm .wm-say { min-height: 44px; }
+  .g-wurm .wm-big { font-size: 18px; }
+  .g-wurm .wm .wm-b, .g-wurm .wm .roll-btn { min-height: 48px; }
+  .g-wurm .wm-cup { --die: 40px; }
+  .g-wurm .wm-g i { width: min(var(--d), 38px); }
+}
+@media (max-height: 600px) and (orientation: portrait) {
+  .g-wurm .wm { grid-template-rows: repeat(2, max-content) minmax(100px, calc((100vw - 24px) * .528)) max-content minmax(90px, 1fr) max-content max-content; }
+  .g-wurm .wm-tray { min-height: 38px; padding: 4px 4px 4px 8px; }
+  .g-wurm .wm-sum { height: 30px; font-size: 20px; }
+  .g-wurm .wm-cup { --die: 32px; }
+  .g-wurm .wm-groups { gap: 5px; }
+  .g-wurm .wm .wm-pick { padding: 4px; border-width: 2px; }
+  .g-wurm .wm-g i { width: 30px; }
+  .g-wurm .wm-say { min-height: 40px; }
+  .g-wurm .wm-small { font-size: 15px; }
+  .g-wurm .wm-touch .wm-acts { min-height: 84px; }
+  .g-wurm .wm-take .wm-buy:not(:only-child) { min-height: 40px; padding: 1px 8px; }
+}
+@media (orientation: landscape) {
+  .g-wurm .wm { grid-template: "left head" max-content "left tray" max-content "left dice" minmax(0, 1fr) "left say" max-content "left acts" max-content / minmax(0, 1.05fr) minmax(300px, 1fr); column-gap: 18px; }
+  .g-wurm .wm-left { grid-area: left; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
+  .g-wurm .wm-chips, .g-wurm .wm-shop { grid-area: auto; }
+  .g-wurm .wm-g i { width: min(var(--d), 5.4vw); }
+  .g-wurm .wm-cup { --die: clamp(34px, 5vw, 54px); }
+}
+@media (orientation: landscape) and (min-width: 1000px) {
+  .g-wurm .wm { grid-template-columns: minmax(0, 1fr) 420px; column-gap: 32px; padding: 24px 40px 32px; gap: 14px 32px; }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  .g-wurm .wm { gap: 5px 14px; }
+  .g-wurm .wm .wm-who { height: 40px; }
+  .g-wurm .wm-who .wm-pet { width: 34px; height: 31px; }
+  .g-wurm .wm-top { height: 34px; width: 25px; }
+  .g-wurm .wm-n b { font-size: 15px; }
+  .g-wurm .wm-n small { font-size: 13px; }
+  .g-wurm .wm-tray { min-height: 38px; padding: 4px 4px 4px 8px; }
+  .g-wurm .wm-kept { max-width: 260px; }
+  .g-wurm .wm-dice { border-radius: 12px; background: var(--bg); }
+  .g-wurm .wm-sum { height: 32px; font-size: 20px; }
+  .g-wurm .wm-g i { width: 32px; }
+  .g-wurm .wm-cup { --die: 36px; max-width: none; }
+  .g-wurm .wm-say { min-height: 42px; }
+  .g-wurm .wm-big { font-size: 18px; }
+  .g-wurm .wm .wm-b, .g-wurm .wm .roll-btn { min-height: 46px; }
+  .g-wurm .roll-hint:not(:only-child) { display: none; }
+  .g-wurm .wm-go.roll-ask { flex-direction: row; justify-content: center; }
+  .g-wurm .wm-sh, .g-wurm .wm-ec { max-width: 560px; }
+  .g-wurm .wm-ef { display: none; }
+  .g-wurm .wm-mn { grid-template-columns: 1fr 1fr; }
+  .g-wurm .wm-eb { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .g-wurm .wm .wm-rob, .g-wurm .wm-hit .wm-in, .g-wurm .wm-ghost, .g-wurm .wm-wait .die-box, .g-wurm .wm-new, .g-wurm .wm-end { animation: none; }
+}
